@@ -1,25 +1,25 @@
-name: Effectory Autonomous Collaborative Worker
+name: Effectory Zero-Cost Autonomous Worker
 
 on:
   workflow_dispatch:
   schedule:
-    - cron: "17,47 * * * *"
+    # Four bounded runs per day. Each run has a 10-minute hard ceiling.
+    - cron: "23 */6 * * *"
 
 permissions:
   contents: write
-  pull-requests: write
 
 concurrency:
-  group: effectory-autonomous-worker
+  group: effectory-zero-cost-worker
   cancel-in-progress: false
 
 jobs:
   collaborate:
     if: ${{ vars.EFFECTORY_AUTONOMY_ENABLED == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
-      - name: Checkout Effectory development branch
+      - name: Checkout private development branch
         uses: actions/checkout@v4
         with:
           ref: feature/neural-core-v1
@@ -28,14 +28,14 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run OpenAI + Claude collaborative worker
+      - name: Run Gemini + Workers AI collaborative developer
         env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_REVIEW_MODEL: ${{ vars.CLOUDFLARE_REVIEW_MODEL }}
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-          GITHUB_REPOSITORY_OWNER: ${{ github.repository_owner }}
           EFFECTORY_BASE_BRANCH: feature/neural-core-v1
         run: node .github/scripts/collaborative-worker.mjs
