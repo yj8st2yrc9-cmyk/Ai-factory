@@ -1,0 +1,41 @@
+name: Effectory Autonomous Collaborative Worker
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17,47 * * * *"
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: effectory-autonomous-worker
+  cancel-in-progress: false
+
+jobs:
+  collaborate:
+    if: ${{ vars.EFFECTORY_AUTONOMY_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout Effectory development branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/neural-core-v1
+          fetch-depth: 0
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run OpenAI + Claude collaborative worker
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_REPOSITORY_OWNER: ${{ github.repository_owner }}
+          EFFECTORY_BASE_BRANCH: feature/neural-core-v1
+        run: node .github/scripts/collaborative-worker.mjs
