@@ -21,7 +21,7 @@ function collectFiles(dir, out = []) {
     const stat = statSync(path);
     if (stat.isDirectory()) collectFiles(path, out);
     else if (/\.(ts|json|md|yml|yaml|mjs)$/.test(name) && stat.size < 80_000) {
-      out.push(`\\n--- FILE: ${path} ---\\n${readFileSync(path, "utf8")}`);
+      out.push(`\n--- FILE: ${path} ---\n${readFileSync(path, "utf8")}`);
     }
   }
   return out;
@@ -61,7 +61,7 @@ async function claude(prompt) {
   });
   const data = await response.json();
   if (!response.ok) throw new Error(`Anthropic API ${response.status}: ${JSON.stringify(data.error || data).slice(0, 1000)}`);
-  return (data.content || []).filter(x => x.type === "text").map(x => x.text).join("\\n");
+  return (data.content || []).filter(x => x.type === "text").map(x => x.text).join("\n");
 }
 function validatePatch(patch) {
   if (!patch.startsWith("diff --git ")) throw new Error("Model did not return a unified git diff.");
@@ -99,15 +99,15 @@ git(["checkout", "-B", base, `origin/${base}`]);
 
 const files = collectFiles("src").concat(
   ["package.json", "README.md", "AUTONOMY.md"].map(path => {
-    try { return `\\n--- FILE: ${path} ---\\n${readFileSync(path, "utf8")}`; } catch { return ""; }
+    try { return `\n--- FILE: ${path} ---\n${readFileSync(path, "utf8")}`; } catch { return ""; }
   })
-).join("\\n");
+).join("\n");
 const goal = readFileSync("AUTONOMY.md", "utf8");
 const task = process.env.TASK_DESCRIPTION || "Inspect the current repository and AUTONOMY.md. Choose the single highest-priority, small, safe next implementation step toward the stated goal. Do not repeat completed work.";
-const prompt = `LONG-TERM GOAL:\\n${goal}\\n\\nCURRENT TASK:\\n${task}\\n\\nCURRENT REPOSITORY:\\n${files}\\n\\nReturn one small, coherent unified git diff. No more than 8 files. Do not change dependencies unless essential.`;
+const prompt = `LONG-TERM GOAL:\n${goal}\n\nCURRENT TASK:\n${task}\n\nCURRENT REPOSITORY:\n${files}\n\nReturn one small, coherent unified git diff. No more than 8 files. Do not change dependencies unless essential.`;
 const initialDiff = await openAI(prompt);
 validatePatch(initialDiff);
-const finalDiff = await claude(`Task: ${task}\\n\\nRepository goal: ${goal}\\n\\nOpenAI co-developer's proposed diff:\\n${initialDiff}\\n\\nReview and improve it. Return the final unified diff only.`);
+const finalDiff = await claude(`Task: ${task}\n\nRepository goal: ${goal}\n\nOpenAI co-developer's proposed diff:\n${initialDiff}\n\nReview and improve it. Return the final unified diff only.`);
 if (finalDiff.includes("NO_SAFE_PATCH")) throw new Error("Claude blocked the proposed patch; no files were changed.");
 validatePatch(finalDiff);
 execFileSync("git", ["apply", "--check", "-"], { input: finalDiff, encoding: "utf8" });
@@ -120,7 +120,7 @@ execFileSync("npm", ["run", "build"], { stdio: "inherit" });
 const stamp = new Date().toISOString().replace(/[-:.TZ]/g, "").slice(0, 12);
 const head = `effectory/auto-${stamp}`;
 git(["checkout", "-b", head]);
-git(["add", "src", "tests", "README.md"]);
+git(["add", "-A"]);
 if (git(["status", "--porcelain"]).trim() === "") throw new Error("No changes to commit.");
 git(["commit", "-m", "feat: autonomous collaborative development step"]);
 git(["push", "origin", head]);
@@ -134,5 +134,5 @@ const url = await createPullRequest(head, "Effectory: autonomous collaborative d
   "",
   `Base branch: ${base}`,
   `Task: ${task}`
-].join("\\n"));
+].join("\n"));
 console.log(`Created draft PR: ${url}`);
