@@ -11,7 +11,8 @@ const base = process.env.EFFECTORY_BASE_BRANCH || "feature/neural-core-v1";
 if (!repo) throw new Error("GITHUB_REPOSITORY is unavailable");
 
 function git(args, options = {}) {
-  return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], ...options });
+  const stdio = options.input !== undefined ? ["pipe", "pipe", "pipe"] : ["ignore", "pipe", "pipe"];
+  return execFileSync("git", args, { encoding: "utf8", stdio, ...options });
 }
 function collectFiles(dir, out = []) {
   for (const name of readdirSync(dir)) {
@@ -46,7 +47,8 @@ async function gemini(prompt) {
 async function cloudflareReview(prompt) {
   const account = process.env.CLOUDFLARE_ACCOUNT_ID;
   const model = process.env.CLOUDFLARE_REVIEW_MODEL || "@cf/meta/llama-3.1-8b-instruct";
-  const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/${encodeURIComponent(model)}`, {
+  const modelPath = model.split("/").map(encodeURIComponent).join("/");
+  const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/${modelPath}`, {
     method: "POST",
     headers: {
       authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`,
