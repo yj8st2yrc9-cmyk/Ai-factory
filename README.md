@@ -46,3 +46,17 @@ The server exposes:
 - Motion Canvas: programmatic video/visual explainers
 
 These are separate presentation tools; they do not themselves connect LLM accounts.
+
+## Zero-cost autonomous development (free tiers only)
+
+The scheduled development worker uses:
+
+- Google Gemini Developer API on the no-cost tier as the implementation agent.
+- Cloudflare Workers AI on its Workers Free allocation as an independent peer reviewer.
+- GitHub Actions on GitHub Free as a bounded cloud runner (four runs per day, 10-minute maximum per run).
+
+It pushes validated changes only to `feature/neural-core-v1`; it never merges to `main` or deploys production. It stops if either model is unconfigured or its free quota is unavailable. It does not fall back to paid APIs.
+
+Read [COST_POLICY.md](COST_POLICY.md) before enabling it. Configure repository secrets `GEMINI_API_KEY` and `CLOUDFLARE_API_TOKEN`, repository variable `CLOUDFLARE_ACCOUNT_ID`, and set `EFFECTORY_AUTONOMY_ENABLED=true`. Optional model variables: `GEMINI_MODEL` and `CLOUDFLARE_REVIEW_MODEL`.
+
+**Privacy note:** Cloudflare Workers AI documents zero retention for standard inference and no training on customer content. Gemini API terms apply paid-service data protections to users in the EEA, including free quota, but Gemini is restricted to paid services when offering an API client to EEA users. Keep this worker for private development unless the deployment terms are re-evaluated.
