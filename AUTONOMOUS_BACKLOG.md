@@ -102,7 +102,8 @@ Each item must pass independent multi-agent generation, peer review, cross-impro
 - Operator grant, cost-policy eligibility, quota, configuration, supported operation and capability match are hard gates. A score cannot override any blocked gate.
 - Missing performance history and unknown runtime state remain unknown and are omitted from normalization; new adapters are not assigned fabricated failures or latency.
 - The scorer is currently an isolated engine with unit tests included in the standard test script. It is not yet wired into participant ranking, and no historical performance store has been introduced.
-- No provider/network calls or paid API usage were made. CI has not returned a workflow run for the latest commit; this revision remains unverified by CI.
+- No provider/network calls or paid API usage were made.
+  - Verified CI run #407 (`51074558454`) for commit `285b90369d1060b1f1044b0344890e0bd3b01e36`: Typecheck, Build and complete Tests all passed. This verifies the scoring-normalization correction and updated regression expectation; MB-15 remains open because the scorer is not yet integrated with a trusted historical performance source or participant ranking.
 - Remaining: execute local typecheck/build/full tests; then integrate score explanations into participant selection only after a trusted source of measured history is available.
 
 
