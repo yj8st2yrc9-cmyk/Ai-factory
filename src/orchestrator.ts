@@ -3,6 +3,7 @@ import { config } from "./config.js";
 import { selectParticipants } from "./collaboration.js";
 import { createArtifact, decideMeta } from "./meta-decision.js";
 import type { AgentId, AgentResult } from "./types.js";
+import { createCanonicalTaskBrief, renderCanonicalTaskBrief } from "./task-contract.js";
 
 async function runOne(id: AgentId, prompt: string, phase: AgentResult["phase"]): Promise<AgentResult> {
   const agent = getAgent(id);
@@ -35,13 +36,12 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
   const participants = selection.participants;
   const eligibleIds = participants.filter(item => item.decision === "selected").map(item => item.agentId);
 
+  const canonicalBrief = createCanonicalTaskBrief(message);
   const taskBrief = [
-    "EFFECTORY TASK BRIEF",
-    "Independent generation phase: do not assume other agents' answers exist.",
-    "Provide a proposed solution, reasoning, assumptions, risks, and alternatives.",
-    "Do not claim external actions or tests that you did not perform.",
-    `REQUIRED CAPABILITIES: ${selection.requiredCapabilities.join(", ")}`,
-    `USER REQUEST:\n${message}`
+    renderCanonicalTaskBrief(canonicalBrief),
+    "EXECUTION PHASE: INDEPENDENT GENERATION.",
+    "Do not assume other agents' answers exist or coordinate with them yet.",
+    `REQUIRED CAPABILITIES: ${selection.requiredCapabilities.join(", ")}`
   ].join("\n\n");
 
   // Phase 1: independent generation. Every eligible provider gets the same brief.
