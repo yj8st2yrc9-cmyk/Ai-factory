@@ -1,5 +1,7 @@
 export type CapabilityAttestationStatus = "active" | "revoked" | "expired";
 export interface CapabilityContract {
+  /** Adapter identity this local contract is authorized to attest. */
+  agentId: string;
   capability: string;
   testId: string;
   /** Trusted, source-controlled local test. Must never call paid or external providers. */
@@ -45,10 +47,11 @@ export class CapabilityAttestationRegistry {
   ) {
     if (!Number.isFinite(ttlMs) || ttlMs <= 0) throw new Error("Attestation TTL must be positive");
     for (const contract of contracts) {
+      const agentId = contract.agentId.trim();
       const capability = contract.capability.trim();
       const testId = contract.testId.trim();
-      const key = this.key(capability, testId);
-      if (!capability || !testId || this.approvedTests.has(key) || typeof contract.run !== "function") {
+      const key = this.key(agentId, capability, testId);
+      if (!agentId || !capability || !testId || this.approvedTests.has(key) || typeof contract.run !== "function") {
         throw new Error("Capability contracts must have unique non-empty names and trusted runners");
       }
       this.approvedTests.set(key, Object.freeze({ ...contract }));
@@ -60,7 +63,7 @@ export class CapabilityAttestationRegistry {
     const capability = capabilityValue.trim();
     const testId = testIdValue.trim();
     if (!agentId) throw new Error("Agent ID is required");
-    const contract = this.approvedTests.get(this.key(capability, testId));
+    const contract = this.approvedTests.get(this.key(agentId, capability, testId));
     if (!contract) throw new Error("Contract test is not approved for this capability");
     const now = this.now();
     const occurredAt = now.toISOString();
@@ -131,8 +134,8 @@ export class CapabilityAttestationRegistry {
     return this.audit.map(event => ({ ...event }));
   }
 
-  private key(capability: string, testId: string): string {
-    return capability + "::" + testId;
+  private key(agentId: string, capability: string, testId: string): string {
+    return agentId + "::" + capability + "::" + testId;
   }
 
   private latestActive(agentId: string, capability: string, now: Date): CapabilityAttestation | undefined {
