@@ -24,3 +24,5 @@ Each item must pass independent multi-agent generation, peer review, cross-impro
 - [x] MB-09 :: Add explicit task completion events and startup recovery for unfinished task histories; mark interrupted tasks idempotently without automatically replaying provider calls.
   - Verified: orchestrator records task_completed; server startup marks unfinished histories task_interrupted; recovery is idempotent and never replays provider calls. JSONL restart and in-memory lifecycle tests pass.
   - Verified CI #50968820989: typecheck, build and all tests passed.
+
+- [ ] MB-10 :: Harden the universal registry against post-registration mutation. Snapshot provider descriptors, nested policy arrays and adapter methods at registration; return defensive descriptor copies; add regression tests proving caller-owned objects and returned descriptors cannot alter execution, cost gates or capabilities. Do not mark complete until CI typecheck, build and all tests pass.
