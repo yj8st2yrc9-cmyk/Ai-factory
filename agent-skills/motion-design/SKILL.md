@@ -23,7 +23,9 @@ Before writing motion code, read `docs/MOTION_DESIGN_TOOLKIT.md`. It maps the 14
 
 - React agent dashboard: affectUI + Motion.
 - After Effects JSON playback: Lottie Web.
-- General web timeline/SVG/Canvas animation: Anime.js (alternative, not an automatic extra dependency).
+- General web timeline/SVG/Canvas animation: Anime.js from the isolated `motion-workspaces/2d` workspace.
+- Interactive 2D canvas, design surfaces and drag/transform: Konva from the isolated `motion-workspaces/2d` workspace.
+- Lightweight flat/vector GIF export: gifenc from `motion-workspaces/2d`; enforce the workspace frame, dimension and output-size limits. Prefer another encoder for photographic/video GIFs.
 - Interactive 2D canvas/editor: Konva; use Two.js when renderer portability matters.
 - Rich 3D browser scene: LUME.
 - TypeScript vector explainers and timeline-based motion graphics: Motion Canvas workspace at `motion-workspaces/motion-canvas`; render through its editor Video Settings until a tested headless bridge exists.
