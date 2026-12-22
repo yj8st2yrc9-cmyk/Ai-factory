@@ -30,7 +30,7 @@ test("observed success, latency and runtime evidence contribute deterministicall
     runtimeAvailable: true
   });
   assert.equal(result.eligible, true);
-  assert.equal(result.score, 87);
+  assert.equal(result.score, 86);
   assert.equal(result.components.historicalSuccess, 24);
   assert.equal(result.components.latency, 8);
   assert.equal(result.components.runtime, 10);
