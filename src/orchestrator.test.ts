@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { phaseOutcome, runOne } from "./orchestrator.js";
+import { orchestrate, phaseOutcome, runOne } from "./orchestrator.js";
+import { InMemoryTaskStore } from "./task-store.js";
 import type { Agent } from "./types.js";
 
 function agent(overrides: Partial<Agent> = {}): Agent {
@@ -72,4 +73,89 @@ test("aborts the provider signal when its timeout expires", async () => {
   }), 10);
   assert.equal(result.status, "timed_out");
   assert.equal(observedSignal?.aborted, true);
+});
+
+
+function orchestrationHarness(ids: string[], agents: Map<string, Agent>) {
+  const store = new InMemoryTaskStore();
+  const resultPromise = orchestrate("Implement and verify a TypeScript feature", undefined, true, {
+    taskStore: store,
+    selectParticipants: () => ({
+      requiredCapabilities: ["reasoning", "coding"],
+      participants: ids.map(agentId => ({
+        agentId, provider: agentId, capabilities: ["reasoning", "coding"],
+        matchedCapabilities: ["coding"], decision: "selected" as const,
+        reason: "Test-only selected participant"
+      }))
+    }),
+    resolveAgent: id => agents.get(id)
+  });
+  return { store, resultPromise };
+}
+
+function successfulTestAgent(id: string, content = "## Evidence\\nUnverified test evidence.\\n## Assumptions\\nNone.\\n## Risks\\nLow.\\n## Validation\\nNot run.") : Agent {
+  return {
+    id, label: id, isConfigured: () => true,
+    async run() { return content; },
+    async review(prompt) {
+      const target = prompt.match(/TARGET ARTIFACT ID: ([a-f0-9]{24})/)?.[1];
+      return JSON.stringify({ reviews: target ? [{
+        targetArtifactId: target, criterionAssessments: [], unsupportedClaims: [],
+        criticalFindings: [], confidence: 0.8
+      }] : [] });
+    },
+    async improve() { return "## Evidence\\nImproved, unverified evidence.\\n## Assumptions\\nNone.\\n## Risks\\nLow.\\n## Validation\\nNot run."; }
+  };
+}
+
+test("orchestrator records zero-agent generation as skipped and returns no decision", async () => {
+  const { store, resultPromise } = orchestrationHarness([], new Map());
+  const result = await resultPromise;
+  const events = await store.getEvents(result.taskId);
+  const generation = events.find(event => event.type === "phase_status" && (event.payload as any).phase === "generation");
+  assert.equal((generation?.payload as any).status, "skipped");
+  assert.equal((generation?.payload as any).attempted, 0);
+  assert.equal(result.results.length, 0);
+  assert.equal(result.artifacts.length, 0);
+  assert.equal(result.metaStatus, "no_decision");
+});
+
+test("orchestrator keeps one-agent output while explicitly skipping collaboration phases", async () => {
+  const agents = new Map([["agent-one", successfulTestAgent("agent-one")]]);
+  const { store, resultPromise } = orchestrationHarness(["agent-one"], agents);
+  const result = await resultPromise;
+  const events = await store.getEvents(result.taskId);
+  const statuses = events.filter(event => event.type === "phase_status").map(event => ({
+    phase: (event.payload as any).phase, status: (event.payload as any).status
+  }));
+  assert.equal(result.results.filter(item => item.status === "ok").length, 1);
+  assert.equal(result.artifacts.some(item => item.agent === "agent-one" && item.phase === "generation"), true);
+  assert.deepEqual(statuses, [
+    { phase: "generation", status: "completed" },
+    { phase: "peer_review", status: "skipped" },
+    { phase: "cross_improvement", status: "skipped" },
+    { phase: "post_improvement_review", status: "skipped" }
+  ]);
+});
+
+test("orchestrator preserves successful proposal when another agent exhausts quota", async () => {
+  const agents = new Map<string, Agent>([
+    ["agent-good", successfulTestAgent("agent-good", "## Evidence\\nUnverified evidence.\\n## Assumptions\\nNone.\\n## Risks\\nQuota failure elsewhere.\\n## Validation\\nNot run.")],
+    ["agent-quota", {
+      id: "agent-quota", label: "agent-quota", isConfigured: () => true,
+      async run() { throw new Error("429 rate limit quota exceeded"); }
+    }]
+  ]);
+  const { store, resultPromise } = orchestrationHarness(["agent-good", "agent-quota"], agents);
+  const result = await resultPromise;
+  const events = await store.getEvents(result.taskId);
+  const generationStatus = events.find(event => event.type === "phase_status" && (event.payload as any).phase === "generation");
+  const recorded = events.find(event => event.type === "generation_results_recorded");
+  assert.equal((generationStatus?.payload as any).status, "partial");
+  assert.equal((generationStatus?.payload as any).attempted, 2);
+  assert.equal((generationStatus?.payload as any).succeeded, 1);
+  assert.equal(result.results.find(item => item.agent === "agent-quota")?.status, "quota_exhausted");
+  assert.equal(result.artifacts.some(item => item.agent === "agent-good"), true);
+  assert.equal((recorded?.payload as any).results.some((item: any) => item.agent === "agent-good" && item.content), true);
+  assert.equal((recorded?.payload as any).results.some((item: any) => item.agent === "agent-quota" && item.status === "quota_exhausted"), true);
 });
