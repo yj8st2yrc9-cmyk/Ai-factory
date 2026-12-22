@@ -64,13 +64,16 @@ The Meta Brain is considered ready for its first dependable release only when it
 
 **Exit gate:** contract tests for configured, unavailable, quota-exhausted, unsupported, policy-blocked and zero-cost-ineligible providers.
 
-### Stage 4 — Durable shared workspace and task history
-- Persist task briefs, agent participation, outputs, reviews, revisions and decisions.
+### Stage 4 — Durable shared workspace and task history (append-only event-store slice complete; full workspace remains)
+- Persist task briefs, agent participation, outputs, reviews, revisions and decisions through an append-only event trail.
+- In-memory default plus opt-in JSONL file persistence on a private volume.
+- SHA-256 hash chaining, replay verification, 1 MB event cap, secret-like field redaction and owner-only file permissions.
+- Orchestrator records task creation, participant/tool selection, generation, reviews, improvements and Meta decision.
 - Immutable artifacts with hashes, parent lineage, timestamps and provenance.
 - Safe retention controls and local/private-by-default storage.
 - Resume interrupted tasks without duplicating paid or quota-consuming calls.
 
-**Exit gate:** restart/recovery, integrity, access-control and retention tests pass.
+**CI evidence:** typecheck, build and all 32 tests passed on commit b283321f8eb6d054b10be007152e70e04c426fcb.\n\n**Current limitations:** no authenticated history API, encryption-at-rest, retention/expiry policy, multi-process writer lock or external artifact/blob store. File mode is single-process and opt-in; default history is memory-only.\n\n**Exit gate:** restart/recovery, integrity, access-control, retention and concurrent-writer tests pass.
 
 ### Stage 5 — Validation and risk control
 - Deterministic validation adapters for tests, builds, schemas, sources and policy.
