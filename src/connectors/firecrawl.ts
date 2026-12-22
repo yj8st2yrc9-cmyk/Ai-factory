@@ -5,7 +5,9 @@ export type FirecrawlRequest =
   | { operation: "scrape"; url: string };
 
 export interface FirecrawlAdapterOptions {
-  apiKey?: string;\n  /** Explicit opt-in to Firecrawl's rate-limited keyless Search/Scrape endpoints. */\n  allowKeyless?: boolean;
+  apiKey?: string;
+  /** Explicit opt-in to Firecrawl's rate-limited keyless Search/Scrape endpoints. */
+  allowKeyless?: boolean;
   /** Operator attestation only; this does not verify provider pricing. */
   zeroCostAttested?: boolean;
   fetcher?: typeof fetch;
@@ -71,7 +73,8 @@ function requestBody(request: FirecrawlRequest): Record<string, unknown> {
 export function createFirecrawlAdapter(options: FirecrawlAdapterOptions): ProviderAdapter {
   const apiKey = (options.apiKey ?? "").trim();
   const fetcher = options.fetcher ?? fetch;
-  const keylessEnabled = options.allowKeyless === true;\n  const configured = apiKey.length > 0 || keylessEnabled;
+  const keylessEnabled = options.allowKeyless === true;
+  const configured = apiKey.length > 0 || keylessEnabled;
   const zeroCostAttested = options.zeroCostAttested === true;
 
   return {
@@ -104,7 +107,7 @@ export function createFirecrawlAdapter(options: FirecrawlAdapterOptions): Provid
       const response = await fetcher(API_BASE + endpoint, {
         method: "POST",
         headers: {
-          Authorization: "Bearer " + apiKey,
+          ...(apiKey ? { Authorization: "Bearer " + apiKey } : {}),
           "Content-Type": "application/json"
         },
         body: JSON.stringify(requestBody(request)),
