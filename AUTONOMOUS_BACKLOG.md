@@ -21,4 +21,6 @@ Each item must pass independent multi-agent generation, peer review, cross-impro
   - Verified: registry selection and execution now require an explicit ID allowlist plus matching cost evidence; paid, unknown-cost, disabled and non-allowlisted providers are blocked. Preflight cannot call availability checks before the zero-cost gate. Quota exhaustion does not route to a paid provider.
   - Verified CI #50968473531: typecheck, build and all tests passed.
 
-- [ ] MB-09 :: Add explicit task completion events and startup recovery for unfinished task histories; mark interrupted tasks idempotently without automatically replaying provider calls.
+- [x] MB-09 :: Add explicit task completion events and startup recovery for unfinished task histories; mark interrupted tasks idempotently without automatically replaying provider calls.
+  - Verified: orchestrator records task_completed; server startup marks unfinished histories task_interrupted; recovery is idempotent and never replays provider calls. JSONL restart and in-memory lifecycle tests pass.
+  - Verified CI #50968820989: typecheck, build and all tests passed.
