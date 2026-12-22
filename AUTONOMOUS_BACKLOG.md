@@ -249,4 +249,4 @@ Each item must pass independent multi-agent generation, peer review, cross-impro
 - Collection-check is a permission preflight only; it does not invoke tools or collect data.
 - Audit currently identifies the shared authenticated API token, not an individual operator. Case storage remains in-memory and is lost on restart; durable integrity-protected storage is still required.
 - Added Fastify injection tests for authentication, no-store, catalog, case lifecycle, in/out-of-scope checks and revocation.
-- Remaining: typecheck/build/tests; durable case/audit persistence and per-operator identity; then a single passive source connector with strict permissions/cost gates.
+- Verified CI #541 (`51097147945`) for commit `48fc8f306f78fc66a51219ef98023fb837a08549`: Typecheck, Build and complete standard Tests passed, including authenticated OSINT API tests. This does not verify durable storage or live source collection.\n- Remaining: typecheck/build/tests; durable case/audit persistence and per-operator identity; then a single passive source connector with strict permissions/cost gates.
