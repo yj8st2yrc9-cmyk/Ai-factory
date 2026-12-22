@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { agents, registerAgentAdapter } from "./providers.js";
 import { config } from "./config.js";
 import type { AgentId } from "./types.js";
-import { UniversalRegistry, type ProviderAdapter } from "./universal-registry.js";
+import { UniversalRegistry, type ProviderAdapter, type RegistryOperation } from "./universal-registry.js";
 import { OSINT_RESOURCE_CATALOG, toOsintRegistryDescriptor } from "./osint/catalog.js";
 
 export type BrainId = "meta" | "research" | "code" | "business" | "creative" | "data" | "automation" | "security" | "analyst";
@@ -38,6 +38,17 @@ export function listAgentProfiles(): AgentProfile[] {
 }
 
 export const universalRegistry = new UniversalRegistry(config.zeroCostAgentIds);
+
+// Dynamic adapters cannot authorize themselves. Operation grants come from this
+// operator-controlled environment policy; missing entries fail closed.
+function trustedOperationGrants(id: string): RegistryOperation[] {
+  const policy = process.env.EFFECTORY_OPERATION_GRANTS ?? "";
+  const entry = policy.split(";").map(value => value.trim()).find(value => value.startsWith(id + ":"));
+  if (!entry) return [];
+  const allowed = new Set<RegistryOperation>(["generate", "review", "improve", "invoke_tool"]);
+  return [...new Set(entry.slice(id.length + 1).split(",").map(value => value.trim())
+    .filter((value): value is RegistryOperation => allowed.has(value as RegistryOperation)))];
+}
 for (const profile of profiles) {
   const agent = agents.find(item => item.id === profile.id);
   const executableAdapterExists = Boolean(agent && profile.id !== "muse");
@@ -81,13 +92,20 @@ export function registerAgentProfile(profile: Omit<AgentProfile, "status">): voi
 
 /** Registers a provider/tool/resource in the universal catalog. Only model agents with a real generate adapter join chat orchestration. */
 export function registerUniversalAdapter(adapter: ProviderAdapter): void {
-  universalRegistry.register(adapter);
   const id = adapter.descriptor.id;
+  const grants = trustedOperationGrants(id);
+  // Ignore descriptor.operationGrants supplied by the adapter. Only the
+  // operator-owned policy above can authorize dynamic operations.
+  const trustedAdapter: ProviderAdapter = {
+    ...adapter,
+    descriptor: { ...adapter.descriptor, operationGrants: grants }
+  };
+  universalRegistry.register(trustedAdapter);
   const descriptor = universalRegistry.get(id);
-  const generate = adapter.generate;
+  const generate = trustedAdapter.generate;
   if (adapter.descriptor.kind !== "model_agent" || !generate || !descriptor?.operationGrants?.includes("generate")) return;
-  const review = descriptor.operationGrants.includes("review") ? adapter.review : undefined;
-  const improve = descriptor.operationGrants.includes("improve") ? adapter.improve : undefined;
+  const review = descriptor.operationGrants.includes("review") ? trustedAdapter.review : undefined;
+  const improve = descriptor.operationGrants.includes("improve") ? trustedAdapter.improve : undefined;
   const invoke = (method: NonNullable<ProviderAdapter["generate"]>) =>
     async (prompt: string, signal?: AbortSignal) => {
       const result = await method({ taskId: randomUUID(), prompt, signal });
