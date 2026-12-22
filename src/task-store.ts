@@ -12,6 +12,7 @@ export type TaskEventType =
   | "cross_improvement_completed"
   | "meta_decision_completed"
   | "validation_completed"
+  | "evidence_references_extracted"
   | "task_failed";
 
 export interface TaskEventInput {
