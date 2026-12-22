@@ -230,3 +230,13 @@ Each item must pass independent multi-agent generation, peer review, cross-impro
 - Added `docs/DEEPSEEK_INTEGRATION.md` with official API capabilities, current model IDs, possible Effectory roles, tool-call validation, cost and privacy controls. DeepSeek remains documented/catalog-only: no runtime profile, adapter, key or API call.
 - Official DeepSeek docs reviewed: model pricing, Responses API, Chat Completions, JSON output, model safety and 2026-12-14 changelog. API usage is token-priced; do not mark as zero-cost or add to the zero-cost allowlist.
 - Verified CI #530 (`51096332497`) for commit `c36f26f8147c16c490e2fcb38c90edc359f386ca`: Typecheck, Build and the complete standard Tests step passed. This validates Effectory core tests and OSINT catalog/evidence contracts, not live OSINT collection or isolated tool installation.\n- Remaining: CI, then MB-25 case/scope approval and audit workflow; subsequent read-only adapters must be separately reviewed and explicitly authorized.
+
+
+## MB-25 — OSINT case scope and approval prototype (2026-12-22)
+
+- Added `src/osint/cases.ts`: OSINT case drafts with purpose, subject type, authorization basis/evidence reference, allowed domains, allowed collection methods and expiry.
+- Collection eligibility is false until an operator explicitly approves the case. Domain targets require an exact allowed root domain; subdomains are accepted only beneath that root. Unapproved methods, expired cases and revoked cases are blocked.
+- Local metadata/device forensics cannot be authorized by a public-interest basis alone; ownership or explicit permission is required.
+- Added create/approve/revoke audit events and defensive copies. Added tests for expiry, scope escape, method denial, consent boundaries and revocation.
+- This is currently an in-memory prototype only: no authenticated HTTP endpoints, durable storage, scheduler or live collection adapters. It does not execute scans or contact sources.
+- Remaining: typecheck/build/tests; then durable case history and authenticated API, followed by one passive source adapter behind existing permission and cost gates.
