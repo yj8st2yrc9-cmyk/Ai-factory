@@ -103,10 +103,10 @@ export function executeMetaPaperOrder(book: PaperBook, order: MetaPaperOrder): P
     cash = roundMoney(cash - totalCost);
     if (existing) {
       const totalQuantity = existing.quantity + order.quantity;
-      existing.averageEntryPrice = ((existing.quantity * existing.averageEntryPrice) + notional) / totalQuantity;
+      existing.averageEntryPrice = ((existing.quantity * existing.averageEntryPrice) + totalCost) / totalQuantity;
       existing.quantity = totalQuantity;
     } else {
-      positions.push({ symbol, quantity: order.quantity, averageEntryPrice: order.referencePrice });
+      positions.push({ symbol, quantity: order.quantity, averageEntryPrice: totalCost / order.quantity });
     }
   } else {
     if (!existing || order.quantity > existing.quantity + 1e-8) {
