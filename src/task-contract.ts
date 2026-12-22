@@ -35,7 +35,7 @@ const HIGH_RISK_PATTERNS = [
   /\b(paga|pagamento|acquista|compra|vendi|esegui (?:un )?ordine|inserisci (?:un )?ordine|investi per conto)\b/i,
   /\b(analy[sz]e|evaluate|recommend|choose|select)\b.{0,60}\b(investment|stock|shares|portfolio|trade|financial product)\b/i,
   /\b(analizza|valuta|consiglia|scegli)\b.{0,60}\b(investimento|azioni|titoli|portafoglio|trading|prodotto finanziario)\b/i,
-  /\b(credentials|secrets|api keys|credenziali|chiavi api)\b.{0,40}\b(expose|publish|share|print|commit|esponi|pubblica|condividi|stampa|committa)\b/i
+  /\b(expose|publish|share|print|commit|esponi|pubblica|condividi|stampa|committa)\b.{0,40}\b(credentials|secrets|api keys|credenziali|chiavi api)\b|\b(credentials|secrets|api keys|credenziali|chiavi api)\b.{0,40}\b(expose|publish|share|print|commit|esponi|pubblica|condividi|stampa|committa)\b/i
 ];
 
 function detectRisk(request: string): TaskRisk {
