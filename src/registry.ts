@@ -6,7 +6,9 @@ import { UniversalRegistry, type ProviderAdapter, type RegistryOperation } from 
 import { OSINT_RESOURCE_CATALOG, toOsintRegistryDescriptor } from "./osint/catalog.js";
 import { CapabilityAttestationRegistry } from "./capability-attestation.js";
 import { listChatGptIntegrationCatalog, listIntegrationsForBrain } from "./chatgpt-integration-catalog.js";
-import type { ChatGptIntegrationCatalogEntry } from "./chatgpt-integration-catalog.js";\nimport { createFirecrawlAdapter } from "./connectors/firecrawl.js";\nimport { deriveIntegrationLifecycleState } from "./integration-lifecycle.js";
+import type { ChatGptIntegrationCatalogEntry } from "./chatgpt-integration-catalog.js";
+import { createFirecrawlAdapter } from "./connectors/firecrawl.js";
+import { deriveIntegrationLifecycleState } from "./integration-lifecycle.js";
 
 export type BrainId = "meta" | "research" | "code" | "business" | "creative" | "data" | "automation" | "security" | "analyst";
 export interface BrainProfile { id: BrainId; name: string; mission: string; }
@@ -84,7 +86,15 @@ for (const profile of profiles) {
   universalRegistry.register(adapter);
 }
 
-// Firecrawl is registered as a tool adapter, but remains blocked unless the\n// operator configures its key, grants invoke_tool and explicitly attests cost policy.\nregisterUniversalAdapter(createFirecrawlAdapter({\n  apiKey: config.firecrawl.apiKey,\n  allowKeyless: config.firecrawl.keylessEnabled,\n  zeroCostAttested: config.zeroCostAgentIds.includes("firecrawl")\n}));\n\n// OSINT directories are catalogued as human-facing resources. This does not
+// Firecrawl is registered as a tool adapter, but remains blocked unless the
+// operator configures its key, grants invoke_tool and explicitly attests cost policy.
+registerUniversalAdapter(createFirecrawlAdapter({
+  apiKey: config.firecrawl.apiKey,
+  allowKeyless: config.firecrawl.keylessEnabled,
+  zeroCostAttested: config.zeroCostAgentIds.includes("firecrawl")
+}));
+
+// OSINT directories are catalogued as human-facing resources. This does not
 // install tools or make the linked repositories executable.
 for (const resource of OSINT_RESOURCE_CATALOG) {
   universalRegistry.register({ descriptor: toOsintRegistryDescriptor(resource) });
@@ -154,7 +164,9 @@ export function listMetaBrainIntegrations(): ChatGptIntegrationCatalogEntry[] {
 export function listMetaBrainIntegrationsFor(brain: BrainId): ChatGptIntegrationCatalogEntry[] {
   return listIntegrationsForBrain(brain);
 }
-\n\n/** Full lifecycle view; no single field implies that a connector is safe or ready to execute. */
+
+
+/** Full lifecycle view; no single field implies that a connector is safe or ready to execute. */
 export function listMetaBrainIntegrationStates() {
   const runtimeEntries = listUniversalRegistry();
   return listChatGptIntegrationCatalog().map(item => {
