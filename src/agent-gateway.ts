@@ -48,19 +48,26 @@ export class AgentGateway {
     }, providerId => ({
       taskId: request.taskId, prompt: request.prompt, context: request.context,
       signal: request.signal, risk: request.risk, approvalGranted: request.approvalGranted
-    }));
-
-    for (const attempt of routed.attempts) {
-      await this.store.appendEvent({ taskId: request.taskId, type: "agent_provider_attempt", payload: {
-        providerId: attempt.providerId, status: attempt.status, reason: attempt.reason ?? null,
-        checkpoint: "provider_attempt_recorded"
-      } });
-      if (attempt.status === "quota_exhausted") {
-        await this.store.appendEvent({ taskId: request.taskId, type: "provider_quota_exhausted", payload: {
-          workerId: attempt.providerId, resetAt: null, fallbackMustRespectProviderLimits: true
+    }), {
+      beforeAttempt: async (candidate, attemptNumber) => {
+        await this.store.appendEvent({ taskId: request.taskId, type: "agent_provider_attempt", payload: {
+          providerId: candidate.id, attemptNumber, status: "started",
+          checkpoint: "persisted_before_provider_call"
         } });
+      },
+      afterAttempt: async (candidate, attemptNumber, result) => {
+        await this.store.appendEvent({ taskId: request.taskId, type: "agent_provider_attempt", payload: {
+          providerId: candidate.id, attemptNumber, status: result.status,
+          reason: "reason" in result ? result.reason : null,
+          checkpoint: "persisted_after_provider_call"
+        } });
+        if (result.status === "quota_exhausted") {
+          await this.store.appendEvent({ taskId: request.taskId, type: "provider_quota_exhausted", payload: {
+            workerId: candidate.id, resetAt: null, fallbackMustRespectProviderLimits: true
+          } });
+        }
       }
-    }
+    });
 
     if (routed.status === "success" && routed.providerId && routed.output) {
       await this.store.appendEvent({ taskId: request.taskId, type: "agent_output_recorded", payload: {
