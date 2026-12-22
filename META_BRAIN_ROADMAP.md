@@ -116,4 +116,4 @@ After the Meta Brain core exit gates are passed, add a visual experience to the 
 
 ## Latest verification
 
-Commit `3a92aa1fab576638eeecbb326b7bd82605c8b8c4` passed TypeScript typecheck, build and all 52 CI tests (0 failures). The evidence-reference extraction/verifier-contract commits are newer and do not yet have an associated CI run; they are not marked verified.
+Commit `1e29056d848e5267ff180147d3960e1e28cc129d` passed TypeScript typecheck, build and all 58 CI tests (0 failures). Evidence-reference extraction, URL safety checks, task-history integration and verifier-contract tests are included in that run.
