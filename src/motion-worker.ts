@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { renderRemotionJob } from "./motion-remotion.js";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import type { MotionArtifact, MotionEngine, MotionRenderJob } from "./motion-jobs.js";
@@ -9,6 +10,7 @@ export interface MotionWorkerOptions {
   workerId: string;
   outputDirectory: string;
   pollIntervalMs?: number;
+  remotionWorkspace?: string;
 }
 
 const ONE_PIXEL_PNG = Buffer.from(
@@ -50,12 +52,23 @@ export async function runMotionWorkerCycle(options: MotionWorkerOptions): Promis
   const base = options.apiUrl.replace(/\/$/, "");
   const claim = await requestJson<{ job: MotionRenderJob | null }>(
     `${base}/api/motion/claim`, options.apiToken, "POST",
-    { workerId: options.workerId, supportedEngines: ["browser-canvas"] satisfies MotionEngine[] }
+    { workerId: options.workerId, supportedEngines: ["browser-canvas", "remotion"] satisfies MotionEngine[] }
   );
   if (!claim.job) return "idle";
   const job = claim.job;
   try {
-    const artifact = await renderFixture(job, resolve(options.outputDirectory));
+    const artifact = job.engine === "remotion"
+      ? await renderRemotionJob(job, {
+          workspaceDirectory: resolve(options.remotionWorkspace ?? "./motion-workspaces/remotion"),
+          outputDirectory: resolve(options.outputDirectory),
+          onHeartbeat: async () => {
+            await requestJson(
+              `${base}/api/motion/jobs/${encodeURIComponent(job.jobId)}/heartbeat`,
+              options.apiToken, "POST", { workerId: options.workerId, leaseMs: 600_000 }
+            );
+          }
+        })
+      : await renderFixture(job, resolve(options.outputDirectory));
     await requestJson(
       `${base}/api/motion/jobs/${encodeURIComponent(job.jobId)}/complete`,
       options.apiToken, "POST", { workerId: options.workerId, artifact }
