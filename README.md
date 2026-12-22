@@ -47,6 +47,10 @@ The server exposes:
 
 These are separate presentation tools; they do not themselves connect LLM accounts.
 
+## Meta Brain roadmap
+
+See [META_BRAIN_ROADMAP.md](META_BRAIN_ROADMAP.md) for the staged completion plan. Universal orchestration is the priority; domain modules such as Wall Street follow only after the core passes its exit gates.
+
 ## Financial markets module
 
 See [FINANCIAL_MARKETS_INTEGRATION.md](FINANCIAL_MARKETS_INTEGRATION.md) for the Effectory Wall Street architecture and assessment of the 20 proposed repositories.
