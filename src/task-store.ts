@@ -104,12 +104,12 @@ abstract class BaseTaskStore implements TaskStore {
     });
     this.queue = operation.then(() => undefined, () => undefined);
     await operation;
-    return created!;
+    return structuredClone(created!);
   }
 
   async getEvents(taskId: string): Promise<TaskEventRecord[]> {
     await this.queue;
-    return this.events.filter(event => event.taskId === taskId).map(event => ({ ...event }));
+    return this.events.filter(event => event.taskId === taskId).map(event => structuredClone(event));
   }
 
   async listTasks(): Promise<TaskSummary[]> {
