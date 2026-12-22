@@ -250,3 +250,13 @@ Each item must pass independent multi-agent generation, peer review, cross-impro
 - Audit currently identifies the shared authenticated API token, not an individual operator. Case storage remains in-memory and is lost on restart; durable integrity-protected storage is still required.
 - Added Fastify injection tests for authentication, no-store, catalog, case lifecycle, in/out-of-scope checks and revocation.
 - Verified CI #541 (`51097147945`) for commit `48fc8f306f78fc66a51219ef98023fb837a08549`: Typecheck, Build and complete standard Tests passed, including authenticated OSINT API tests. This does not verify durable storage or live source collection.\n- Remaining: typecheck/build/tests; durable case/audit persistence and per-operator identity; then a single passive source connector with strict permissions/cost gates.
+
+
+## MB-27 — Public-web OSINT routing through Firecrawl (2026-12-22)
+
+- Firecrawl now declares `osint-research` and `surface-web-osint` alongside web search/scrape. OSINT requests can be routed to its existing Search operation with a public-source research prefix and bounded result limit.
+- Added a source-controlled local input-contract attestation for `firecrawl.osint-search.input-contract.v1`; registry tests verify identity-scoped attestation and that revoking web-search does not revoke the OSINT contract.
+- Routing remains subject to existing operator `invoke_tool` grant, configured provider and explicit cost-policy allowlist. No live search, API request, provider credit or external source access occurred in tests.
+- Scope: public-web search only. It is not a connector to SpiderFoot, Amass, Sherlock, MVT, MISP or Blockscout; it does not access private accounts, non-indexed private data or dark-web markets.
+- Verified CI #553 (`51097685631`) for commit `4fee1ceaa1ad1a3662650e55a8dfe2a2ba497135`: Typecheck, Build and complete standard Tests passed.
+- Remaining: durable OSINT case/audit persistence, per-operator identity, per-case source capture and citation validation, then separately reviewed read-only adapters for selected catalog tools.
