@@ -18,6 +18,8 @@ test("rejects unsafe schemes, credential-bearing URLs, local hosts and IP litera
     "http://localhost/admin",
     "http://127.0.0.1/private",
     "http://192.168.1.1/private",
+    "http://[::1]/private",
+    "http://[fd00::1]/private",
     "http://service.internal/status",
     "https://example.org/valid"
   ].join(" "));
