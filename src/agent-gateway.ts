@@ -13,6 +13,7 @@ export interface AgentGatewayRequest {
   approvalGranted?: boolean;
   signal?: AbortSignal;
   excludeIds?: string[];
+  allowedProviderIds?: string[];
 }
 export type AgentGatewayResult =
   | { status: "success"; providerId: string; output: AdapterOutput; attempts: Array<{ providerId: string; status: string; reason?: string }> }
@@ -44,7 +45,8 @@ export class AgentGateway {
 
     const routed = await executeWithProviderFallback(this.registry, {
       capabilities: request.capabilities, operation: request.operation, ...budget,
-      excludeIds: request.excludeIds
+      excludeIds: request.excludeIds,
+      allowedProviderIds: request.allowedProviderIds
     }, providerId => ({
       taskId: request.taskId, prompt: request.prompt, context: request.context,
       signal: request.signal, risk: request.risk, approvalGranted: request.approvalGranted
