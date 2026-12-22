@@ -70,9 +70,11 @@ export function selectParticipants(request: string, requestedIds?: AgentId[]): {
     if (taskCapabilities.length > 0 && matchedCapabilities.length === 0) {
       return { ...base, decision: "not_relevant" as const, reason: "Non dichiara nessuna delle competenze specialistiche richieste: " + taskCapabilities.join(", ") + "." };
     }
+    const costEvidenceValid = (entry.costStatus === "free_verified" && entry.costEvidence === "provider_documentation")
+      || (entry.costStatus === "operator_attested_zero_cost" && entry.costEvidence === "operator_allowlist");
     if (!config.zeroCostAgentIds.includes(profile.id)
-      || (entry.costStatus !== "free_verified" && entry.costStatus !== "operator_attested_zero_cost")) {
-      return { ...base, decision: "blocked_cost_policy" as const, reason: "Costo non verificato o non autorizzato dalla allowlist gratuita." };
+      || !costEvidenceValid) {
+      return { ...base, decision: "blocked_cost_policy" as const, reason: "Costo non verificato o evidenza non coerente con la policy zero-cost." };
     }
     if (entry.availability === "unavailable") {
       return { ...base, decision: "unavailable" as const, reason: "Il registry segnala il provider come non disponibile." };
