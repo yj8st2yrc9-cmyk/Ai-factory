@@ -97,14 +97,14 @@ Each item must pass independent multi-agent generation, peer review, cross-impro
 - CI for this exact revision has not yet been observed; do not mark the item verified until typecheck, build and the complete test suite run.
 
 
-## MB-15 — Evidence-aware capability scoring (2026-12-22)
-- Added a deterministic pure scoring function that accepts only explicit capability evidence, observed task success rate, observed mean latency, and runtime preflight evidence.
-- Operator grant, cost-policy eligibility, quota, configuration, supported operation and capability match are hard gates. A score cannot override any blocked gate.
-- Missing performance history and unknown runtime state remain unknown and are omitted from normalization; new adapters are not assigned fabricated failures or latency.
-- The scorer is currently an isolated engine with unit tests included in the standard test script. It is not yet wired into participant ranking, and no historical performance store has been introduced.
-- No provider/network calls or paid API usage were made.
-  - Verified CI run #407 (`51074558454`) for commit `285b90369d1060b1f1044b0344890e0bd3b01e36`: Typecheck, Build and complete Tests all passed. This verifies the scoring-normalization correction and updated regression expectation; MB-15 remains open because the scorer is not yet integrated with a trusted historical performance source or participant ranking.
-- Remaining: execute local typecheck/build/full tests; then integrate score explanations into participant selection only after a trusted source of measured history is available.
-
-
-- Scoring correction (2026-12-22): when any operational evidence exists, an unverified declared capability now contributes zero against the verification weight instead of removing that weight from the denominator. This prevents a candidate with weak/partial history from appearing fully verified by normalization. If an unverified candidate has no operational evidence at all, its score remains null; missing history is still not fabricated as failure. The regression expectation for 50% success plus a failed runtime preflight is 19/100. This correction is not CI-verified until a workflow run covers the resulting commits.
+## MB-15 — Evidence-aware capability scoring and historical routing (2026-12-22)
+- Added a deterministic scoring function with authorization, cost, quota, configuration and operation hard gates.
+- Corrected normalization so an unverified capability cannot hide its missing verification weight when operational evidence exists. Missing observations remain unknown rather than fabricated failures.
+- Added `src/performance-history.ts`: derives per-agent attempts, success rate, and mean latency from recorded generation outcomes only. Participant selection events, peer reviews and improvement results are not counted as generation performance.
+- History inspection is bounded to the latest 100 task summaries per selection. Each task contributes at most one result per agent; only successful generation durations contribute to mean latency.
+- The orchestrator now loads history before participant selection and passes it into the capability scorer. Selected participants are stably ranked by evidence score; candidates with no score remain eligible under existing authorization/cost gates but rank below candidates with measured evidence.
+- Participant records expose the measured sample, score and evidence tier. Latest runtime preflight availability is used for runtime gating and scoring.
+- History source is identified as durable JSONL only when the configured store is a `JsonlTaskStore`; in-memory/custom stores are not represented as durable.
+- No provider API calls, network calls to model providers, new credentials, paid usage, deployment or publication were introduced.
+- CI #407 passed Typecheck, Build and complete Tests for the scoring-normalization correction before this integration. The historical-routing integration is a new revision and still requires its own CI run.
+- Remaining: verify this integration in CI; then consider a confidence/minimum-sample policy before using small sample sizes for material routing decisions.
