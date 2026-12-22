@@ -110,3 +110,12 @@ Each item must pass independent multi-agent generation, peer review, cross-impro
 - CI #407 passed the scoring-normalization correction. CI #418 (`51075432930`) passed Typecheck, Build and complete Tests for the first integrated history-routing revision before this minimum-sample/reporting refinement.
 - CI #425 (`51075910130`) passed Typecheck, Build and complete Tests for commit `a5fa4af3254b7ec7690acc1ff803be4848765b64`, covering the minimum-sample threshold, history provenance reporting, and duplicate-field correction.
 - Remaining: review performance metrics after real task volume accumulates; decide separately whether to enable durable JSONL history in the user's runtime, because persistent storage remains opt-in.
+
+
+## MB-16 — Motion design toolkit for creative agents (2026-12-22)
+- Added `docs/MOTION_DESIGN_TOOLKIT.md`, an annotated catalog of the 14 requested repositories with intended use, runtime/install form, priority and selection rules.
+- Added `agent-skills/motion-design/SKILL.md` as an agent-facing routing and guardrail skill.
+- Separated browser/React libraries, video toolchains, Python Manim, and low-level tween utilities so the orchestrator core does not accumulate irrelevant dependencies.
+- Remotion's official CLI installation command is documented but not executed; it belongs in the actual Remotion-capable agent workspace.
+- No npm/Python dependencies, submodules, vendored code, external API calls, paid usage, deployment or publication were added.
+- Remaining: install the selected libraries in a dedicated frontend/video workspace once that workspace exists; verify current licenses and versions at that point.
