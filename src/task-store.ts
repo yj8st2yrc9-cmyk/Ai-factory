@@ -16,7 +16,11 @@ export type TaskEventType =
   | "phase_status"
   | "task_completed"
   | "task_interrupted"
-  | "task_failed";
+  | "task_failed"
+  | "checkpoint_saved"
+  | "worker_handoff"
+  | "worker_resumed"
+  | "provider_quota_exhausted";
 
 export interface TaskEventInput {
   taskId: string;
