@@ -7,7 +7,8 @@ const requirementRules: Array<{ capability: string; terms: string[]; reason: str
   { capability: "3d-generation", terms: ["modello 3d", "modelli 3d", "3d model", "3d models", "mesh", "three.js", "threejs", "modello tridimensionale"], reason: "Il task richiede asset o scene 3D." },
   { capability: "video-generation", terms: ["video", "filmato", "clip video"], reason: "Il task richiede produzione o modifica video." },
   { capability: "audio-generation", terms: ["audio", "voce", "musica", "sound effect", "effetto sonoro"], reason: "Il task richiede produzione o modifica audio." },
-  { capability: "web-research", terms: ["ricerca web", "cerca online", "search the web", "web research", "fonti online"], reason: "Il task richiede ricerca web tramite uno strumento dedicato." },
+  { capability: "web-search", terms: ["ricerca web", "cerca online", "search the web", "web research", "fonti online"], reason: "Il task richiede ricerca web tramite uno strumento dedicato." },
+  { capability: "web-scrape", terms: ["scrape", "scraping", "estrai pagina", "estrai il contenuto della pagina", "extract page"], reason: "Il task richiede estrazione del contenuto da una pagina HTTPS specifica." },
   { capability: "code-execution", terms: ["esegui codice", "run code", "esegui i test", "run tests", "compila il progetto"], reason: "Il task richiede esecuzione o test di codice." },
   { capability: "osint-research", terms: ["osint", "open source intelligence", "open-source intelligence", "intelligence da fonti aperte"], reason: "Il task richiede ricerca OSINT da fonti pubbliche o legittimamente accessibili." },
   { capability: "surface-web-osint", terms: ["surface web", "web superficiale", "fonti web pubbliche"], reason: "Il task richiede raccolta e verifica di fonti web pubbliche." },
@@ -28,4 +29,20 @@ export function discoverToolRequirements(request: string): ToolRequirement[] {
   const normalized = request.toLocaleLowerCase("it-IT");
   return requirementRules.filter(rule => rule.terms.some(term => hasTerm(normalized, term)))
     .map(rule => ({ capability: rule.capability, reason: rule.reason }));
+}
+
+
+/** Builds only explicit, bounded Firecrawl request shapes from the user's request. */
+export function createToolInvocationContext(capabilities: string[], request: string): Record<string, unknown> | undefined {
+  if (capabilities.includes("web-search")) {
+    const query = request.trim();
+    return query ? { operation: "search", query } : undefined;
+  }
+  if (capabilities.includes("web-scrape")) {
+    const match = request.match(/https:\/\/[^\s<>"']+/i);
+    if (!match) return undefined;
+    const url = match[0].replace(/[),.;!?]+$/, "");
+    return { operation: "scrape", url };
+  }
+  return { requiredCapabilities: [...capabilities] };
 }
