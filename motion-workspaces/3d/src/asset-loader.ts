@@ -6,7 +6,7 @@ export const MAX_ASSET_BYTES = 50 * 1024 * 1024;
 export const MAX_ASSET_MESHES = 1_000;
 export const MAX_ASSET_VERTICES = 2_000_000;
 
-const ALLOWED_EXTENSIONS = new Set(["glb", "gltf", "bin", "png", "jpg", "jpeg", "webp", "ktx2"]);
+const ALLOWED_EXTENSIONS = new Set(["glb", "gltf", "bin", "png", "jpg", "jpeg", "webp"]);
 
 function extensionOf(name: string): string {
   return name.split(".").pop()?.toLowerCase() ?? "";
