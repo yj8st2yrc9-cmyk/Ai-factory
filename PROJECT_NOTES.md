@@ -38,3 +38,59 @@ The following resources were identified as candidates by the project owner. They
 
 ## Integration status
 All items above are proposals awaiting source verification. No skill or provider is considered installed, connected, enabled or operational merely because it appears in this note.
+
+
+## MAHI operating annotations — 2026-12-22
+
+### Owner-supplied x.ai/bot reference list (preserve verbatim)
+These are reference identifiers supplied by the project owner. They are intentionally truncated with an ellipsis in the source; **never guess, reconstruct or silently expand the missing characters**. A listed URL is a resource pointer, not evidence that an agent is connected, authorized, available or operational.
+
+01 → `x.ai/bot/0FyvpmpHz1…`
+02 → `x.ai/bot/KaC99w7qlJ…`
+03 → `x.ai/bot/KWedv5AFwi…`
+04 → `x.ai/bot/3Wod4pPE0J…`
+05 → `x.ai/bot/xwzDwQIkd1…`
+06 → `x.ai/bot/p7Gh6HIrfv…`
+07 → `x.ai/bot/9BHgJqRj-s…`
+08 → `x.ai/bot/oSFyeVJpYG…`
+09 → `x.ai/bot/p5r-JzMfgQ…`
+10 → `x.ai/bot/TqyhVfSrAY…`
+11 → `x.ai/bot/6AFGQZ1mUV…`
+12 → `x.ai/bot/XVhPCRTLUK…`
+13 → `x.ai/bot/oQxAmMC8N8…`
+14 → `x.ai/bot/5GY-7wfKuC…`
+15 → `x.ai/bot/lBt_fVZ7Zx…`
+16 → `x.ai/bot/wR0ON_PmKr…`
+17 → `x.ai/bot/BrjELcmSwa…`
+18 → `x.ai/bot/jw-g2H0t8d…`
+19 → `x.ai/bot/vAgUsbH4SH…`
+20 → `x.ai/bot/VIa-xsiXV8…`
+21 → `x.ai/bot/yWNpPkY-kB…`
+22 → `x.ai/bot/_jOdbfkB16…`
+23 → `x.ai/bot/JEpich3S4D…`
+24 → `x.ai/bot/E-LnNIji18…`
+25 → `x.ai/bot/DhDewLY_T5…`
+26 → `x.ai/bot/rp0gErUTW6…`
+27 → `x.ai/bot/ddv4iJmX4W…`
+28 → `x.ai/bot/0B0w0D_DAD…`
+29 → `x.ai/bot/6HY4hyODkW…`
+30 → `x.ai/bot/xCbIMy1qiu…`
+
+**Registration rule:** resolve each canonical destination only from the owner's complete original URL or a verified, owner-authorized source. Then record identity, owner/creator, purpose, capabilities, data handling, pricing/quota, permissions and verification date. Do not scrape private data, bypass access controls or infer capabilities from names. Until verified and explicitly allowlisted, keep each entry as a non-executable resource.
+
+### MAHI OSINT Brain — operating scope
+- **Surface Web:** public search engines, official sites, public registries, news, public technical documentation and other openly accessible sources.
+- **Deep Web:** non-indexed but legitimately accessible sources only where the operator has lawful access and authorization (for example, their own accounts, subscriptions or internal systems).
+- **Dark Web:** defensive research and threat-intelligence observation limited to lawful, publicly accessible material or explicitly authorized research environments. No purchasing, solicitation, credential use, intrusion, malware deployment, doxxing, harassment or facilitation of illegal activity.
+- Keep source URL, retrieval time, source type, collection method, confidence, corroboration and uncertainty attached to findings. Separate observed facts, source claims, analysis and hypotheses.
+- Never treat a URL, screenshot, search snippet or single anonymous claim as proof. Cross-check important claims with independent sources.
+- Minimize personal data; do not identify private individuals or compile sensitive dossiers. Do not store credentials, access tokens or illicitly obtained datasets.
+- OSINT tools and repositories are resources until individually reviewed. Require license/security review, least privilege and an explicit authorized scope before execution.
+
+### External repository compatibility annotation
+The 11 external repositories requested for review are tracked in `integrations/external-tools.json` and `docs/EXTERNAL_TOOL_INTEGRATIONS.md`. This is a **catalog-only** record: zero repositories were cloned into the application, zero vendor runtimes were installed, and no external execution is enabled. Keep Python, CUDA, GPU drivers, security scanners, trading services and penetration-testing labs outside the Node.js core unless a separately reviewed adapter/worker is approved. Vibe-Trading remains paper-trading/read-only; security testing is limited to owned or explicitly authorized targets.
+
+### Verification checkpoint
+- CI run 50971658740 for commit `3e17439a39e9df0a5d8ea001fd219a8e7763f5e3`: completed successfully.
+- Work remains on `feature/universal-collaboration-architecture`; do not modify `main`, merge or deploy without separate explicit approval.
+- A note or catalog entry never proves a provider/agent is connected or has executed.
