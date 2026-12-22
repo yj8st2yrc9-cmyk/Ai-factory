@@ -57,6 +57,7 @@ export function selectParticipants(request: string, requestedIds?: AgentId[]): {
   const registry = new Map(listUniversalRegistry().map(entry => [entry.id, entry]));
 
   const participants = profiles.map(profile => {
+    const entry = registry.get(profile.id);
     const base = {
       agentId: profile.id,
       provider: profile.provider,
@@ -68,7 +69,6 @@ export function selectParticipants(request: string, requestedIds?: AgentId[]): {
     if (requested && !requested.has(profile.id)) {
       return { ...base, decision: "not_requested" as const, reason: "Escluso perché non presente nella selezione esplicita." };
     }
-    const entry = registry.get(profile.id);
     if (!entry || profile.status !== "configured" || !entry.configured) {
       return { ...base, decision: "not_configured" as const, reason: "Nessun adapter eseguibile configurato." };
     }
