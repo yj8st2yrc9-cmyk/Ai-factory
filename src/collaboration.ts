@@ -26,9 +26,12 @@ const signals: Array<{ capability: string; terms: string[] }> = [
   { capability: "analysis", terms: ["analisi", "analizza", "confronta", "verifica", "controlla", "valida", "audit", "valut"] }
 ];
 
+const prefixTerms = new Set(["svilupp", "automatizz", "vulnerabil", "valut", "implement"]);
+
 function matchesTerm(normalized: string, term: string): boolean {
-  if (term.length <= 3) return new RegExp("\\b" + term + "\\b", "i").test(normalized);
-  return normalized.includes(term);
+  const escaped = term.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&");
+  const suffix = prefixTerms.has(term) ? "[\\\\p{L}\\\\p{N}_]*" : "";
+  return new RegExp("(^|[^\\\\p{L}\\\\p{N}_])" + escaped + suffix + "(?=$|[^\\\\p{L}\\\\p{N}_])", "iu").test(normalized);
 }
 
 function inferCapabilities(request: string): string[] {
