@@ -22,20 +22,20 @@ function adapter(overrides: Partial<ProviderAdapter> = {}): ProviderAdapter {
 }
 
 test("registry accepts dynamic adapters and exposes only real supported operations", () => {
-  const registry = new UniversalRegistry();
+  const registry = new UniversalRegistry(new Set(["agent-a"]));
   registry.register(adapter());
   assert.deepEqual(registry.supportedOperations("agent-a"), ["generate", "review", "improve"]);
   assert.equal(registry.list()[0].kind, "model_agent");
 });
 
 test("duplicate identifiers are rejected", () => {
-  const registry = new UniversalRegistry();
+  const registry = new UniversalRegistry(new Set(["agent-a"]));
   registry.register(adapter());
   assert.throws(() => registry.register(adapter()), /duplicate/i);
 });
 
 test("human-facing websites are catalogued but never treated as executable agents", () => {
-  const registry = new UniversalRegistry();
+  const registry = new UniversalRegistry(new Set(["agent-a"]));
   registry.register(adapter({
     descriptor: descriptor({ id: "docs-site", name: "Documentation website", kind: "human_resource", transport: "human_ui" }),
     generate: undefined, review: undefined, improve: undefined
@@ -46,21 +46,21 @@ test("human-facing websites are catalogued but never treated as executable agent
 });
 
 test("paid or unknown-cost providers are blocked by zero-cost policy", () => {
-  const registry = new UniversalRegistry();
+  const registry = new UniversalRegistry(new Set(["agent-a"]));
   registry.register(adapter({ descriptor: descriptor({ costStatus: "unknown", costEvidence: "unknown" }) }));
   const selection = registry.select({ capabilities: ["reasoning"], operation: "generate" })[0];
   assert.equal(selection.decision, "blocked_cost_policy");
 });
 
 test("missing adapter operations are explicitly unsupported", () => {
-  const registry = new UniversalRegistry();
+  const registry = new UniversalRegistry(new Set(["agent-a"]));
   registry.register(adapter({ review: undefined }));
   const selection = registry.select({ capabilities: ["reasoning"], operation: "review" })[0];
   assert.equal(selection.decision, "unsupported_operation");
 });
 
 test("unknown availability is preflighted before execution", async () => {
-  const registry = new UniversalRegistry();
+  const registry = new UniversalRegistry(new Set(["agent-a"]));
   registry.register(adapter({ descriptor: descriptor({ availability: "unknown" }) }));
   const selection = registry.select({ capabilities: ["reasoning"], operation: "generate" })[0];
   assert.equal(selection.decision, "availability_unknown");
@@ -70,14 +70,14 @@ test("unknown availability is preflighted before execution", async () => {
 });
 
 test("quota exhaustion blocks execution and is not disguised as another status", async () => {
-  const registry = new UniversalRegistry();
+  const registry = new UniversalRegistry(new Set(["agent-a"]));
   registry.register(adapter({ checkAvailability: async () => "quota_exhausted" }));
   const result = await registry.execute("agent-a", "generate", { taskId: "t2", prompt: "hello" });
   assert.equal(result.status, "quota_exhausted");
   if (result.status === "quota_exhausted") assert.match(result.reason, /Stato restituito/);
 });
 test("unknown availability without a preflight adapter is tested by the actual operation", async () => {
-  const registry = new UniversalRegistry();
+  const registry = new UniversalRegistry(new Set(["agent-a"]));
   let invoked = false;
   registry.register(adapter({
     descriptor: descriptor({ availability: "unknown" }),
@@ -91,7 +91,7 @@ test("unknown availability without a preflight adapter is tested by the actual o
 });
 
 test("capability mismatch excludes the provider with a reason", () => {
-  const registry = new UniversalRegistry();
+  const registry = new UniversalRegistry(new Set(["agent-a"]));
   registry.register(adapter());
   const selection = registry.select({ capabilities: ["video-generation"], operation: "generate" })[0];
   assert.equal(selection.decision, "not_relevant");
@@ -189,7 +189,7 @@ test("provider-neutral model adapters join orchestration while tools stay separa
 
 
 test("high-risk creative tool calls require explicit approval", () => {
-  const registry = new UniversalRegistry();
+  const registry = new UniversalRegistry(new Set(["agent-a"]));
   registry.register(adapter({
     descriptor: descriptor({ kind: "tool_provider", transport: "mcp", sideEffectClass: "creative_generation" }),
     generate: undefined, review: undefined, improve: undefined,
@@ -200,7 +200,7 @@ test("high-risk creative tool calls require explicit approval", () => {
 });
 
 test("financial and irreversible tool operations are blocked without approval", async () => {
-  const registry = new UniversalRegistry();
+  const registry = new UniversalRegistry(new Set(["agent-a"]));
   let invoked = false;
   registry.register(adapter({
     descriptor: descriptor({ kind: "tool_provider", transport: "mcp", sideEffectClass: "financial" }),
@@ -213,8 +213,71 @@ test("financial and irreversible tool operations are blocked without approval", 
 });
 
 test("read-only analysis remains eligible even for critical tasks", () => {
-  const registry = new UniversalRegistry();
+  const registry = new UniversalRegistry(new Set(["agent-a"]));
   registry.register(adapter());
   const selection = registry.select({ capabilities: ["reasoning"], operation: "generate", risk: "critical" })[0];
   assert.equal(selection.decision, "availability_unknown");
+});
+
+
+test("direct execution requires the provider ID to be explicitly allowlisted", async () => {
+  const registry = new UniversalRegistry();
+  let invoked = false;
+  registry.register(adapter({ generate: async () => { invoked = true; return { content: "should not run" }; } }));
+  const selection = registry.select({ capabilities: ["reasoning"], operation: "generate" })[0];
+  assert.equal(selection.decision, "blocked_cost_policy");
+  const result = await registry.execute("agent-a", "generate", { taskId: "t-not-allowlisted", prompt: "hello" });
+  assert.equal(result.status, "blocked");
+  assert.equal(invoked, false);
+});
+
+test("cost evidence must match the declared zero-cost status", () => {
+  const registry = new UniversalRegistry(new Set(["agent-a"]));
+  registry.register(adapter({ descriptor: descriptor({ costStatus: "free_verified", costEvidence: "operator_allowlist" }) }));
+  assert.equal(registry.select({ capabilities: ["reasoning"], operation: "generate" })[0].decision, "blocked_cost_policy");
+  const attested = new UniversalRegistry(new Set(["agent-a"]));
+  attested.register(adapter({ descriptor: descriptor({ costStatus: "operator_attested_zero_cost", costEvidence: "operator_allowlist" }) }));
+  assert.equal(attested.select({ capabilities: ["reasoning"], operation: "generate" })[0].decision, "availability_unknown");
+});
+
+test("paid providers remain blocked even when their IDs are allowlisted", async () => {
+  const registry = new UniversalRegistry(new Set(["agent-a"]));
+  let invoked = false;
+  registry.register(adapter({
+    descriptor: descriptor({ costStatus: "paid", costEvidence: "provider_documentation" }),
+    generate: async () => { invoked = true; return { content: "paid" }; }
+  }));
+  const result = await registry.execute("agent-a", "generate", { taskId: "t-paid", prompt: "hello" });
+  assert.equal(result.status, "blocked");
+  assert.equal(invoked, false);
+});
+
+test("disabled providers cannot execute even when allowlisted", async () => {
+  const registry = new UniversalRegistry(new Set(["agent-a"]));
+  let invoked = false;
+  registry.register(adapter({
+    descriptor: descriptor({ enabled: false }),
+    generate: async () => { invoked = true; return { content: "disabled" }; }
+  }));
+  const result = await registry.execute("agent-a", "generate", { taskId: "t-disabled", prompt: "hello" });
+  assert.equal(result.status, "blocked");
+  assert.equal(invoked, false);
+});
+
+test("quota exhaustion does not trigger a paid fallback provider", async () => {
+  const registry = new UniversalRegistry(new Set(["free-agent"]));
+  let paidFallbackInvoked = false;
+  registry.register(adapter({
+    descriptor: descriptor({ id: "free-agent", name: "Free Agent" }),
+    checkAvailability: async () => "quota_exhausted"
+  }));
+  registry.register(adapter({
+    descriptor: descriptor({ id: "paid-backup", name: "Paid Backup", costStatus: "paid" }),
+    generate: async () => { paidFallbackInvoked = true; return { content: "paid fallback" }; }
+  }));
+  const exhausted = await registry.execute("free-agent", "generate", { taskId: "t-no-fallback", prompt: "hello" });
+  const paid = await registry.execute("paid-backup", "generate", { taskId: "t-no-fallback", prompt: "hello" });
+  assert.equal(exhausted.status, "quota_exhausted");
+  assert.equal(paid.status, "blocked");
+  assert.equal(paidFallbackInvoked, false);
 });
