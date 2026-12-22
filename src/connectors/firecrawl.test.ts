@@ -82,7 +82,9 @@ test("missing credentials and provider failures fail closed", async () => {
     taskId: "contract-test", prompt: "search", context: { operation: "search", query: "test" }
   }), /unsuccessful response/);
 });
-\n\ntest("keyless mode is opt-in and omits the Authorization header", async () => {
+
+
+test("keyless mode is opt-in and omits the Authorization header", async () => {
   let headers: Headers | undefined;
   const adapter = createFirecrawlAdapter({
     allowKeyless: true,
