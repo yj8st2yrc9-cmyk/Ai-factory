@@ -100,7 +100,7 @@ test("capability mismatch excludes the provider with a reason", () => {
 
 
 test("provider-neutral model adapters join orchestration while tools stay separate", async () => {
-  process.env.EFFECTORY_ZERO_COST_AGENT_IDS = "test-dynamic-model,test-dynamic-review-model";
+  process.env.EFFECTORY_ZERO_COST_AGENT_IDS = "test-dynamic-model,test-dynamic-review-model,test-mismatched-cost-evidence";
   process.env.OPENAI_API_KEY = "test-only-placeholder";
   const { registerUniversalAdapter, listAgentProfiles, listUniversalRegistry } = await import("./registry.js");
   const { selectParticipants } = await import("./collaboration.js");
@@ -135,7 +135,6 @@ test("provider-neutral model adapters join orchestration while tools stay separa
   assert.equal(apiKeyOnlySelection.participants.find(item => item.agentId === "openai")?.decision, "blocked_cost_policy");
 
   // A free-looking status cannot bypass the registry's evidence pairing rule.
-  process.env.EFFECTORY_ZERO_COST_AGENT_IDS += ",test-mismatched-cost-evidence";
   registerUniversalAdapter({
     descriptor: {
       id: "test-mismatched-cost-evidence", name: "Mismatched Cost Evidence", kind: "model_agent",
