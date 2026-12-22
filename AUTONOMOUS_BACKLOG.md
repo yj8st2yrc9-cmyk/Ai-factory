@@ -176,4 +176,5 @@ Each item must pass independent multi-agent generation, peer review, cross-impro
 - Added deterministic workspace-contract tests to the standard test suite.
 - Important boundary: Motion Canvas renders through its editor's Video Settings / RENDER workflow. The current Effectory background worker does not claim `motion-canvas` jobs; no unsupported headless CLI or fake video output is introduced.
 - No cloud rendering, upload, hosted API, paid service, or deployment was added. Dependencies are pinned to exact versions in the isolated workspace.
+- CI #477 (`51083803432`) passed Typecheck, Build and the complete standard test suite for commit `ae2a1d9aa580eb5feea6695a3accb4f3aa073044`. This does not execute the isolated Motion Canvas workspace build or a real MP4 export; those remain machine-level verification tasks.
 - Remaining: CI verification, install/build on a real owner-controlled machine, export a short MP4 through the editor, and only then design a supported automated/headless worker bridge if the upstream toolchain allows it.
