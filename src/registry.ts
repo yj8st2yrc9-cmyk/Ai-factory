@@ -60,6 +60,18 @@ const capabilityAttestations = new CapabilityAttestationRegistry([
   },
   {
     agentId: "firecrawl",
+    capability: "osint-research",
+    testId: "firecrawl.osint-search.input-contract.v1",
+    run: () => {
+      const normalized = normalizeFirecrawlRequest({ operation: "search", query: "public-source OSINT contract", limit: 5 });
+      if (normalized.operation !== "search" || normalized.query !== "public-source OSINT contract" || normalized.limit !== 5) {
+        throw new Error("Firecrawl OSINT search input contract mismatch");
+      }
+      return "local://contracts/firecrawl/osint-search/input-v1";
+    }
+  },
+  {
+    agentId: "firecrawl",
     capability: "web-scrape",
     testId: "firecrawl.scrape.input-contract.v1",
     run: () => {
