@@ -90,7 +90,7 @@ test("plan route validates the request and delegates valid messages", async () =
   let received = "";
   const app = createApp({
     apiToken: "test-token", logger: false,
-    plan: async message => { received = message; return planTask(message); }
+    plan: message => { received = message; return planTask(message); }
   });
   try {
     const invalid = await app.inject({ method: "POST", url: "/api/plan", headers: auth, payload: { message: "  " } });
