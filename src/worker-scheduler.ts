@@ -67,6 +67,12 @@ function latestLease(events: Array<{ type: string; payload: unknown }>): WorkerL
  */
 export class WorkerScheduler {
   private acquireQueue: Promise<void> = Promise.resolve();
+  private exclusive<T>(work: () => Promise<T>): Promise<T> {
+    let result: T;
+    const operation = this.acquireQueue.then(async () => { result = await work(); });
+    this.acquireQueue = operation.then(() => undefined, () => undefined);
+    return operation.then(() => result!);
+  }
   constructor(
     private readonly store: TaskStore,
     private readonly workers: SchedulerWorker[],
@@ -77,11 +83,7 @@ export class WorkerScheduler {
   }
 
   async acquire(input: AcquireLeaseRequest): Promise<AcquireLeaseResult> {
-    let result: AcquireLeaseResult | undefined;
-    const operation = this.acquireQueue.then(async () => { result = await this.acquireLocked(input); });
-    this.acquireQueue = operation.then(() => undefined, () => undefined);
-    await operation;
-    return result!;
+    return this.exclusive(() => this.acquireLocked(input));
   }
   private async acquireLocked(input: AcquireLeaseRequest): Promise<AcquireLeaseResult> {
     validateRequest(input);
@@ -140,6 +142,7 @@ export class WorkerScheduler {
   }
   async fail(leaseId: string, reason: string, maxAttempts = DEFAULT_MAX_ATTEMPTS): Promise<WorkerLease> {
     if (!reason.trim()) throw new Error("failure reason is required");
+    if (!Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 10) throw new Error("maxAttempts must be between 1 and 10");
     const lease = await this.transition(leaseId, "failed", reason);
     const events = await this.store.getEvents(lease.taskId);
     const attempts = events.filter(event => event.type === "worker_lease_created").length;
@@ -151,6 +154,9 @@ export class WorkerScheduler {
     return lease;
   }
   async recoverExpired(): Promise<WorkerLease[]> {
+    return this.exclusive(() => this.recoverExpiredLocked());
+  }
+  private async recoverExpiredLocked(): Promise<WorkerLease[]> {
     const recovered: WorkerLease[] = [];
     const now = this.now();
     for (const summary of await this.store.listTasks()) {
@@ -170,6 +176,9 @@ export class WorkerScheduler {
     return recovered;
   }
   private async transition(leaseId: string, status: "completed" | "failed", reason?: string): Promise<WorkerLease> {
+    return this.exclusive(() => this.transitionLocked(leaseId, status, reason));
+  }
+  private async transitionLocked(leaseId: string, status: "completed" | "failed", reason?: string): Promise<WorkerLease> {
     if (!leaseId.trim()) throw new Error("leaseId is required");
     for (const summary of await this.store.listTasks()) {
       const events = await this.store.getEvents(summary.taskId);
