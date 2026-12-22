@@ -36,7 +36,7 @@ export function listAgentProfiles(): AgentProfile[] {
   }));
 }
 
-export const universalRegistry = new UniversalRegistry();
+export const universalRegistry = new UniversalRegistry(config.zeroCostAgentIds);
 for (const profile of profiles) {
   const agent = agents.find(item => item.id === profile.id);
   const executableAdapterExists = Boolean(agent && profile.id !== "muse");
