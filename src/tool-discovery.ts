@@ -3,7 +3,7 @@ export interface ToolRequirement {
   reason: string;
 }
 const requirementRules: Array<{ capability: string; terms: string[]; reason: string }> = [
-  { capability: "image-generation", terms: ["immagine", "immagini", "image", "picture", "photo", "foto", "concept art"], reason: "Il task richiede generazione o modifica di immagini." },
+  { capability: "image-generation", terms: ["crea un'immagine", "crea immagini", "genera un'immagine", "genera immagini", "image generation", "generate image", "picture generation", "photo generation", "concept art"], reason: "Il task richiede generazione o modifica di immagini." },
   { capability: "3d-generation", terms: ["modello 3d", "modelli 3d", "3d model", "3d models", "mesh", "three.js", "threejs", "modello tridimensionale"], reason: "Il task richiede asset o scene 3D." },
   { capability: "video-generation", terms: ["video", "filmato", "clip video"], reason: "Il task richiede produzione o modifica video." },
   { capability: "audio-generation", terms: ["audio", "voce", "musica", "sound effect", "effetto sonoro"], reason: "Il task richiede produzione o modifica audio." },
