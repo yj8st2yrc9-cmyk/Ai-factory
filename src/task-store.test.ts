@@ -111,3 +111,17 @@ test("malformed JSONL history is rejected instead of being treated as an empty s
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+
+test("failed persistence does not publish an event or advance the hash chain", async () => {
+  class FailingStore extends InMemoryTaskStore {
+    protected async persist(): Promise<void> { throw new Error("disk unavailable"); }
+  }
+  const store = new FailingStore();
+  await assert.rejects(
+    () => store.appendEvent({ taskId: "task-persist-fail", type: "task_created", payload: { objective: "test" } }),
+    /disk unavailable/
+  );
+  assert.deepEqual(await store.getEvents("task-persist-fail"), []);
+  assert.deepEqual(await store.listTasks(), []);
+});
