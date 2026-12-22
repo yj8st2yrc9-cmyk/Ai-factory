@@ -20,7 +20,7 @@ function boundedNumber(value: string | undefined, fallback: number, min: number,
   if (!Number.isFinite(parsed)) return fallback;
   return Math.min(max, Math.max(min, Math.floor(parsed)));
 }
-const MAX_RUNTIME_MINUTES = boundedNumber(process.env.EFFECTORY_AUTONOMY_MAX_MINUTES, 55, 5, 55);
+const MAX_RUNTIME_MINUTES = boundedNumber(process.env.EFFECTORY_AUTONOMY_MAX_MINUTES, 60, 5, 60);
 const MAX_ITERATIONS = boundedNumber(process.env.EFFECTORY_AUTONOMY_MAX_ITERATIONS, 10, 1, 12);
 const deadline = Date.now() + MAX_RUNTIME_MINUTES * 60_000;
 
