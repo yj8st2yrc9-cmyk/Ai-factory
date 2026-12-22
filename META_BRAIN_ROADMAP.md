@@ -35,6 +35,8 @@ The Meta Brain is considered ready for its first dependable release only when it
 - Preserve dissent and alternatives; no majority voting.
 - Apply minimum quality gates and return explicit NO_DECISION if no candidate qualifies.
 - Keep confidence capped and clearly heuristic; this is not a truth detector.
+- Peer-review responses use a bounded, target-ID-checked JSON contract; invalid or invented artifact IDs are ignored.
+- Initial peer-review findings and independent post-improvement verification feed the Meta assessment as unverified signals, not majority votes.
 - Orchestrator prompts require Evidence, Assumptions, Risks and Validation sections.
 - Adversarial tests reject polished unsupported prose and verify valid candidates, alternatives and empty candidate sets.
 
@@ -68,12 +70,12 @@ The Meta Brain is considered ready for its first dependable release only when it
 - Persist task briefs, agent participation, outputs, reviews, revisions and decisions through an append-only event trail.
 - In-memory default plus opt-in JSONL file persistence on a private volume.
 - SHA-256 hash chaining, replay verification, 1 MB event cap, secret-like field redaction and owner-only file permissions.
-- Orchestrator records task creation, participant/tool selection, generation, reviews, improvements and Meta decision.
+- Orchestrator records task creation, participant/tool selection, generation, initial and post-improvement reviews, improvements, validation and Meta decision.
 - Immutable artifacts with hashes, parent lineage, timestamps and provenance.
 - Safe retention controls and local/private-by-default storage.
 - Resume interrupted tasks without duplicating paid or quota-consuming calls.
 
-**CI evidence:** typecheck, build and all 40 tests passed on commit 60c50e17f1826d3d87507cbcfdaaad4422299b8e.\n\n**Current limitations:** no authenticated history API, encryption-at-rest, retention/expiry policy, multi-process writer lock or external artifact/blob store. File mode is single-process and opt-in; default history is memory-only.\n\n**Exit gate:** restart/recovery, integrity, access-control, retention and concurrent-writer tests pass.
+**CI evidence:** typecheck, build and all 43 tests passed on commit 4b2f75a2da86d8a7c4ed290ff4b3c028e21541d0.\n\n**Current limitations:** no authenticated history API, encryption-at-rest, retention/expiry policy, multi-process writer lock or external artifact/blob store. File mode is single-process and opt-in; default history is memory-only.\n\n**Exit gate:** restart/recovery, integrity, access-control, retention and concurrent-writer tests pass.
 
 ### Stage 5 — Validation and risk control (first tool approval gates implemented; CI passed)
 - Provider adapters declare side-effect class: read-only, creative generation, reversible write, irreversible write, financial or unknown.
