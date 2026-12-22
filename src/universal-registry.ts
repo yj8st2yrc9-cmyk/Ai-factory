@@ -38,6 +38,14 @@ export interface RegistrySelection { id: string; kind: RegistryKind; decision: R
 
 const ZERO_COST = new Set<CostStatus>(["free_verified", "operator_attested_zero_cost"]);
 const SUPPORTED_TRANSPORTS = new Set<RegistryTransport>(["http_api", "mcp", "local"]);
+function cloneDescriptor(descriptor: RegistryDescriptor): RegistryDescriptor {
+  return {
+    ...descriptor,
+    capabilities: [...descriptor.capabilities],
+    policyNotes: [...descriptor.policyNotes]
+  };
+}
+
 function operationAvailable(adapter: ProviderAdapter, operation: RegistryOperation): boolean {
   if (operation === "generate") return typeof adapter.generate === "function";
   if (operation === "review") return typeof adapter.review === "function";
@@ -63,13 +71,24 @@ export class UniversalRegistry {
       if (adapter.generate || adapter.review || adapter.improve || adapter.invokeTool) throw new Error("Human-facing resources cannot expose executable operations");
     }
     if (d.kind !== "human_resource" && d.transport === "human_ui") throw new Error("Human UI resources cannot be registered as executable providers");
-    this.adapters.set(d.id, adapter);
+    // Snapshot the descriptor and adapter methods at registration time. Callers may
+    // retain and mutate their input objects; that must never rewrite registry policy.
+    const storedDescriptor = Object.freeze({
+      ...d,
+      capabilities: Object.freeze([...d.capabilities]),
+      policyNotes: Object.freeze([...d.policyNotes])
+    }) as unknown as RegistryDescriptor;
+    const storedAdapter = Object.freeze({ ...adapter, descriptor: storedDescriptor });
+    this.adapters.set(storedDescriptor.id, storedAdapter);
   }
 
   unregister(id: string): boolean { return this.adapters.delete(id); }
-  get(id: string): RegistryDescriptor | undefined { return this.adapters.get(id)?.descriptor; }
+  get(id: string): RegistryDescriptor | undefined {
+    const descriptor = this.adapters.get(id)?.descriptor;
+    return descriptor ? cloneDescriptor(descriptor) : undefined;
+  }
   list(): RegistryDescriptor[] {
-    return [...this.adapters.values()].map(adapter => ({ ...adapter.descriptor, capabilities: [...adapter.descriptor.capabilities], policyNotes: [...adapter.descriptor.policyNotes] }));
+    return [...this.adapters.values()].map(adapter => cloneDescriptor(adapter.descriptor));
   }
   supportedOperations(id: string): RegistryOperation[] {
     const adapter = this.adapters.get(id);
