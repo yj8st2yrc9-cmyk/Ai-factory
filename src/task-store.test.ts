@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { InMemoryTaskStore, JsonlTaskStore } from "./task-store.js";
+import { InMemoryTaskStore, JsonlTaskStore, recoverInterruptedTasks } from "./task-store.js";
 
 test("in-memory store records ordered task history and redacts secret fields", async () => {
   const store = new InMemoryTaskStore();
@@ -136,4 +136,44 @@ test("phase status history preserves skipped, partial and failed outcomes", asyn
   const events = await store.getEvents("task-phases");
   assert.deepEqual(events.slice(1).map(event => (event.payload as any).status), ["skipped", "partial", "failed"]);
   assert.equal((await store.listTasks())[0].eventCount, 4);
+});
+
+
+test("startup recovery marks unfinished tasks interrupted exactly once", async () => {
+  const store = new InMemoryTaskStore();
+  await store.appendEvent({ taskId: "task-open", type: "task_created", payload: {} });
+  await store.appendEvent({ taskId: "task-open", type: "phase_status", payload: { phase: "generation", status: "partial" } });
+  await store.appendEvent({ taskId: "task-done", type: "task_created", payload: {} });
+  await store.appendEvent({ taskId: "task-done", type: "task_completed", payload: {} });
+  await store.appendEvent({ taskId: "task-error", type: "task_created", payload: {} });
+  await store.appendEvent({ taskId: "task-error", type: "task_failed", payload: { error: "provider failure" } });
+
+  assert.deepEqual(await recoverInterruptedTasks(store), ["task-open"]);
+  assert.deepEqual(await recoverInterruptedTasks(store), []);
+  const events = await store.getEvents("task-open");
+  assert.equal(events.at(-1)?.type, "task_interrupted");
+  assert.equal((events.at(-1)?.payload as any).automaticResume, false);
+  assert.equal((await store.getEvents("task-done")).at(-1)?.type, "task_completed");
+  assert.equal((await store.getEvents("task-error")).at(-1)?.type, "task_failed");
+});
+
+test("JSONL restart recovery persists an interrupted marker without replaying work", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "effectory-task-recovery-"));
+  const path = join(directory, "history.jsonl");
+  try {
+    const first = new JsonlTaskStore(path);
+    await first.appendEvent({ taskId: "task-crashed", type: "task_created", payload: { objective: "test recovery" } });
+    await first.appendEvent({ taskId: "task-crashed", type: "generation_results_recorded", payload: { partial: true } });
+
+    const restarted = new JsonlTaskStore(path);
+    assert.deepEqual(await recoverInterruptedTasks(restarted), ["task-crashed"]);
+    const secondRestart = new JsonlTaskStore(path);
+    assert.deepEqual(await recoverInterruptedTasks(secondRestart), []);
+    const events = await secondRestart.getEvents("task-crashed");
+    assert.equal(events.at(-1)?.type, "task_interrupted");
+    assert.equal((events.at(-1)?.payload as any).automaticResume, false);
+    assert.equal(events[2].previousHash, events[1].hash);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
