@@ -5,6 +5,13 @@ import { config } from "./config.js";
 import { listAgentProfiles } from "./registry.js";
 import { selectParticipants } from "./collaboration.js";
 import { orchestrate } from "./orchestrator.js";
+import type { AgentResult } from "./types.js";
+
+interface BacklogTask {
+  id: string;
+  title: string;
+  line: string;
+}
 
 const BRANCH = process.env.EFFECTORY_BASE_BRANCH || "feature/universal-collaboration-architecture";
 const BACKLOG = "AUTONOMOUS_BACKLOG.md";
@@ -20,31 +27,31 @@ const deadline = Date.now() + MAX_RUNTIME_MINUTES * 60_000;
 function git(args: string[], options: { input?: string } = {}) {
   return execFileSync("git", args, { encoding: "utf8", stdio: options.input === undefined ? ["ignore", "pipe", "pipe"] : ["pipe", "pipe", "pipe"], ...options });
 }
-function run(command, args) {
+function run(command: string, args: string[]) {
   const remaining = Math.max(10_000, deadline - Date.now());
   execFileSync(command, args, { stdio: "inherit", timeout: remaining });
 }
-function pendingTasks() {
+function pendingTasks(): BacklogTask[] {
   const text = readFileSync(BACKLOG, "utf8");
   return text.split(/\r?\n/).flatMap(line => {
     const match = line.match(/^- \[ \] (MB-\d+) :: (.+)$/);
     return match ? [{ id: match[1], title: match[2], line }] : [];
   });
 }
-function markComplete(task) {
+function markComplete(task: BacklogTask) {
   const current = readFileSync(BACKLOG, "utf8");
   const next = current.replace(task.line, task.line.replace("- [ ]", "- [x]"));
   if (next === current) throw new Error("Could not mark backlog item complete: " + task.id);
   writeFileSync(BACKLOG, next, "utf8");
 }
-function collectContext(maxChars = 15_000) {
+function collectContext(maxChars: number = 15_000): string {
   const preferred = [
     "src/orchestrator.ts", "src/collaboration.ts", "src/registry.ts", "src/universal-registry.ts",
     "src/task-store.ts", "src/server.ts", "src/task-contract.ts", "src/meta-decision.ts",
     "src/validation.ts", "src/config.ts", "src/providers.ts"
   ];
-  const additional = [];
-  function walk(dir) {
+  const additional: string[] = [];
+  function walk(dir: string): void {
     for (const name of readdirSync(dir).sort()) {
       if (["node_modules", "dist", ".git", "finance"].includes(name)) continue;
       const path = join(dir, name);
@@ -69,7 +76,7 @@ function collectContext(maxChars = 15_000) {
   }
   return output;
 }
-function extractPatch(content) {
+function extractPatch(content: string): string {
   const fence = String.fromCharCode(96).repeat(3);
   const pieces = content.split(fence);
   for (let index = 1; index < pieces.length; index += 2) {
@@ -78,7 +85,7 @@ function extractPatch(content) {
   }
   throw new Error("Meta's recommended artifact did not contain a fenced unified git diff.");
 }
-function validatePatch(patch) {
+function validatePatch(patch: string): void {
   if (!patch.startsWith("diff --git ")) throw new Error("Patch is not a unified git diff.");
   if (patch.length > 70_000) throw new Error("Patch exceeds the 70 KB limit.");
   const files = [...patch.matchAll(/^diff --git a\/(.*?) b\/(.*?)$/gm)];
@@ -103,7 +110,7 @@ function assertOnlyAllowedChanges() {
     if (!allowed || path.startsWith("src/finance/")) throw new Error("Unexpected changed path: " + path);
   }
 }
-function successful(items) {
+function successful(items: AgentResult[]): AgentResult[] {
   return items.filter(item => item && item.status === "ok" && typeof item.content === "string" && item.content.trim());
 }
 
