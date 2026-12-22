@@ -250,3 +250,27 @@ A new canonical roadmap has been created at `docs/MASTER_PROJECT_ROADMAP.md`. It
 ### Important status distinction
 The roadmap is a plan and project note, not proof that external products have been installed or connected. Nano Banana, Gemini and Antigravity are integration targets until their current capabilities and authorized access are verified. No VPS exists yet. Do not claim cloud provisioning or remote installation.
 
+## Agent toolkit expansion — 2026-12-22
+
+Owner supplied a 20-repository toolkit plus a PLAN / RESEARCH / BUILD / REMEMBER / DELEGATE / CHECK architecture. Added canonical integration plan: `docs/AGENT_TOOLKIT_INTEGRATION_PLAN.md`.
+
+Key candidates:
+- Coordination: PAL MCP; CC Switch is desktop CLI configuration, not cloud orchestration.
+- Parallel coding: Claude Squad, with Git worktree isolation.
+- Agent runtime: Claude Agent SDK as an Anthropic-specific adapter, not a universal orchestrator.
+- Sandboxing: E2B for isolated ephemeral Linux execution, not a persistent VPS.
+- Browser: browser-use preferred initial candidate; Chrome MCP and Nanobrowser are alternatives, avoid installing all overlapping browser agents.
+- Memory: Letta, to evaluate against existing task store.
+- Observability: Langfuse.
+- Computer use: UI-TARS or approved Chrome/browser adapter, isolated and approval-gated.
+- Design: drawDB, Puck, tweakcn, VHS, React Email, Satori, Dub as optional project-dependent tools.
+- Media: InvokeAI preferred initial self-hosted visual workflow candidate; Stable Diffusion WebUI is an alternative; Krita AI Diffusion is a desktop artist workflow. NarratoAI, SadTalker and Video Subtitle Remover are specialized optional tools requiring license/dependency/GPU review.
+
+Operating pipeline: PLAN -> RESEARCH -> BUILD -> REMEMBER -> DELEGATE -> CHECK -> SHIP. "SHIP" means prepare release artifacts; merge to main, public deployment, paid spend and external side effects require separate owner approval.
+
+Security: do not enable Screenpipe by default because it captures screen/audio and may record credentials or private communications. Browser/computer agents need isolated profiles, URL allowlists and approval gates. Keep secrets in secret managers. Use isolated worktrees, tests and review. Add spend, concurrency and sandbox-lifetime limits.
+
+Compatibility caveats: social labels "GPT-6.3 Astra" and "Claude Fable 5.2" are not accepted as verified official API model IDs. Claude Agent SDK is Anthropic-specific. E2B is not a VPS. Browser-use/Chrome MCP/Nanobrowser overlap. Image tools have different deployment contexts and GPU needs.
+
+Status: documentation only. No VPS, provider accounts or credentials supplied; no listed repository has been installed or connected yet. No deploy and no main-branch modification.
+
