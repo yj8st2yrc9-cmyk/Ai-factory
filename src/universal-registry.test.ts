@@ -119,6 +119,19 @@ test("provider-neutral model adapters join orchestration while tools stay separa
   assert.equal(selection.participants.find(item => item.agentId === "test-dynamic-model")?.decision, "selected");
   const shortKeywordSelection = selectParticipants("Build code", ["test-dynamic-model"]);
   assert.equal(shortKeywordSelection.participants.find(item => item.agentId === "test-dynamic-model")?.decision, "selected");
+
+  const irrelevantSelection = selectParticipants("Create a video animation", ["test-dynamic-model"]);
+  assert.equal(irrelevantSelection.participants.find(item => item.agentId === "test-dynamic-model")?.decision, "not_relevant");
+  assert.match(irrelevantSelection.participants.find(item => item.agentId === "test-dynamic-model")?.reason ?? "", /competenze specialistiche/i);
+
+  const explicitSelection = selectParticipants("Please implement TypeScript", ["test-dynamic-model"]);
+  assert.equal(explicitSelection.participants.find(item => item.agentId === "openai")?.decision, "not_requested");
+
+  // A configured API key must not bypass the explicit zero-cost allowlist.
+  process.env.OPENAI_API_KEY = "test-only-placeholder";
+  process.env.EFFECTORY_ZERO_COST_AGENT_IDS = "test-dynamic-model,test-dynamic-review-model";
+  const apiKeyOnlySelection = selectParticipants("Please implement TypeScript");
+  assert.equal(apiKeyOnlySelection.participants.find(item => item.agentId === "openai")?.decision, "blocked_cost_policy");
   const modelEntry = listUniversalRegistry().find(entry => entry.id === "test-dynamic-model");
   assert.deepEqual(modelEntry?.supportedOperations, ["generate"]);
   assert.equal(getAgent("test-dynamic-model")?.review, undefined);
