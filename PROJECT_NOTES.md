@@ -118,3 +118,41 @@ The 11 external repositories requested for review are tracked in `integrations/e
 - A failed runner revokes current evidence and records a failure event. No external provider calls or paid quota are permitted in production contract runners.
 - Registry listings source verified capabilities from the attestation store. The production store currently has no approved runners, so it correctly reports no verified capabilities.
 - This remains local adapter-contract evidence, not proof of provider identity, model quality, or external runtime health.
+
+## ChatGPT plugin and connector inventory for Meta Brain — 2026-12-22
+
+### Inventory boundary
+This is the set of integration namespaces exposed to the current ChatGPT session at the time of recording. It is **not proof that every item is an account-installed plugin**, nor that Effectory has connected, authenticated, enabled or tested it. ChatGPT's connected tools and Effectory runtime adapters are separate systems. Treat each entry below as `discovered_in_chatgpt` / `catalog_only` until an explicit adapter, permission policy and local contract test exist.
+
+### External integration namespaces exposed in this session
+- AI research, search and data: `Consensus`, `Data`, `Exa`, `Firecrawl`, `Tavily`, `TinyFish`.
+- Model, agent and content services: `Destiny_AI_Astrology`, `Engram`, `HeyGen`, `Higgsfield`, `Magnific`, `vidIQ`.
+- Developer platforms and infrastructure: `AWS_Core`, `AppDeploy`, `Base44`, `Figma`, `GitHub`, `Hatchable`, `Lovable`, `Render`, `Replit`, `Supabase`, `Vercel`.
+- Business, commerce and travel: `Booking_com`, `Kleinanzeigen`, `LinkedIn`, `Shop`, `Skyscanner`, `Trip_com`, `Wikiloc`, `Zoom_Revenue_Accelerator`.
+- Security and privacy: `Daybreak_Defense_Factory`, `Malwarebytes`, `PrivacyHawk`.
+- Workflow automation: `Automations`.
+
+### ChatGPT-native utility namespaces (not external provider adapters)
+- `Browser`, `Plugin_Management`, `files`, `skills`, `user_settings`.
+
+### Meta Brain integration policy
+1. Import this inventory as a discovery catalog only; do not copy credentials, OAuth tokens, account IDs or private user data into the repository.
+2. For each connector, record canonical name, exposed tool namespace, supported actions, read/write side effects, permission requirements, pricing/quota evidence, availability timestamp and source.
+3. Keep separate states: `discovered_in_chatgpt`, `adapter_registered`, `operator_authorized`, `contract_verified`, `runtime_available`. Never collapse them into one generic connected/verified flag.
+4. A namespace or ChatGPT connection does not authorize Effectory to reuse its credentials or call its APIs. Build an adapter only through a supported API/MCP route with explicit operator configuration and least privilege.
+5. Default to read-only and zero-cost. Writes, external messages, purchases, deployments, financial orders, security scans and access to sensitive data require task-specific authorization and policy checks.
+6. Contract tests must be local and deterministic; do not spend provider quota or contact live services. A passing contract proves only the tested adapter contract, not provider identity or service quality.
+7. Unknown permission, pricing, quota, API support or account status means unavailable for autonomous execution. No silent paid fallback.
+8. Keep ChatGPT-native utility namespaces separate from external provider connectors; do not create fake external adapters for files, skills, browser or settings.
+
+### Initial routing suggestions (not enabled)
+- Research/crawl: Firecrawl, Exa, Tavily, Consensus, TinyFish.
+- Code/repository operations: GitHub; infrastructure-specific adapters only after explicit authorization.
+- Data analysis: Data.
+- Design/media: Figma, Magnific, Higgsfield, HeyGen, vidIQ.
+- Sales/business workflows: LinkedIn, Zoom Revenue Accelerator.
+- Travel/commerce: Booking.com, Trip.com, Skyscanner, Shop, Wikiloc, Kleinanzeigen.
+- Security/privacy: Daybreak Defense Factory, Malwarebytes, PrivacyHawk; scope must be explicitly authorized.
+- Automation/memory: Automations and Engram; require explicit data and schedule permissions.
+
+**Current status:** catalog recorded; no claim that these integrations have been installed into Effectory, connected to its runtime, granted permissions, or passed contract verification.
