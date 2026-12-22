@@ -5,7 +5,7 @@ async function readJson(response: Response): Promise<any> {
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
     const message = body?.error?.message ?? body?.message ?? response.statusText;
-    throw new Error(\`Provider returned \${response.status}: \${message}\`);
+    throw new Error(`Provider returned \${response.status}: \${message}`);
   }
   return body;
 }
@@ -15,9 +15,9 @@ function openAICompatible(id: AgentId, label: string, key: string, model: string
     id, label,
     isConfigured: () => Boolean(key),
     async run(prompt, signal) {
-      const data = await readJson(await fetch(\`\${baseUrl}/chat/completions\`, {
+      const data = await readJson(await fetch(`\${baseUrl}/chat/completions`, {
         method: "POST", signal,
-        headers: { "content-type": "application/json", authorization: \`Bearer \${key}\` },
+        headers: { "content-type": "application/json", authorization: `Bearer \${key}` },
         body: JSON.stringify({
           model,
           messages: [
@@ -38,7 +38,7 @@ export const agents: Agent[] = [
     id: "claude", label: "Claude / Anthropic",
     isConfigured: () => Boolean(config.anthropic.key),
     async run(prompt, signal) {
-      const data = await readJson(await fetch(\`\${config.anthropic.baseUrl}/messages\`, {
+      const data = await readJson(await fetch(`\${config.anthropic.baseUrl}/messages`, {
         method: "POST", signal,
         headers: { "content-type": "application/json", "x-api-key": config.anthropic.key, "anthropic-version": "2023-06-01" },
         body: JSON.stringify({
@@ -54,7 +54,7 @@ export const agents: Agent[] = [
     id: "gemini", label: "Gemini / Google",
     isConfigured: () => Boolean(config.google.key),
     async run(prompt, signal) {
-      const url = \`\${config.google.baseUrl}/models/\${config.google.model}:generateContent?key=\${encodeURIComponent(config.google.key)}\`;
+      const url = `\${config.google.baseUrl}/models/\${config.google.model}:generateContent?key=\${encodeURIComponent(config.google.key)}`;
       const data = await readJson(await fetch(url, {
         method: "POST", signal, headers: { "content-type": "application/json" },
         body: JSON.stringify({
