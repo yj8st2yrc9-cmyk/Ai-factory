@@ -14,6 +14,9 @@ export interface ParticipantRecord {
   declaredCapabilities: string[];
   verifiedCapabilities: string[];
   matchedCapabilities: string[];
+  verifiedMatchedCapabilities: string[];
+  declaredOnlyMatchedCapabilities: string[];
+  capabilityEvidence: "verified" | "declared_only" | "reasoning_only" | "none";
   decision: ParticipantDecision;
   reason: string;
 }
@@ -64,7 +67,10 @@ export function selectParticipants(request: string, requestedIds?: AgentId[]): {
       capabilities: profile.capabilities,
       declaredCapabilities: entry?.declaredCapabilities ?? profile.capabilities,
       verifiedCapabilities: entry?.verifiedCapabilities ?? [],
-      matchedCapabilities: [] as string[]
+      matchedCapabilities: [] as string[],
+      verifiedMatchedCapabilities: [] as string[],
+      declaredOnlyMatchedCapabilities: [] as string[],
+      capabilityEvidence: "none" as const
     };
     if (requested && !requested.has(profile.id)) {
       return { ...base, decision: "not_requested" as const, reason: "Escluso perché non presente nella selezione esplicita." };
@@ -95,14 +101,25 @@ export function selectParticipants(request: string, requestedIds?: AgentId[]): {
     if (entry.availability === "quota_exhausted") {
       return { ...base, decision: "quota_exhausted" as const, reason: "Il registry segnala la quota esaurita." };
     }
+    const verifiedMatchedCapabilities = matchedCapabilities.filter(capability => entry.verifiedCapabilities.includes(capability));
+    const declaredOnlyMatchedCapabilities = matchedCapabilities.filter(capability => !verifiedMatchedCapabilities.includes(capability));
+    const capabilityEvidence = verifiedMatchedCapabilities.length > 0
+      ? "verified" as const
+      : matchedCapabilities.length > 0 ? "declared_only" as const : "reasoning_only" as const;
     const availabilityNote = entry.availability === "unknown"
       ? " Disponibilità runtime non verificata: sarà confermata soltanto dall'adapter durante il preflight o l'invocazione."
       : "";
     return {
       ...base,
       matchedCapabilities,
+      verifiedMatchedCapabilities,
+      declaredOnlyMatchedCapabilities,
+      capabilityEvidence,
       decision: "selected" as const,
-      reason: "Candidato per competenze dichiarate: " + (matchedCapabilities.length ? matchedCapabilities.join(", ") : "reasoning") + ". Nessuna competenza specialistica è attestata come verificata. Operazione generate autorizzata dal grant esplicito e dalla policy zero-cost." + availabilityNote
+      reason: "Candidato per competenze dichiarate: " + (matchedCapabilities.length ? matchedCapabilities.join(", ") : "reasoning")
+        + ". Evidenza capability: " + capabilityEvidence + "."
+        + (declaredOnlyMatchedCapabilities.length ? " Da verificare: " + declaredOnlyMatchedCapabilities.join(", ") + "." : "")
+        + " Operazione generate autorizzata dal grant esplicito e dalla policy zero-cost." + availabilityNote
     };
   });
 
