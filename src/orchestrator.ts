@@ -6,7 +6,7 @@ import type { Agent, AgentId, AgentResult } from "./types.js";
 import { createCanonicalTaskBrief, renderCanonicalTaskBrief } from "./task-contract.js";
 import type { TaskRisk } from "./task-contract.js";
 import { listUniversalRegistry, universalRegistry } from "./registry.js";
-import { discoverToolRequirements } from "./tool-discovery.js";
+import { discoverToolRequirements, createToolInvocationContext } from "./tool-discovery.js";
 import type { RegistryDecision } from "./universal-registry.js";
 import { getTaskStore, type TaskEventInput, type TaskStore } from "./task-store.js";
 import { selectValidArtifacts, validateArtifactSet } from "./validation.js";
@@ -144,10 +144,14 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
     if (item.decision !== "selected" && item.decision !== "availability_unknown") {
       return { id: item.id, name: item.name, matchedCapabilities: item.matchedCapabilities, status: "not_invoked" as const, reason: item.reason };
     }
+    const toolContext = createToolInvocationContext(item.matchedCapabilities, message);
+    if (!toolContext) {
+      return { id: item.id, name: item.name, matchedCapabilities: item.matchedCapabilities, status: "not_invoked" as const, reason: "Manca un URL HTTPS esplicito o un contesto valido per l'operazione richiesta." };
+    }
     const result = await universalRegistry.execute(item.id, "invoke_tool", {
       taskId: canonicalBrief.taskId,
       prompt: taskBrief,
-      context: { requiredCapabilities: item.matchedCapabilities },
+      context: toolContext,
       risk: canonicalBrief.risk,
       approvalGranted: false
     });
