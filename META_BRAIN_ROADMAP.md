@@ -17,7 +17,7 @@ The Meta Brain is considered ready for its first dependable release only when it
 
 ## Stages
 
-### Stage 1 — Canonical task contract (implemented; CI verification pending)
+### Stage 1 — Canonical task contract (complete; CI passed)
 - Versioned task ID and timestamp.
 - Objective and verbatim user request.
 - Explicit context, constraints, deliverables and acceptance criteria.
@@ -25,9 +25,9 @@ The Meta Brain is considered ready for its first dependable release only when it
 - Identical canonical brief delivered to each agent during independent generation.
 - Tests for deterministic construction, risk classification, preservation and input limits.
 
-**Exit gate:** CI typecheck, build and task-contract tests pass.
+**Exit gate:** passed on commit 61797e3d300ae55987d7defe4e5e3a602f765ecc. CI typecheck, build and test steps all succeeded.
 
-### Stage 2 — Evidence-aware Meta decision (first implementation added; CI verification pending)
+### Stage 2 — Evidence-aware Meta decision (first implementation complete; CI passed; hardening remains)
 - Replace keyword-only quality ranking with structured candidate assessments.
 - Evaluate candidates against the canonical task acceptance criteria.
 - Separate request relevance, references, assumptions, risks, validation and unsupported-claim signals.
@@ -35,8 +35,12 @@ The Meta Brain is considered ready for its first dependable release only when it
 - Preserve dissent and alternatives; no majority voting.
 - Apply minimum quality gates and return explicit NO_DECISION if no candidate qualifies.
 - Keep confidence capped and clearly heuristic; this is not a truth detector.
+- Orchestrator prompts require Evidence, Assumptions, Risks and Validation sections.
+- Adversarial tests reject polished unsupported prose and verify valid candidates, alternatives and empty candidate sets.
 
-**Exit gate:** adversarial tests prove that polished unsupported prose cannot automatically win and that a candidate missing minimum evidence/quality gates is rejected.
+**Current limitation:** the evaluator uses deterministic structural and lexical signals. It does not independently verify sources, prove factual truth, or replace semantic/human review.
+
+**Exit gate for full Stage 2:** add independent source verification where supported, semantic acceptance-criterion evaluation, adversarial multilingual tests and calibration against false positives/negatives.
 
 ### Stage 3 — Universal agent and tool registry
 - Normalize model agents, tool providers and human-facing resources as distinct types.
