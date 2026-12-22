@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "policy": {
+    "repositoryMode": "catalog-only",
+    "note": "GitHub repository integration records compatible external components. It does not vendor, install, execute, or deploy third-party projects.",
+    "defaultExecution": "disabled",
+    "requirePinnedRevision": true,
+    "requireLicenseReview": true,
+    "requireSecurityReview": true,
+    "requireAdapterAndTestsBeforeExecution": true
+  },
+  "tools": [
+    {
+      "id": "nvidia-garak",
+      "repository": "https://github.com/NVIDIA/garak",
+      "purpose": "LLM security and robustness testing",
+      "runtime": "external-python-cli",
+      "compatibility": "conditional",
+      "integration": "future-read-only-assessment-adapter",
+      "executionEnabled": false,
+      "notes": ["Python environment and separate dependencies required.", "Only test models and endpoints owned by the operator or explicitly authorized."]
+    },
+    {
+      "id": "nvidia-skillspector",
+      "repository": "https://github.com/NVIDIA/SkillSpector",
+      "purpose": "Static security analysis of agent skills and MCP assets",
+      "runtime": "external-python-cli",
+      "compatibility": "conditional",
+      "integration": "priority-preinstall-security-gate",
+      "executionEnabled": false,
+      "notes": ["Requires Python 3.12-3.15; Python 3.12 or 3.13 is the safer initial target for prebuilt YARA wheels.", "Static analysis is not a sandbox; scan before install and do not execute untrusted skills."]
+    },
+    {
+      "id": "nvidia-cosmos",
+      "repository": "https://github.com/NVIDIA/cosmos",
+      "purpose": "Physical AI world models, simulation and synthetic data",
+      "runtime": "external-model-platform",
+      "compatibility": "not-in-current-runtime",
+      "integration": "separate-research-workload",
+      "executionEnabled": false,
+      "notes": ["Requires dedicated model-serving and compute infrastructure.", "Review the repository's OpenMDW model-materials license and each model's terms before use."]
+    },
+    {
+      "id": "nvidia-nemoclaw",
+      "repository": "https://github.com/NVIDIA/NemoClaw",
+      "purpose": "Sandboxed agent deployment and policy-managed tools",
+      "runtime": "external-deployment-cli",
+      "compatibility": "conditional",
+      "integration": "future-agent-sandbox-control-plane",
+      "executionEnabled": false,
+      "notes": ["Use the Agent Configs v1 line; the repository main branch is a legacy installer branch.", "Requires NVIDIA OpenShell and supported host infrastructure; deployment is not performed by this repository."]
+    },
+    {
+      "id": "nvidia-tensorrt-llm",
+      "repository": "https://github.com/NVIDIA/TensorRT-LLM",
+      "purpose": "Optimized LLM inference on NVIDIA GPUs",
+      "runtime": "external-python-cuda-runtime",
+      "compatibility": "hardware-dependent",
+      "integration": "optional-inference-backend",
+      "executionEnabled": false,
+      "notes": ["Requires compatible NVIDIA GPU, CUDA, drivers and supported Python/PyTorch stack.", "Not a dependency of the TypeScript orchestration core."]
+    },
+    {
+      "id": "nvidia-cutlass",
+      "repository": "https://github.com/NVIDIA/cutlass",
+      "purpose": "CUDA C++ and CuTe building blocks for GPU kernels",
+      "runtime": "external-cuda-sdk",
+      "compatibility": "hardware-dependent",
+      "integration": "gpu-kernel-development-only",
+      "executionEnabled": false,
+      "notes": ["Requires CUDA toolchain and compatible NVIDIA GPU architecture.", "Useful only if Effectory develops custom GPU kernels."]
+    },
+    {
+      "id": "nvidia-open-gpu-kernel-modules",
+      "repository": "https://github.com/NVIDIA/open-gpu-kernel-modules",
+      "purpose": "Linux NVIDIA GPU kernel driver modules",
+      "runtime": "host-kernel-driver",
+      "compatibility": "host-dependent",
+      "integration": "host-administration-only",
+      "executionEnabled": false,
+      "notes": ["Not an application library; installing or replacing kernel modules changes the host driver stack.", "Must match the NVIDIA driver and GPU generation; never install from the Effectory app pipeline."]
+    },
+    {
+      "id": "hkuds-vibe-trading",
+      "repository": "https://github.com/HKUDS/Vibe-Trading",
+      "purpose": "AI-assisted market research, backtesting and trading workflows",
+      "runtime": "external-python-fastapi-react-app",
+      "compatibility": "separate-service-only",
+      "integration": "future-paper-trading-adapter",
+      "executionEnabled": false,
+      "notes": ["Separate application with its own Python and frontend stack.", "Any future adapter must be read-only or paper-trading by default; live orders require separate explicit authorization."]
+    },
+    {
+      "id": "openhack",
+      "repository": "https://github.com/openhackai/OpenHack",
+      "purpose": "Local source-code security scanning and authorized web-app penetration testing",
+      "runtime": "external-standalone-cli",
+      "compatibility": "separate-tool-only",
+      "integration": "future-authorized-security-scan-adapter",
+      "executionEnabled": false,
+      "notes": ["Pentests require Docker and an explicitly authorized target scope.", "Repository is AGPL-3.0; review obligations before redistribution or network deployment."]
+    },
+    {
+      "id": "openhack-pentestbench",
+      "repository": "https://github.com/openhackai/pentestbench",
+      "purpose": "Benchmark and test corpus for web vulnerability discovery",
+      "runtime": "isolated-test-fixtures",
+      "compatibility": "test-environment-only",
+      "integration": "future-isolated-security-benchmark",
+      "executionEnabled": false,
+      "notes": ["Treat benchmark applications as intentionally vulnerable.", "Never expose fixtures to public networks or use production data and credentials."]
+    },
+    {
+      "id": "mengto-skills",
+      "repository": "https://github.com/MengTo/Skills",
+      "purpose": "Reusable design, web, 3D and agent workflow skills",
+      "runtime": "agent-skill-assets",
+      "compatibility": "conditional-after-scan",
+      "integration": "skill-library-candidate",
+      "executionEnabled": false,
+      "notes": ["Do not copy or activate the entire collection automatically.", "Select individual skills, inspect their files and licenses, scan with SkillSpector, then approve and pin a revision."]
+    }
+  ]
+}
