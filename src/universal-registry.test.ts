@@ -323,7 +323,7 @@ test("OSINT directory is exposed as a non-executable human resource", async () =
   assert.equal(resource?.kind, "human_resource");
   assert.deepEqual(resource?.supportedOperations, []);
   assert.ok(resource?.policyNotes.some(note => note.includes("https://github.com/jivoi/awesome-osint")));
-  assert.ok(resource?.policyNotes.some(note => note.includes("not an installable package")));
+  assert.ok(resource?.policyNotes.some(note => note.includes("no installation")));
 });
 
 test("registry snapshots descriptors and adapter methods against caller mutation", async () => {
