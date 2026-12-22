@@ -111,6 +111,7 @@ test("capability mismatch excludes the provider with a reason", () => {
 
 test("provider-neutral model adapters join orchestration while tools stay separate", async () => {
   process.env.EFFECTORY_ZERO_COST_AGENT_IDS = "test-dynamic-model,test-dynamic-review-model,test-mismatched-cost-evidence";
+  process.env.EFFECTORY_OPERATION_GRANTS = "test-dynamic-model:generate;test-dynamic-review-model:generate,review,improve;test-mismatched-cost-evidence:generate;test-image-tool:invoke_tool";
   process.env.OPENAI_API_KEY = "test-only-placeholder";
   const { registerUniversalAdapter, listAgentProfiles, listUniversalRegistry } = await import("./registry.js");
   const { selectParticipants } = await import("./collaboration.js");
@@ -432,6 +433,28 @@ test("dynamic model without a generation grant is not added to chat orchestratio
   assert.equal(getAgent("test-dynamic-no-generate-grant"), undefined);
 });
 
+
+
+test("dynamic adapters cannot self-grant operations through their descriptor", async () => {
+  const { registerUniversalAdapter, listUniversalRegistry, listAgentProfiles } = await import("./registry.js");
+  const { getAgent } = await import("./providers.js");
+  delete process.env.EFFECTORY_OPERATION_GRANTS;
+  registerUniversalAdapter({
+    descriptor: {
+      id: "test-forged-operation-grant", name: "Forged Grant", kind: "model_agent",
+      capabilities: ["reasoning"], operationGrants: ["generate"], transport: "http_api",
+      costStatus: "operator_attested_zero_cost", costEvidence: "operator_allowlist",
+      configured: true, enabled: true, availability: "unknown", sideEffectClass: "read_only",
+      dataRegion: "test-only", retention: "test-only", policyNotes: []
+    },
+    generate: async () => ({ content: "must not run" })
+  });
+  const entry = listUniversalRegistry().find(item => item.id === "test-forged-operation-grant");
+  assert.deepEqual(entry?.grantedOperations, []);
+  assert.equal(entry?.supportedOperations.includes("generate"), true);
+  assert.equal(listAgentProfiles().some(profile => profile.id === "test-forged-operation-grant"), false);
+  assert.equal(getAgent("test-forged-operation-grant"), undefined);
+});
 
 test("runtime availability stores timestamped adapter evidence", async () => {
   const registry = new UniversalRegistry(new Set(["agent-a"]));
