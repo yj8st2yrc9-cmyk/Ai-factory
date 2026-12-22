@@ -2,6 +2,7 @@ import { config } from "./config.js";
 import { listAgentProfiles, listUniversalRegistry } from "./registry.js";
 import type { AgentId } from "./types.js";
 import { scoreCapabilityCandidate } from "./capability-scoring.js";
+import { performanceEvidenceForScoring } from "./performance-history.js";
 import type { AgentPerformanceSummary } from "./performance-history.js";
 
 export type ParticipantDecision =
@@ -131,13 +132,11 @@ export function selectParticipants(request: string, requestedIds?: AgentId[], pe
       ? " Disponibilità runtime non verificata: sarà confermata soltanto dall'adapter durante il preflight o l'invocazione."
       : "";
     const performance = performanceByAgent[profile.id];
+    const maturePerformance = performanceEvidenceForScoring(performance);
     const score = scoreCapabilityCandidate({
       capabilityMatched: matchedCapabilities.length > 0,
       capabilityVerified: verifiedMatchedCapabilities.length > 0,
-      ...(performance ? {
-        successRate: performance.successRate,
-        ...(performance.meanLatencyMs !== undefined ? { meanLatencyMs: performance.meanLatencyMs } : {})
-      } : {}),
+      ...(maturePerformance ?? {}),
       ...(runtimeAvailability === "unknown" ? {} : { runtimeAvailable: runtimeAvailability === "available" }),
       operatorGranted: entry.grantedOperations.includes("generate"),
       costPolicyEligible: config.zeroCostAgentIds.includes(profile.id) && costEvidenceValid,
@@ -145,7 +144,9 @@ export function selectParticipants(request: string, requestedIds?: AgentId[], pe
       configured: profile.status === "configured" && entry.configured,
       operationSupported: entry.supportedOperations.includes("generate")
     });
-    const scoreNote = score.score === null ? "Punteggio non disponibile: evidenza insufficiente."
+    const scoreNote = performance && !maturePerformance
+      ? " Storico osservato: " + performance.attempts + "/3 tentativi minimi; escluso dal ranking per evitare conclusioni su campioni piccoli."
+      : score.score === null ? " Punteggio non disponibile: evidenza insufficiente."
       : " Punteggio evidenziale: " + score.score + "/100.";
     return {
       ...base,
