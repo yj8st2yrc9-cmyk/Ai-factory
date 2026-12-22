@@ -9,7 +9,7 @@ import { listUniversalRegistry, universalRegistry } from "./registry.js";
 import { discoverToolRequirements } from "./tool-discovery.js";
 import type { RegistryDecision } from "./universal-registry.js";
 import { getTaskStore, type TaskEventInput, type TaskStore } from "./task-store.js";
-import { validateArtifactSet } from "./validation.js";
+import { selectValidArtifacts, validateArtifactSet } from "./validation.js";
 import { verifyEvidenceReferences } from "./evidence.js";
 
 export async function runOne(id: AgentId, prompt: string, phase: NonNullable<AgentResult["phase"]>, agentOverride?: Agent, timeoutMs = config.timeoutMs): Promise<AgentResult> {
@@ -263,7 +263,7 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
   })));
   await recordEvent({ taskId: canonicalBrief.taskId, type: "evidence_references_extracted", payload: { artifactEvidence } });
   await recordEvent({ taskId: canonicalBrief.taskId, type: "validation_completed", payload: artifactValidation });
-  const validArtifacts = artifacts.filter(artifact => artifactValidation.results.find(result => result.artifactId === artifact.id)?.passed);
+  const validArtifacts = selectValidArtifacts(artifacts, artifactValidation);
   const metaDecision = decideMeta(validArtifacts, {
     originalRequest: canonicalBrief.originalRequest,
     acceptanceCriteria: canonicalBrief.acceptanceCriteria,
