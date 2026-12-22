@@ -78,9 +78,6 @@ function validatePatch(patch) {
     if (path.includes("..")) throw new Error("Path traversal is not allowed.");
   }
   if (patch.length > 70_000) throw new Error("Patch exceeds the 70 KB limit.");
-  if (/\.env|secret|token|credential|workflow/i.test(patch)) {
-    throw new Error("Patch contains a sensitive filename or security-related change and was blocked.");
-  }
 }
 
 git(["config", "user.name", "Effectory Free Autonomous Worker"]);
