@@ -159,6 +159,20 @@ test("provider-neutral model adapters join orchestration while tools stay separa
   assert.deepEqual(mixedSelection.participants.find(item => item.agentId === "test-dynamic-model")?.matchedCapabilities, ["coding"]);
   assert.deepEqual(mixedSelection.participants.find(item => item.agentId === "test-dynamic-review-model")?.matchedCapabilities, ["research"]);
 
+  const italianCodingSelection = selectParticipants("Sviluppa una API TypeScript", ["test-dynamic-model"]);
+  assert.equal(italianCodingSelection.participants.find(item => item.agentId === "test-dynamic-model")?.decision, "selected");
+  assert.deepEqual(italianCodingSelection.participants.find(item => item.agentId === "test-dynamic-model")?.matchedCapabilities, ["coding"]);
+
+  const italianResearchSelection = selectParticipants("Cerca fonti affidabili sul tema", ["test-dynamic-review-model"]);
+  assert.equal(italianResearchSelection.participants.find(item => item.agentId === "test-dynamic-review-model")?.decision, "selected");
+  assert.deepEqual(italianResearchSelection.participants.find(item => item.agentId === "test-dynamic-review-model")?.matchedCapabilities, ["research"]);
+
+  const substringFalsePositive = selectParticipants("Please encode this response", ["test-dynamic-model"]);
+  assert.equal(substringFalsePositive.participants.find(item => item.agentId === "test-dynamic-model")?.decision, "not_relevant");
+
+  const repeatedSelection = selectParticipants("Please research and implement TypeScript", ["test-dynamic-model", "test-dynamic-review-model"]);
+  assert.deepEqual(repeatedSelection.participants.map(item => item.agentId), mixedSelection.participants.map(item => item.agentId));
+
   registerUniversalAdapter({
     descriptor: {
       id: "test-image-tool", name: "Test Image Tool", kind: "tool_provider",
