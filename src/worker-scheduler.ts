@@ -9,6 +9,8 @@ export interface SchedulerWorker {
   enabled: boolean;
   availability: "available" | "unavailable" | "unknown" | "quota_exhausted";
   costStatus: "free_verified" | "operator_attested_zero_cost" | "paid" | "unknown";
+  estimatedCost?: number;
+  currency?: string;
   maxConcurrency: number;
 }
 export interface WorkerLease {
@@ -117,7 +119,8 @@ export class WorkerScheduler {
       if (!worker.enabled) reason = "disabled";
       else if (worker.availability !== "available") reason = worker.availability;
       else if (input.budgetMode === "zero_cost" && !["free_verified", "operator_attested_zero_cost"].includes(worker.costStatus)) reason = "not_verified_zero_cost";
-      else if (worker.costStatus === "paid" || worker.costStatus === "unknown") reason = "paid_or_unknown_cost_blocked";
+      else if (worker.costStatus === "unknown") reason = "unknown_cost_blocked";
+      else if (worker.costStatus === "paid" && (input.budgetMode !== "capped" || !Number.isFinite(worker.estimatedCost) || (worker.estimatedCost ?? -1) < 0 || !worker.currency || worker.currency !== "EUR" || input.spent + (worker.estimatedCost ?? Infinity) > input.maxSpend)) reason = "paid_cost_unverified_or_over_budget";
       else if (input.requiredCapabilities.some(capability => !worker.capabilities.includes(capability))) reason = "missing_capability";
       else if (!Number.isInteger(worker.maxConcurrency) || worker.maxConcurrency < 1) reason = "invalid_capacity";
       else if (active.filter(lease => lease.workerId === worker.id).length >= worker.maxConcurrency) reason = "capacity_exhausted";
