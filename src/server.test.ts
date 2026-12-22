@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { createApp } from "./app.js";
 import { planTask } from "./planner.js";
 import { InMemoryOsintCaseStore } from "./osint/cases.js";
-import type { TaskEventRecord, TaskStore, TaskSummary } from "./task-store.js";
+import { InMemoryTaskStore, type TaskEventRecord, type TaskStore, type TaskSummary } from "./task-store.js";
+import { saveTaskCheckpoint } from "./task-continuity.js";
 
 function event(id: string): TaskEventRecord {
   return {
@@ -183,5 +184,70 @@ test("OSINT API rejects a domain target that is not included in the declared sco
     });
     assert.equal(response.statusCode, 400);
     assert.match(response.json().error, /OSINT_TARGET_DOMAIN_MUST_BE_IN_SCOPE/);
+  } finally { await app.close(); }
+});
+
+
+test("task checkpoint API is authenticated and supports handoff plus restore without starting execution", async () => {
+  const taskStore = new InMemoryTaskStore();
+  await taskStore.appendEvent({ taskId: "continuity-1", type: "task_created", payload: { objective: "Finish a research task" } });
+  await saveTaskCheckpoint(taskStore, {
+    schemaVersion: 1, taskId: "continuity-1", revision: 1, objective: "Finish a research task",
+    acceptanceCriteria: ["Produce a sourced report"], currentStep: "research",
+    completedSteps: ["scope"], pendingSteps: ["research", "review"],
+    decisions: [], assumptions: [], artifacts: [], changedFiles: [], tests: [], openRisks: [],
+    permissions: ["zero cost only"], budget: { mode: "zero_cost", maxSpend: 0, currency: "EUR", spent: 0 },
+    providerState: { workerId: "worker-a", provider: "Provider A", model: "model-a", status: "quota_exhausted" },
+    status: "in_progress", nextAction: "Continue research from saved sources", updatedAt: new Date().toISOString()
+  });
+  const app = createApp({ apiToken: "test-token", taskStore, logger: false });
+  try {
+    const unauthorized = await app.inject({ method: "GET", url: "/api/tasks/continuity-1/checkpoint" });
+    assert.equal(unauthorized.statusCode, 401);
+    const checkpoint = await app.inject({ method: "GET", url: "/api/tasks/continuity-1/checkpoint", headers: auth });
+    assert.equal(checkpoint.statusCode, 200);
+    assert.equal(checkpoint.json().checkpoint.revision, 1);
+    const handoff = await app.inject({
+      method: "POST", url: "/api/tasks/continuity-1/handoff", headers: auth,
+      payload: { toWorker: "worker-b", reason: "quota_exhausted" }
+    });
+    assert.equal(handoff.statusCode, 200);
+    const resumed = await app.inject({
+      method: "POST", url: "/api/tasks/continuity-1/resume", headers: auth,
+      payload: { provider: "Provider B", model: "model-b" }
+    });
+    assert.equal(resumed.statusCode, 200);
+    assert.equal(resumed.json().checkpoint.revision, 2);
+    assert.equal(resumed.json().checkpoint.providerState.workerId, "worker-b");
+    assert.equal(resumed.json().execution, "not_started");
+    const events = await taskStore.getEvents("continuity-1");
+    assert.ok(events.some(item => item.type === "worker_handoff"));
+    assert.ok(events.some(item => item.type === "worker_resumed"));
+  } finally { await app.close(); }
+});
+
+test("task handoff rejects completed tasks and invalid requests", async () => {
+  const taskStore = new InMemoryTaskStore();
+  await taskStore.appendEvent({ taskId: "continuity-done", type: "task_created", payload: {} });
+  await saveTaskCheckpoint(taskStore, {
+    schemaVersion: 1, taskId: "continuity-done", revision: 1, objective: "Done",
+    acceptanceCriteria: [], currentStep: "completed", completedSteps: ["all"], pendingSteps: [],
+    decisions: [], assumptions: [], artifacts: [], changedFiles: [], tests: [], openRisks: [],
+    permissions: [], budget: { mode: "zero_cost", maxSpend: 0, currency: "EUR", spent: 0 },
+    providerState: { workerId: "worker-a", provider: "Provider A", model: "model-a", status: "available" },
+    status: "completed", nextAction: "No further action", updatedAt: new Date().toISOString()
+  });
+  const app = createApp({ apiToken: "test-token", taskStore, logger: false });
+  try {
+    const invalid = await app.inject({
+      method: "POST", url: "/api/tasks/continuity-done/handoff", headers: auth,
+      payload: { toWorker: "", reason: "quota_exhausted" }
+    });
+    const completed = await app.inject({
+      method: "POST", url: "/api/tasks/continuity-done/handoff", headers: auth,
+      payload: { toWorker: "worker-b", reason: "manual" }
+    });
+    assert.equal(invalid.statusCode, 400);
+    assert.equal(completed.statusCode, 409);
   } finally { await app.close(); }
 });
