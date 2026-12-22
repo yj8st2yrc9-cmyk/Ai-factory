@@ -413,3 +413,21 @@ test("adapter-declared capabilities are not promoted to verified capabilities", 
   assert.deepEqual(entry?.verifiedCapabilities, []);
   assert.deepEqual(entry?.operationGrants, ["generate", "review", "improve"]);
 });
+
+
+test("dynamic model without a generation grant is not added to chat orchestration", async () => {
+  const { registerUniversalAdapter, listAgentProfiles } = await import("./registry.js");
+  const { getAgent } = await import("./providers.js");
+  registerUniversalAdapter({
+    descriptor: {
+      id: "test-dynamic-no-generate-grant", name: "No Generate Grant", kind: "model_agent",
+      capabilities: ["reasoning"], operationGrants: [], transport: "http_api",
+      costStatus: "operator_attested_zero_cost", costEvidence: "operator_allowlist",
+      configured: true, enabled: true, availability: "unknown", sideEffectClass: "read_only",
+      dataRegion: "test-only", retention: "test-only", policyNotes: []
+    },
+    generate: async () => ({ content: "must not enter orchestration" })
+  });
+  assert.equal(listAgentProfiles().some(profile => profile.id === "test-dynamic-no-generate-grant"), false);
+  assert.equal(getAgent("test-dynamic-no-generate-grant"), undefined);
+});
