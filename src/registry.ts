@@ -52,7 +52,7 @@ for (const profile of profiles) {
       transport: executableAdapterExists ? "http_api" : "none",
       costStatus: allowlisted ? "operator_attested_zero_cost" : "unknown",
       costEvidence: allowlisted ? "operator_allowlist" : "unknown",
-      configured, enabled: true, availability: "unknown",
+      configured, enabled: true, availability: "unknown", sideEffectClass: "read_only",
       dataRegion: "Provider-dependent; not verified by Effectory.",
       retention: "Provider-specific; not verified by Effectory.",
       policyNotes: [
