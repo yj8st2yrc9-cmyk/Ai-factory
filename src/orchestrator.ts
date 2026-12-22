@@ -41,6 +41,9 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
     renderCanonicalTaskBrief(canonicalBrief),
     "EXECUTION PHASE: INDEPENDENT GENERATION.",
     "Do not assume other agents' answers exist or coordinate with them yet.",
+    "Follow the response format exactly. Include explicit headings for Evidence, Assumptions, Risks, and Validation.",
+    "For factual statements, attach a source/reference or label the statement as unverified. Never invent citations.",
+    "If you cannot verify a claim, say so. Do not claim tests or external actions that were not performed.",
     `REQUIRED CAPABILITIES: ${selection.requiredCapabilities.join(", ")}`
   ].join("\n\n");
 
@@ -55,8 +58,11 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
     const reviewBrief = [
       "EFFECTORY PEER REVIEW",
       "Review the other agents' independent proposals. Do not review or rank your own proposal.",
+      "Check every acceptance criterion. Separate factual claims, cited evidence, assumptions, uncertainty, risks and proposed actions.",
+      "Flag references that are missing, irrelevant, unverifiable or inconsistent. A URL alone is not proof.",
       "Identify concrete strengths, weaknesses, factual gaps, risks, and testable improvements.",
       "Explain disagreements with reasons. Do not defer to provider reputation or majority opinion.",
+      `ACCEPTANCE CRITERIA:\n${canonicalBrief.acceptanceCriteria.map((item, index) => `${index + 1}. ${item}`).join("\n")}`,
       `ORIGINAL USER REQUEST:\n${message}`,
       ...others.map(proposal => `PROPOSAL FROM ${proposal.provider}:\n${proposal.content}`)
     ].join("\n\n---\n\n");
@@ -76,7 +82,9 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
       "EFFECTORY CROSS-IMPROVEMENT",
       "You are revising your own original proposal after independent peer review.",
       "Preserve correct material, fix substantiated weaknesses, and explicitly reject feedback you consider incorrect with reasons.",
-      "Do not claim tests, research, or actions that were not performed. Return the complete improved proposal.",
+      "Return the complete improved proposal with Evidence, Assumptions, Risks, and Validation sections.",
+      "Do not claim tests, research, or actions that were not performed. Never invent citations.",
+      `ACCEPTANCE CRITERIA:\n${canonicalBrief.acceptanceCriteria.map((item, index) => `${index + 1}. ${item}`).join("\n")}`,
       `ORIGINAL USER REQUEST:\n${message}`,
       `YOUR ORIGINAL PROPOSAL:\n${proposal.content}`,
       ...peerFeedback.map(review => `PEER REVIEW FROM ${review.provider}:\n${review.content}`)
@@ -93,14 +101,24 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
   );
 
   const artifacts = [...originalArtifacts, ...improvedArtifacts];
-  const metaDecision = decideMeta(artifacts);
+  const metaDecision = decideMeta(artifacts, {
+    originalRequest: canonicalBrief.originalRequest,
+    acceptanceCriteria: canonicalBrief.acceptanceCriteria
+  });
   const chosen = artifacts.find(artifact => artifact.id === metaDecision.recommendedArtifactId);
   const alternatives = metaDecision.alternatives
     .map(id => artifacts.find(artifact => artifact.id === id))
     .filter((artifact): artifact is NonNullable<typeof artifact> => Boolean(artifact));
 
   const answer = !chosen
-    ? "Nessun agente autorizzato dalla policy gratuita ha prodotto una proposta valida."
+    ? [
+        "## NO_DECISION — prove insufficienti",
+        "Nessuna proposta ha superato i criteri minimi del Meta Brain. Non viene selezionata una risposta vincente.",
+        "## Limiti rilevati",
+        ...metaDecision.assessments.map(item => `- ${item.agent} (${item.phase}): ${item.limitations.join(" ")}`),
+        "## Proposte conservate",
+        ...artifacts.map(item => `### ${item.agent} — ${item.phase}\n${item.content}`)
+      ].join("\n\n")
     : synthesize
       ? [
           "## Soluzione raccomandata da Meta",
@@ -122,6 +140,6 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
     improvements: improvementResults.filter((item): item is { result: AgentResult; parentId: string | undefined } => item !== null).map(item => item.result),
     artifacts,
     metaDecision,
-    metaStatus: chosen ? "deterministic_provider_independent_decision" : "no_candidate"
+    metaStatus: chosen ? "evidence_gated_recommendation" : "no_decision"
   };
 }
