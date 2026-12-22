@@ -1,4 +1,4 @@
-import type { TaskEventRecord, TaskStore } from "./task-store.js";
+import type { TaskStore } from "./task-store.js";
 import { JsonlTaskStore } from "./task-store.js";
 
 export interface AgentPerformanceSummary {
@@ -18,10 +18,21 @@ export interface AgentPerformanceHistory {
   source: "durable_jsonl" | "process_memory_or_custom";
 }
 
+export const MIN_PERFORMANCE_SAMPLES_FOR_SCORING = 3;
+
 const VALID_STATUSES = new Set(["ok", "inactive", "error", "quota_exhausted", "unsupported_operation", "timed_out"]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+/** Returns scoring inputs only after the minimum sample size is reached. */
+export function performanceEvidenceForScoring(summary?: AgentPerformanceSummary): Pick<AgentPerformanceSummary, "successRate" | "meanLatencyMs"> | undefined {
+  if (!summary || summary.attempts < MIN_PERFORMANCE_SAMPLES_FOR_SCORING) return undefined;
+  return {
+    successRate: summary.successRate,
+    ...(summary.meanLatencyMs !== undefined ? { meanLatencyMs: summary.meanLatencyMs } : {})
+  };
 }
 
 /** Builds performance metrics only from recorded generation attempts, never selections or reviews. */
