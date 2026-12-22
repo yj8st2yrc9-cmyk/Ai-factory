@@ -1,0 +1,197 @@
+export type RegistryKind = "model_agent" | "tool_provider" | "human_resource";
+export type RegistryOperation = "generate" | "review" | "improve" | "invoke_tool";
+export type RegistryTransport = "http_api" | "mcp" | "local" | "human_ui" | "none";
+export type Availability = "available" | "unavailable" | "unknown" | "quota_exhausted";
+export type CostStatus = "free_verified" | "operator_attested_zero_cost" | "paid" | "unknown";
+
+export interface RegistryDescriptor {
+  id: string;
+  name: string;
+  kind: RegistryKind;
+  capabilities: string[];
+  transport: RegistryTransport;
+  costStatus: CostStatus;
+  costEvidence: "provider_documentation" | "operator_allowlist" | "unknown";
+  configured: boolean;
+  enabled: boolean;
+  availability: Availability;
+  dataRegion: string;
+  retention: string;
+  policyNotes: string[];
+}
+
+export interface UsageEstimate {
+  estimatedUnits?: number;
+  estimatedCost?: number;
+  currency?: string;
+  confidence: "provider_reported" | "estimated" | "unknown";
+  note?: string;
+}
+export interface UsageReport {
+  units?: number;
+  cost?: number;
+  currency?: string;
+  quotaRemaining?: number;
+  confidence: "provider_reported" | "estimated" | "unknown";
+}
+export interface AdapterInput {
+  taskId: string;
+  prompt: string;
+  context?: unknown;
+  signal?: AbortSignal;
+}
+export interface AdapterOutput {
+  content: string;
+  metadata?: Record<string, unknown>;
+}
+export interface ProviderAdapter {
+  descriptor: RegistryDescriptor;
+  checkAvailability?: () => Promise<Availability>;
+  estimateUsage?: (input: AdapterInput) => Promise<UsageEstimate>;
+  generate?: (input: AdapterInput) => Promise<AdapterOutput>;
+  review?: (input: AdapterInput) => Promise<AdapterOutput>;
+  improve?: (input: AdapterInput) => Promise<AdapterOutput>;
+  invokeTool?: (input: AdapterInput) => Promise<AdapterOutput>;
+  reportUsage?: () => Promise<UsageReport>;
+}
+export type RegistryDecision =
+  | "selected"
+  | "not_configured"
+  | "disabled"
+  | "not_relevant"
+  | "unsupported_operation"
+  | "blocked_cost_policy"
+  | "not_executable_resource"
+  | "availability_unknown"
+  | "unavailable"
+  | "quota_exhausted";
+export interface RegistrySelection {
+  id: string;
+  kind: RegistryKind;
+  decision: RegistryDecision;
+  reason: string;
+}
+
+const ZERO_COST = new Set<CostStatus>(["free_verified", "operator_attested_zero_cost"]);
+const SUPPORTED_TRANSPORTS = new Set<RegistryTransport>(["http_api", "mcp", "local"]);
+
+function operationAvailable(adapter: ProviderAdapter, operation: RegistryOperation): boolean {
+  if (operation === "generate") return typeof adapter.generate === "function";
+  if (operation === "review") return typeof adapter.review === "function";
+  if (operation === "improve") return typeof adapter.improve === "function";
+  return typeof adapter.invokeTool === "function";
+}
+
+/**
+ * Provider-neutral registry. Descriptors are data; executable capability exists
+ * only when a real adapter method is registered for that operation.
+ */
+export class UniversalRegistry {
+  private readonly adapters = new Map<string, ProviderAdapter>();
+
+  register(adapter: ProviderAdapter): void {
+    const descriptor = adapter.descriptor;
+    if (!descriptor.id.trim() || !descriptor.name.trim()) throw new Error("Registry id and name are required");
+    if (this.adapters.has(descriptor.id)) throw new Error("Duplicate registry id: " + descriptor.id);
+    if (descriptor.kind === "human_resource") {
+      if (descriptor.transport !== "human_ui" && descriptor.transport !== "none") {
+        throw new Error("Human-facing resources must use human_ui or none transport");
+      }
+      if (adapter.generate || adapter.review || adapter.improve || adapter.invokeTool) {
+        throw new Error("Human-facing resources cannot expose executable operations");
+      }
+    }
+    if (descriptor.kind !== "human_resource" && descriptor.transport === "human_ui") {
+      throw new Error("Human UI resources cannot be registered as executable providers");
+    }
+    this.adapters.set(descriptor.id, adapter);
+  }
+
+  unregister(id: string): boolean {
+    return this.adapters.delete(id);
+  }
+
+  get(id: string): RegistryDescriptor | undefined {
+    return this.adapters.get(id)?.descriptor;
+  }
+
+  list(): RegistryDescriptor[] {
+    return [...this.adapters.values()].map(adapter => ({
+      ...adapter.descriptor,
+      capabilities: [...adapter.descriptor.capabilities],
+      policyNotes: [...adapter.descriptor.policyNotes]
+    }));
+  }
+
+  supportedOperations(id: string): RegistryOperation[] {
+    const adapter = this.adapters.get(id);
+    if (!adapter) return [];
+    return (["generate", "review", "improve", "invoke_tool"] as RegistryOperation[])
+      .filter(operation => operationAvailable(adapter, operation));
+  }
+
+  async preflight(id: string): Promise<{ id: string; availability: Availability; reason: string }> {
+    const adapter = this.adapters.get(id);
+    if (!adapter) return { id, availability: "unavailable", reason: "Provider non registrato." };
+    if (!adapter.descriptor.configured) return { id, availability: "unavailable", reason: "Provider non configurato." };
+    if (!adapter.descriptor.enabled) return { id, availability: "unavailable", reason: "Provider disabilitato." };
+    if (!SUPPORTED_TRANSPORTS.has(adapter.descriptor.transport)) {
+      return { id, availability: "unavailable", reason: "Trasporto non eseguibile." };
+    }
+    if (!adapter.checkAvailability) {
+      return { id, availability: "unknown", reason: "L'adapter non offre un controllo runtime della disponibilità." };
+    }
+    try {
+      const availability = await adapter.checkAvailability();
+      return { id, availability, reason: "Stato restituito dal controllo dell'adapter." };
+    } catch (error) {
+      return { id, availability: "unknown", reason: error instanceof Error ? error.message : "Preflight fallito." };
+    }
+  }
+
+  select(input: {
+    capabilities: string[];
+    operation: RegistryOperation;
+    zeroCostOnly?: boolean;
+  }): RegistrySelection[] {
+    return [...this.adapters.values()].map(adapter => {
+      const d = adapter.descriptor;
+      const base = { id: d.id, kind: d.kind };
+      if (d.kind === "human_resource") return { ...base, decision: "not_executable_resource", reason: "Risorsa consultabile da una persona, non eseguibile da un adapter." };
+      if (!d.configured) return { ...base, decision: "not_configured", reason: "Configurazione o credenziali adapter mancanti." };
+      if (!d.enabled) return { ...base, decision: "disabled", reason: "Provider disabilitato dall'operatore." };
+      if (!SUPPORTED_TRANSPORTS.has(d.transport)) return { ...base, decision: "unsupported_operation", reason: "Trasporto non supportato per esecuzione." };
+      if (input.capabilities.some(capability => !d.capabilities.includes(capability))) return { ...base, decision: "not_relevant", reason: "Manca almeno una capability richiesta." };
+      if (!operationAvailable(adapter, input.operation)) return { ...base, decision: "unsupported_operation", reason: "L'adapter non implementa l'operazione richiesta." };
+      if (input.zeroCostOnly !== false && !ZERO_COST.has(d.costStatus)) return { ...base, decision: "blocked_cost_policy", reason: "Costo non verificato o non attestato come zero." };
+      if (d.availability === "unavailable") return { ...base, decision: "unavailable", reason: "Provider dichiarato non disponibile." };
+      if (d.availability === "quota_exhausted") return { ...base, decision: "quota_exhausted", reason: "Quota del provider esaurita." };
+      if (d.availability === "unknown") return { ...base, decision: "availability_unknown", reason: "Configurato e compatibile, ma disponibilità non ancora verificata." };
+      return { ...base, decision: "selected", reason: "Configurato, operativo, pertinente e compatibile con la policy dei costi." };
+    });
+  }
+
+  async execute(id: string, operation: RegistryOperation, input: AdapterInput): Promise<
+    { status: "success"; output: AdapterOutput } |
+    { status: "blocked"; reason: string } |
+    { status: "unsupported"; reason: string } |
+    { status: "unavailable"; reason: string }
+  > {
+    const adapter = this.adapters.get(id);
+    if (!adapter) return { status: "unavailable", reason: "Provider non registrato." };
+    if (!operationAvailable(adapter, operation)) return { status: "unsupported", reason: "Operazione non implementata dall'adapter." };
+    const selected = this.select({ capabilities: [], operation }).find(item => item.id === id);
+    if (!selected || selected.decision !== "selected") return { status: "blocked", reason: selected?.reason ?? "Provider non selezionabile." };
+    const preflight = await this.preflight(id);
+    if (preflight.availability !== "available") return { status: "unavailable", reason: preflight.reason };
+    const method = operation === "generate" ? adapter.generate
+      : operation === "review" ? adapter.review
+      : operation === "improve" ? adapter.improve : adapter.invokeTool;
+    if (!method) return { status: "unsupported", reason: "Operazione non implementata dall'adapter." };
+    try {
+      return { status: "success", output: await method(input) };
+    } catch (error) {
+      return { status: "unavailable", reason: error instanceof Error ? error.message : "Esecuzione fallita." };
+    }
+  }
+}
