@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { InMemoryTaskStore, JsonlTaskStore } from "./task-store.js";
@@ -17,6 +17,8 @@ test("in-memory store records ordered task history and redacts secret fields", a
   assert.equal(events[0].payload && (events[0].payload as any).accessToken, "[REDACTED]");
   assert.match(String((events[0].payload as any).prompt), /REDACTED/);
   assert.equal((await store.listTasks())[0].eventCount, 2);
+  (events[0].payload as any).prompt = "mutated by caller";
+  assert.doesNotMatch(String((await store.getEvents("task-a"))[0].payload), /mutated by caller/);
 });
 
 test("JSONL store survives restart and verifies its append-only hash chain", async () => {
@@ -26,6 +28,7 @@ test("JSONL store survives restart and verifies its append-only hash chain", asy
     const first = new JsonlTaskStore(path);
     await first.appendEvent({ taskId: "task-b", type: "task_created", payload: { objective: "Build a dashboard" } });
     await first.appendEvent({ taskId: "task-b", type: "participant_selection", payload: { agents: ["gemini"] } });
+    assert.equal((await stat(path)).mode & 0o777, 0o600);
     const reopened = new JsonlTaskStore(path);
     const events = await reopened.getEvents("task-b");
     assert.equal(events.length, 2);
