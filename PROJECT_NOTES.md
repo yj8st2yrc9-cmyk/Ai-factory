@@ -413,3 +413,13 @@ Important limits:
 - `WorkerScheduler` must be explicitly injected with worker descriptors; no provider is assumed to be live just because it appears in a catalog.
 - Durable recovery requires `EFFECTORY_TASK_STORE_PATH` on persistent storage; default task store remains in-memory.
 - Latest scheduler changes are committed to main, but CI has not yet returned a run for the latest scheduler head. Do not mark the scheduler acceptance suite as CI-verified until a successful run is visible.
+
+
+## Agent Gateway implementation — 2026-12-22
+- Added `src/agent-gateway.ts` as a provider-neutral execution boundary over `UniversalRegistry` and the quota-aware model router.
+- Added durable audit event types for execution start, provider attempts, quota exhaustion, output persistence, and blocked execution.
+- Default execution policy is zero-cost with a zero spend ceiling. The Gateway cannot activate a provider that is unconfigured, disabled, missing grants/capabilities, or outside the zero-cost allowlist.
+- Added tests for quota fallback to the next eligible provider, output persistence, paid-provider exclusion, and input validation.
+- Added `docs/AGENT_GATEWAY.md`.
+- Important: the Gateway is not yet wired into every orchestrator `runOne` call. Router attempt events are persisted after the fallback helper returns, not before each individual call; a router lifecycle callback is still needed for true per-call checkpoints. The default task store is in-memory unless persistent storage is configured; JSONL remains single-process.
+- No provider credentials were created and no paid calls were authorized.
