@@ -218,3 +218,15 @@ Each item must pass independent multi-agent generation, peer review, cross-impro
 - No server upload, remote asset URL, hosted API, cloud compute, GPU rental, paid service or deployment configured. The background worker does not claim GLTF import or Three.js render jobs.
 - CI #519 (`51086772126`) passed Typecheck, Build and the complete standard test suite for commit `6d38642d06e8a11a7c60a67a049661f82e3d0d40`. This verifies the Effectory core and static workspace contract tests, not installation/build of the isolated Three.js workspace or loading a real GLB/GLTF file.
 - Remaining: CI verification, build/install the isolated 3D workspace on a real host, validate representative GLB and GLTF+BIN+texture files, test WebGL on target mobile devices, and measure load-time/memory behavior before adjusting limits.
+
+
+## MB-24 — OSINT foundation expansion and DeepSeek provider evaluation (2026-12-22)
+
+- Expanded `src/osint/catalog.ts` from one directory link to 13 curated reference resources across general catalogs, domain/attack-surface discovery, public web collection, username presence, metadata forensics, authorized mobile forensics, defensive threat intelligence and public blockchain data.
+- Every resource remains reference-only (`human_resource` / `human_ui`); no linked package was installed, no API credentials added, no active scan or external service invoked.
+- Added `src/osint/evidence.ts`: bounded public HTTPS evidence records, source/time provenance, canonical SHA-256 content hashes, and a cautious corroboration heuristic based on distinct source hostnames. The heuristic never labels a claim fact-verified.
+- Added catalog/evidence tests and included them in the standard suite. Privacy/scope warnings explicitly cover username searches, mobile forensics, domain scans and blockchain wallet attribution.
+- Added `docs/OSINT_ARCHITECTURE.md` documenting implemented foundation, remaining gaps and staged implementation plan. **OSINT is not complete**: no live source connectors, case/scope approval workflow, entity graph, timeline, geolocation pipeline or analyst UI yet.
+- Added `docs/DEEPSEEK_INTEGRATION.md` with official API capabilities, current model IDs, possible Effectory roles, tool-call validation, cost and privacy controls. DeepSeek remains documented/catalog-only: no runtime profile, adapter, key or API call.
+- Official DeepSeek docs reviewed: model pricing, Responses API, Chat Completions, JSON output, model safety and 2026-12-14 changelog. API usage is token-priced; do not mark as zero-cost or add to the zero-cost allowlist.
+- Remaining: CI, then MB-25 case/scope approval and audit workflow; subsequent read-only adapters must be separately reviewed and explicitly authorized.
