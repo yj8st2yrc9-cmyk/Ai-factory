@@ -69,17 +69,20 @@ export class AgentGateway {
       }
     });
 
-    if (routed.status === "success" && routed.providerId && routed.output) {
-      await this.store.appendEvent({ taskId: request.taskId, type: "agent_output_recorded", payload: {
-        providerId: routed.providerId, operation: request.operation,
-        content: routed.output.content, metadata: routed.output.metadata ?? {},
-        checkpoint: "output_persisted_before_return"
+    if (routed.status !== "success") {
+      await this.store.appendEvent({ taskId: request.taskId, type: "agent_execution_blocked", payload: {
+        status: routed.status, attempts: routed.attempts, reason: "No further eligible provider was available under the active policy."
       } });
-      return { status: "success", providerId: routed.providerId, output: routed.output, attempts: routed.attempts };
+      return { status: routed.status, attempts: routed.attempts };
     }
-    await this.store.appendEvent({ taskId: request.taskId, type: "agent_execution_blocked", payload: {
-      status: routed.status, attempts: routed.attempts, reason: "No further eligible provider was available under the active policy."
+    if (!routed.providerId || !routed.output) {
+      throw new Error("Provider router returned success without a provider ID and output");
+    }
+    await this.store.appendEvent({ taskId: request.taskId, type: "agent_output_recorded", payload: {
+      providerId: routed.providerId, operation: request.operation,
+      content: routed.output.content, metadata: routed.output.metadata ?? {},
+      checkpoint: "output_persisted_before_return"
     } });
-    return { status: routed.status, attempts: routed.attempts };
+    return { status: "success", providerId: routed.providerId, output: routed.output, attempts: routed.attempts };
   }
 }
