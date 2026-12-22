@@ -133,6 +133,20 @@ test("provider-neutral model adapters join orchestration while tools stay separa
   process.env.EFFECTORY_ZERO_COST_AGENT_IDS = "test-dynamic-model,test-dynamic-review-model";
   const apiKeyOnlySelection = selectParticipants("Please implement TypeScript");
   assert.equal(apiKeyOnlySelection.participants.find(item => item.agentId === "openai")?.decision, "blocked_cost_policy");
+
+  // A free-looking status cannot bypass the registry's evidence pairing rule.
+  process.env.EFFECTORY_ZERO_COST_AGENT_IDS += ",test-mismatched-cost-evidence";
+  registerUniversalAdapter({
+    descriptor: {
+      id: "test-mismatched-cost-evidence", name: "Mismatched Cost Evidence", kind: "model_agent",
+      capabilities: ["reasoning", "coding"], transport: "http_api",
+      costStatus: "free_verified", costEvidence: "operator_allowlist", configured: true, enabled: true,
+      availability: "unknown", sideEffectClass: "read_only", dataRegion: "test-only", retention: "test-only", policyNotes: []
+    },
+    generate: async input => ({ content: "must-not-run:" + input.prompt })
+  });
+  const mismatchedEvidenceSelection = selectParticipants("Please implement TypeScript", ["test-mismatched-cost-evidence"]);
+  assert.equal(mismatchedEvidenceSelection.participants[0]?.decision, "blocked_cost_policy");
   const modelEntry = listUniversalRegistry().find(entry => entry.id === "test-dynamic-model");
   assert.deepEqual(modelEntry?.supportedOperations, ["generate"]);
   assert.equal(getAgent("test-dynamic-model")?.review, undefined);
