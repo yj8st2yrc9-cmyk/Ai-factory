@@ -10,6 +10,7 @@ import { discoverToolRequirements } from "./tool-discovery.js";
 import type { RegistryDecision } from "./universal-registry.js";
 import { getTaskStore } from "./task-store.js";
 import { validateArtifactSet } from "./validation.js";
+import { verifyEvidenceReferences } from "./evidence.js";
 
 async function runOne(id: AgentId, prompt: string, phase: NonNullable<AgentResult["phase"]>): Promise<AgentResult> {
   const agent = getAgent(id);
@@ -212,6 +213,12 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
 
   const artifacts = [...originalArtifacts, ...improvedArtifacts];
   const artifactValidation = validateArtifactSet(artifacts);
+  const artifactEvidence = await Promise.all(artifacts.map(async artifact => ({
+    artifactId: artifact.id,
+    agent: artifact.agent,
+    references: await verifyEvidenceReferences(artifact.content)
+  })));
+  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "evidence_references_extracted", payload: { artifactEvidence } });
   await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "validation_completed", payload: artifactValidation });
   const validArtifacts = artifacts.filter(artifact => artifactValidation.results.find(result => result.artifactId === artifact.id)?.passed);
   const metaDecision = decideMeta(validArtifacts, {
@@ -254,6 +261,14 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
           const execution = toolResults.find(result => result.id === item.id);
           return "- " + item.name + " [" + item.decision + "]: " + (execution?.status === "success" ? execution.output.content : execution?.reason ?? item.reason);
         }).join("\n");
+  const evidenceSummary = artifactEvidence.length
+    ? artifactEvidence.map(item => {
+        const references = item.references.length
+          ? item.references.map(reference => "- " + reference.url + " [" + reference.status + "]: " + reference.reason).join("\n")
+          : "- Nessun URL HTTP(S) pubblico estratto.";
+        return "### " + item.agent + " — " + item.artifactId + "\n" + references;
+      }).join("\n")
+    : "Nessun artefatto da analizzare.";
   const validationSummary = artifactValidation.results.length
     ? artifactValidation.results.map(item => "- " + item.agent + " [" + item.phase + "]: " + (item.passed ? "integrità superata" : item.checks.filter(check => !check.passed).map(check => check.id + ": " + check.detail).join("; "))).join("\n")
     : "Nessun artefatto prodotto.";
@@ -262,7 +277,7 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
     ...item.peerUnsupportedClaims.map(signal => "- " + item.agent + " / " + signal.reviewer + " flagged an unsupported claim: " + signal.claim),
     ...item.peerCriticalFindings.map(signal => "- " + item.agent + " / " + signal.reviewer + " critical finding: " + signal.finding)
   ]).join("\n") || "Nessun rilievo strutturato ricevuto; gli output grezzi delle review restano nella cronologia del task.";
-  const finalAnswer = answer + "\n\n## Peer review e dissensi\n" + peerReviewSummary + "\n\n## Integrità degli artefatti\n" + validationSummary + "\n\n## Tool providers\n" + toolSummary;
+  const finalAnswer = answer + "\n\n## Fonti e riferimenti\\n" + evidenceSummary + "\n\n## Peer review e dissensi\\n" + peerReviewSummary + "\n\n## Integrità degli artefatti\\n" + validationSummary + "\n\n## Tool providers\\n" + toolSummary;
 
   return {
     taskId: canonicalBrief.taskId,
