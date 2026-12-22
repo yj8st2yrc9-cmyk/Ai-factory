@@ -10,18 +10,38 @@ export interface ArtifactRecord {
   sha256: string;
 }
 
+export type CriterionStatus = "met" | "partial" | "not_met" | "not_assessable";
+
+export interface CriterionAssessment {
+  criterion: string;
+  status: CriterionStatus;
+  reason: string;
+}
+
+export interface DecisionContext {
+  originalRequest?: string;
+  acceptanceCriteria?: string[];
+  minimumScore?: number;
+}
+
 export interface CandidateAssessment {
   artifactId: string;
   agent: string;
   phase: "generation" | "improvement";
   score: number;
+  confidence: number;
+  accepted: boolean;
   dimensions: {
+    relevance: number;
     structure: number;
     actionability: number;
+    evidenceTransparency: number;
     riskAwareness: number;
-    verifiability: number;
-    evidence: number;
+    validation: number;
   };
+  criteria: CriterionAssessment[];
+  unsupportedClaimSignals: number;
+  evidenceStatus: "referenced_unverified" | "explicitly_unverified" | "missing";
   limitations: string[];
 }
 
@@ -53,54 +73,161 @@ export function createArtifact(
   });
 }
 
+function hasSection(text: string, names: string[]): boolean {
+  const escaped = names.map(name => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+  return new RegExp(`(?:^|\\n)\\s{0,3}(?:#{1,4}\\s*)?(?:${escaped})\\s*[:：]?\\s*(?:\\n|$)`, "im").test(text)
+    || new RegExp(`\\b(?:${escaped})\\s*[:：]`, "i").test(text);
+}
+
 function countMatches(text: string, patterns: RegExp[]): number {
   return patterns.reduce((count, pattern) => count + (pattern.test(text) ? 1 : 0), 0);
 }
 
+function tokens(value: string): Set<string> {
+  const stop = new Set([
+    "the","and","for","with","that","this","from","into","your","you","are","was","were","will","would","should","must","can","could",
+    "una","uno","per","con","che","del","della","delle","degli","dello","dallo","dalla","dai","dalle","come","cosa","quale","quali",
+    "il","lo","la","i","gli","le","un","in","di","da","a","e","o","è","sono","essere","avere","alla","alle","agli","sul","sulla",
+    "original","request","response","directly","addresses","material","factual","claims","supported","verifiable","evidence","labelled",
+    "risposta","richiesta","direttamente","supportate","verificabili","espliciti","esplicite","esplicitamente"
+  ]);
+  return new Set((value.toLocaleLowerCase("en-US").match(/[a-zà-ÿ0-9]{3,}/gi) ?? []).filter(token => !stop.has(token)));
+}
+
+function requestRelevance(content: string, request?: string): number {
+  if (!request) return 2;
+  const requested = tokens(request);
+  if (!requested.size) return 2;
+  const answer = tokens(content);
+  let overlap = 0;
+  for (const token of requested) if (answer.has(token)) overlap++;
+  return Math.min(3, Math.round((overlap / requested.size) * 3 * 10) / 10);
+}
+
+function unsupportedSignals(text: string): number {
+  const sentences = text.split(/(?<=[.!?])\\s+|\\n+/).map(item => item.trim()).filter(Boolean);
+  const factual = /\\b(is|are|was|were|has|have|causes|increases|decreases|guarantees|always|never|è|sono|ha|hanno|causa|aumenta|diminuisce|garantisce|sempre|mai)\\b/i;
+  const caveat = /\\b(assumption|assume|unverified|not verified|uncertain|may|might|could|appears|allegedly|ipotesi|presumo|non verificato|incerto|potrebbe|sembra)\\b/i;
+  return sentences.filter(sentence =>
+    factual.test(sentence) && !caveat.test(sentence) && !/https?:\\/\\/|\\[[^\\]]+\\]/.test(sentence)
+  ).length;
+}
+
 /**
- * Transparent, deterministic triage. This is not a truth detector:
- * it ranks observable quality signals and keeps every candidate visible.
+ * This is a conservative evidence/quality gate, not a truth detector.
+ * URLs and citations are counted as references, never as independently verified sources.
  */
-export function assessArtifact(artifact: ArtifactRecord): CandidateAssessment {
+export function assessArtifact(
+  artifact: ArtifactRecord,
+  context: DecisionContext = {}
+): CandidateAssessment {
   const text = artifact.content;
-  const lower = text.toLocaleLowerCase();
-  const structure = Math.min(3, countMatches(text, [/^#{1,4}\s/m, /^\s*[-*]\s/m, /^\s*\d+[.)]\s/m]));
-  const actionability = Math.min(3, countMatches(lower, [/\b(step|passo|implement|create|crea|use|usa|run|esegui)\b/, /\b(should|must|deve|bisogna|occorre)\b/, /\b(\d+\s*(day|giorni|hour|ore|€|%|ms))\b/]));
-  const riskAwareness = Math.min(2, countMatches(lower, [/risk|rischi|limitation|limite|uncertain|incertezz/, /assumption|assunzion|trade-off|controindicaz/]));
-  const verifiability = Math.min(2, countMatches(lower, [/test|verifica|validate|valida|build|typecheck|benchmark/, /acceptance criteria|criteri di accettazione|expected result|risultato atteso/]));
-  const evidence = Math.min(2, countMatches(lower, [/https?:\/\//, /source|fonte|citation|citazione|evidence|evidenza/]));
+  const lower = text.toLocaleLowerCase("en-US");
+  const structure = Math.min(3, countMatches(text, [/^#{1,4}\\s/m, /^\\s*[-*]\\s/m, /^\\s*\\d+[.)]\\s/m]));
+  const actionability = Math.min(3, countMatches(lower, [
+    /\\b(step|passo|implement|create|crea|use|usa|run|esegui|build|costruisci)\\b/,
+    /\\b(should|must|deve|bisogna|occorre|next|successiv)\\b/,
+    /\\b(\\d+\\s*(day|giorni|hour|ore|€|%|ms))\\b/
+  ]));
+  const riskAwareness = Math.min(3, countMatches(lower, [
+    /risk|rischi|limitation|limite|uncertain|incertezz/,
+    /assumption|assunzion|trade-off|controindicaz/,
+    /failure|failures|fallimento|errore|privacy|security|sicurezza/
+  ]));
+  const validation = Math.min(3, countMatches(lower, [
+    /test|verifica|validate|valida|build|typecheck|benchmark/,
+    /acceptance criteria|criteri di accettazione|expected result|risultato atteso/,
+    /reproduce|riproduc|checklist|controllo/
+  ]));
+  const hasEvidenceReference = /https?:\\/\\/|\\[[^\\]]+\\]/.test(text)
+    || hasSection(text, ["Evidence", "Sources", "Fonti", "Evidenze"]);
+  const explicitlyUnverified = /unverified|not verified|cannot verify|not independently verified|non verificat|non posso verificare|da verificare/i.test(text);
+  const evidenceStatus: CandidateAssessment["evidenceStatus"] = hasEvidenceReference
+    ? "referenced_unverified" : explicitlyUnverified ? "explicitly_unverified" : "missing";
+  const evidenceTransparency = evidenceStatus === "missing" ? 0 : evidenceStatus === "referenced_unverified" ? 3 : 2;
+  const relevance = requestRelevance(text, context.originalRequest);
+  const criteria: CriterionAssessment[] = (context.acceptanceCriteria ?? []).map(criterion => {
+    const value = criterion.toLocaleLowerCase("en-US");
+    if (/directly addresses|risponde direttamente|original request|richiesta originale/.test(value)) {
+      return { criterion, status: relevance >= 1.5 ? "met" : relevance > 0 ? "partial" : "not_met",
+        reason: `Segnale di pertinenza lessicale: ${relevance}/3; non equivale a comprensione semantica.` };
+    }
+    if (/factual claims|evidence|evidenze|fonti|supported by/.test(value)) {
+      return { criterion, status: evidenceTransparency >= 2 ? "met" : "not_met",
+        reason: evidenceStatus === "referenced_unverified" ? "Riferimenti presenti ma non verificati automaticamente."
+          : evidenceStatus === "explicitly_unverified" ? "Le informazioni non verificate sono dichiarate." : "Mancano riferimenti o dichiarazioni di non verifica." };
+    }
+    if (/risks|limitations|assumptions|rischi|limiti|ipotesi/.test(value)) {
+      const covered = riskAwareness >= 2 && hasSection(text, ["Assumptions", "Assunzioni", "Risks", "Rischi", "Limitations", "Limiti"]);
+      return { criterion, status: covered ? "met" : riskAwareness > 0 ? "partial" : "not_met",
+        reason: covered ? "Rischi e assunzioni esplicitati." : "Rischi o assunzioni non sufficientemente strutturati." };
+    }
+    if (/actionable|azioni|actionable|recommendations|raccomandazioni/.test(value)) {
+      return { criterion, status: actionability >= 2 ? "met" : actionability > 0 ? "partial" : "not_met",
+        reason: `Segnali di operatività: ${actionability}/3.` };
+    }
+    if (/unsupported claim|execution|testing|external access|esecuzione|test/.test(value)) {
+      const okay = validation >= 2 && evidenceTransparency > 0 && unsupportedClaimSignals <= 3;
+      return { criterion, status: okay ? "met" : "partial",
+        reason: "Controllo euristico: non dimostra che le affermazioni siano vere o che i test siano stati realmente eseguiti." };
+    }
+    return { criterion, status: "not_assessable", reason: "Criterio non riconosciuto dal valutatore deterministico; richiede revisione dedicata." };
+  });
+  const unsupportedClaimSignals = unsupportedSignals(text);
   const limitations: string[] = [];
-  if (!riskAwareness) limitations.push("Non esplicita rischi o incertezze.");
-  if (!verifiability) limitations.push("Non indica verifiche o criteri di test.");
-  if (!evidence) limitations.push("Non presenta fonti o evidenze identificabili.");
-  if (text.trim().length < 180) limitations.push("Proposta molto breve: potrebbe mancare dettaglio.");
+  if (text.trim().length < 180) limitations.push("Proposta troppo breve per una valutazione affidabile.");
+  if (!hasSection(text, ["Assumptions", "Assunzioni"])) limitations.push("Sezione assunzioni mancante.");
+  if (!hasSection(text, ["Risks", "Risk", "Rischi", "Limitations", "Limiti"])) limitations.push("Sezione rischi/limiti mancante.");
+  if (!hasSection(text, ["Validation", "Verification", "Test", "Validazione", "Verifica"])) limitations.push("Sezione di validazione mancante.");
+  if (evidenceStatus === "missing") limitations.push("Nessuna fonte/riferimento o dichiarazione esplicita di non verifica.");
+  if (unsupportedClaimSignals > 3) limitations.push(`${unsupportedClaimSignals} segnali di affermazioni fattuali non accompagnate da evidenza o cautela.`);
+  if (criteria.some(item => item.status === "not_met")) limitations.push("Uno o più criteri di accettazione non risultano soddisfatti.");
+  const score = relevance + structure + actionability + evidenceTransparency + riskAwareness + validation
+    - Math.min(3, Math.max(0, unsupportedClaimSignals - 2) * 0.5);
+  const minimumScore = context.minimumScore ?? 9;
+  const hardGates = text.trim().length >= 180
+    && hasSection(text, ["Assumptions", "Assunzioni"])
+    && hasSection(text, ["Risks", "Risk", "Rischi", "Limitations", "Limiti"])
+    && hasSection(text, ["Validation", "Verification", "Test", "Validazione", "Verifica"])
+    && evidenceStatus !== "missing"
+    && unsupportedClaimSignals <= 6
+    && !criteria.some(item => item.status === "not_met");
+  const accepted = hardGates && score >= minimumScore;
+  const confidence = Math.max(0, Math.min(0.85, score / 18 * (accepted ? 1 : 0.65)));
   return {
     artifactId: artifact.id,
     agent: artifact.agent,
     phase: artifact.phase,
-    score: structure + actionability + riskAwareness + verifiability + evidence,
-    dimensions: { structure, actionability, riskAwareness, verifiability, evidence },
+    score: Math.round(score * 100) / 100,
+    confidence: Math.round(confidence * 100) / 100,
+    accepted,
+    dimensions: { relevance, structure, actionability, evidenceTransparency, riskAwareness, validation },
+    criteria,
+    unsupportedClaimSignals,
+    evidenceStatus,
     limitations
   };
 }
 
-export function decideMeta(artifacts: ArtifactRecord[]): MetaDecision {
-  const assessments = artifacts.map(assessArtifact).sort((a, b) => b.score - a.score);
-  if (!assessments.length) {
+export function decideMeta(artifacts: ArtifactRecord[], context: DecisionContext = {}): MetaDecision {
+  const assessments = artifacts.map(artifact => assessArtifact(artifact, context))
+    .sort((a, b) => Number(b.accepted) - Number(a.accepted) || b.score - a.score || a.agent.localeCompare(b.agent));
+  const accepted = assessments.filter(item => item.accepted);
+  if (!accepted.length) {
     return {
       status: "no_valid_candidate",
-      alternatives: [],
-      assessments: [],
-      policy: "Nessun candidato disponibile.",
-      caveat: "Meta non inventa una soluzione quando nessun agente ha prodotto un artefatto."
+      alternatives: assessments.map(item => item.artifactId),
+      assessments,
+      policy: "NO_DECISION: nessun candidato ha superato i gate minimi di evidenza, assunzioni, rischi, validazione e qualità.",
+      caveat: "Il valutatore usa segnali deterministici e controlli strutturali. Non verifica la verità delle fonti né sostituisce una revisione semantica o umana."
     };
   }
   return {
     status: "recommended",
-    recommendedArtifactId: assessments[0].artifactId,
-    alternatives: assessments.slice(1).map(item => item.artifactId),
+    recommendedArtifactId: accepted[0].artifactId,
+    alternatives: assessments.filter(item => item.artifactId !== accepted[0].artifactId).map(item => item.artifactId),
     assessments,
-    policy: "Ordinamento deterministico per segnali osservabili di struttura, operatività, consapevolezza dei rischi, verificabilità ed evidenze. Nessuna votazione per maggioranza o preferenza di provider.",
-    caveat: "Il punteggio è un filtro euristico, non una verifica della verità o della correttezza. Le proposte originali, le revisioni e i dissensi restano consultabili."
+    policy: `Raccomandazione consentita solo dopo il superamento dei gate; soglia minima ${context.minimumScore ?? 9}. I candidati non accettati restano visibili come alternative/dissensi.`,
+    caveat: "Confidence e punteggio sono euristiche, non probabilità calibrate né prova di verità. I riferimenti non vengono verificati automaticamente; nessun candidato viene promosso solo per stile o reputazione del provider."
   };
 }
