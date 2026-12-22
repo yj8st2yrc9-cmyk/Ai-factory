@@ -48,6 +48,11 @@ function operationAvailable(adapter: ProviderAdapter, operation: RegistryOperati
 /** Provider-neutral registry. Executability requires a real adapter method. */
 export class UniversalRegistry {
   private readonly adapters = new Map<string, ProviderAdapter>();
+  private readonly zeroCostAllowlist: Set<string>;
+
+  constructor(allowedZeroCostIds: Iterable<string> = []) {
+    this.zeroCostAllowlist = new Set([...allowedZeroCostIds].map(id => id.trim().toLowerCase()).filter(Boolean));
+  }
 
   register(adapter: ProviderAdapter): void {
     const d = adapter.descriptor;
@@ -87,7 +92,7 @@ export class UniversalRegistry {
     }
   }
 
-  select(input: { capabilities: string[]; operation: RegistryOperation; zeroCostOnly?: boolean; risk?: TaskRisk; approvalGranted?: boolean }): RegistrySelection[] {
+  select(input: { capabilities: string[]; operation: RegistryOperation; risk?: TaskRisk; approvalGranted?: boolean }): RegistrySelection[] {
     return [...this.adapters.values()].map((adapter): RegistrySelection => {
       const d = adapter.descriptor;
       const base = { id: d.id, kind: d.kind };
@@ -97,7 +102,11 @@ export class UniversalRegistry {
       if (!SUPPORTED_TRANSPORTS.has(d.transport)) return { ...base, decision: "unsupported_operation", reason: "Trasporto non supportato per esecuzione." };
       if (input.capabilities.some(cap => !d.capabilities.includes(cap))) return { ...base, decision: "not_relevant", reason: "Manca almeno una capability richiesta." };
       if (!operationAvailable(adapter, input.operation)) return { ...base, decision: "unsupported_operation", reason: "L'adapter non implementa l'operazione richiesta." };
-      if (input.zeroCostOnly !== false && !ZERO_COST.has(d.costStatus)) return { ...base, decision: "blocked_cost_policy", reason: "Costo non verificato o non attestato come zero." };
+      const costEvidenceValid = (d.costStatus === "free_verified" && d.costEvidence === "provider_documentation")
+        || (d.costStatus === "operator_attested_zero_cost" && d.costEvidence === "operator_allowlist");
+      if (!this.zeroCostAllowlist.has(d.id.trim().toLowerCase()) || !ZERO_COST.has(d.costStatus) || !costEvidenceValid) {
+        return { ...base, decision: "blocked_cost_policy", reason: "Provider non presente nella allowlist zero-cost oppure evidenza del costo non valida." };
+      }
       const approvalRequired = d.sideEffectClass === "unknown" || d.sideEffectClass === "reversible_write" || d.sideEffectClass === "irreversible_write" || d.sideEffectClass === "financial" || ((input.risk === "high" || input.risk === "critical") && d.sideEffectClass !== "read_only");
       if (approvalRequired && !input.approvalGranted) return { ...base, decision: "approval_required", reason: "L'operazione richiede un'approvazione esplicita non ancora registrata." };
       if (d.availability === "unavailable") return { ...base, decision: "unavailable", reason: "Provider dichiarato non disponibile." };
