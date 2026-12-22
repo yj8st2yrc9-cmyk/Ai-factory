@@ -58,7 +58,7 @@ export function validateArtifactSet(artifacts: ArtifactRecord[]): ArtifactSetVal
     const isObject = Boolean(artifact && typeof artifact === "object" && !Array.isArray(artifact));
     const id = isObject && typeof artifact!.id === "string" ? artifact!.id : "";
     const agent = isObject && typeof artifact!.agent === "string" ? artifact!.agent : "";
-    const phase = isObject && (artifact!.phase === "generation" || artifact!.phase === "improvement")
+    const phase: ArtifactValidationResult["phase"] = isObject && (artifact!.phase === "generation" || artifact!.phase === "improvement")
       ? artifact!.phase : "invalid";
     const content = isObject && typeof artifact!.content === "string" ? artifact!.content : undefined;
     const sha256 = isObject && typeof artifact!.sha256 === "string" ? artifact!.sha256 : "";
