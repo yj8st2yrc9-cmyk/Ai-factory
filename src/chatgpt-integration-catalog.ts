@@ -17,7 +17,7 @@ export interface ChatGptIntegrationCatalogEntry {
   note: string;
 }
 
-const entries: ChatGptIntegrationCatalogEntry[] = [
+const entries = [
   ["aws-core","AWS_Core","development",["code","automation","security"],"Cloud infrastructure integration; no Effectory credentials or execution are inherited."],
   ["appdeploy","AppDeploy","development",["code","automation"],"Application deployment tooling; deployment remains explicitly approval-gated."],
   ["automations","Automations","automation_memory",["automation","meta"],"Workflow scheduling and conditional automation; no schedule is created by catalog registration."],
