@@ -56,7 +56,7 @@ const roles: SpecialistRole[] = [
  ["test-engineer","code","Test Engineer","Crea test automatici, integrazione e regressione.",["testing","qa"],["GitHub","Claude Code Security Review"],["test","testing","regressione","verifica codice"],["test suite"]],
  ["devops-engineer","code","DevOps Engineer","Gestisce build, CI/CD, ambienti e deploy controllati.",["devops","deployment"],["GitHub","Vercel"],["deploy","ci","cd","build","infrastruttura"],["release plan"]],
  ["security-engineer","code","Security Engineer","Implementa controlli tecnici e correzioni di sicurezza.",["appsec","secure-coding"],["GitHub","Claude Code Security Review"],["sicurezza codice","vulnerabilità","hardening"],["security patch"]],
- ["creative-director","creative","Creative Director","Definisce concept, direzione e coerenza creativa.",["creative-direction"],["Figma","Magnific","HeyGen"],["creativo","concept","idea visuale","campagna"],["creative brief"]],
+ ["creative-director","creative","Creative Director","Definisce concept, direzione e coerenza creativa.",["creative-direction"],["Figma","Magnific","HeyGen"],["create","creative","creativo","concept","idea visuale","campagna"],["creative brief"]],
  ["brand-designer","creative","Brand Designer","Crea identità, linguaggio visivo e linee guida.",["branding"],["Figma","Magnific"],["brand","logo","identità","branding"],["brand system"]],
  ["product-designer","creative","Product Designer","Disegna flussi, componenti e prototipi prodotto.",["product-design"],["Figma","Puck"],["design prodotto","prototipo","design system"],["product prototype"]],
  ["ux-researcher","creative","UX Researcher","Studia utenti, usabilità e journey.",["ux","research"],["Figma"],["ux","usabilità","user journey","esperienza utente"],["ux findings"]],
