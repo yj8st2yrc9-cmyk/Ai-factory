@@ -169,3 +169,11 @@ This is the set of integration namespaces exposed to the current ChatGPT session
 - Local tests cover request normalization, URL restrictions, inert construction, auth header handling, response validation and keyless opt-in. No live provider request was made by tests.
 - Status: adapter code registered in the universal registry; runtime remains unavailable unless configured, granted and cost-authorized. This is separate from the ChatGPT Firecrawl connector used by the assistant in this session.
 - CI for the latest branch commits has not yet returned a run/status through the GitHub connector. Do not mark the adapter complete until typecheck, build and tests pass in CI.
+
+
+### Meta Brain lifecycle projection — 2026-12-22
+
+- Added `src/integration-lifecycle.ts` with a pure projection that keeps five dimensions separate: ChatGPT discovery/provenance, Effectory adapter registration, operator-granted operations, local contract evidence, and runtime availability.
+- Added deterministic tests proving that discovery does not imply registration, runtime availability does not imply authorization, and grants/contract evidence are independent.
+- Added `listMetaBrainIntegrationStates()` in `src/registry.ts` to project catalog entries against actual registry evidence. Unregistered integrations remain catalog-only; Firecrawl can appear adapter-registered while still unconfigured, unauthorized, unverified and runtime-unknown.
+- This is a state/reporting boundary, not a new permission grant and not proof of provider identity or quality.
