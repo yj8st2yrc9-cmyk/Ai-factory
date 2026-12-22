@@ -8,7 +8,7 @@ import type { TaskRisk } from "./task-contract.js";
 import { listUniversalRegistry, universalRegistry } from "./registry.js";
 import { discoverToolRequirements } from "./tool-discovery.js";
 import type { RegistryDecision } from "./universal-registry.js";
-import { getTaskStore } from "./task-store.js";
+import { getTaskStore, type TaskStore } from "./task-store.js";
 import { validateArtifactSet } from "./validation.js";
 import { verifyEvidenceReferences } from "./evidence.js";
 
@@ -98,13 +98,22 @@ function selectToolProviders(requirements: Array<{ capability: string; reason: s
   });
 }
 
-export async function orchestrate(message: string, selected?: AgentId[], synthesize = true) {
-  const selection = selectParticipants(message, selected);
+export interface OrchestratorDependencies {
+  taskStore?: TaskStore;
+  selectParticipants?: typeof selectParticipants;
+  resolveAgent?: (id: AgentId) => Agent | undefined;
+}
+
+export async function orchestrate(message: string, selected?: AgentId[], synthesize = true, dependencies: OrchestratorDependencies = {}) {
+  const select = dependencies.selectParticipants ?? selectParticipants;
+  const selection = select(message, selected);
+  const executeAgent = (id: AgentId, prompt: string, phase: NonNullable<AgentResult["phase"]>) =>
+    runOne(id, prompt, phase, dependencies.resolveAgent?.(id));
   const participants = selection.participants;
   const eligibleIds = participants.filter(item => item.decision === "selected").map(item => item.agentId);
 
   const canonicalBrief = createCanonicalTaskBrief(message);
-  const taskStore = getTaskStore();
+  const taskStore = dependencies.taskStore ?? getTaskStore();
   try {
     await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "task_created", payload: { brief: canonicalBrief } });
   await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "participant_selection", payload: { requiredCapabilities: selection.requiredCapabilities, participants } });
@@ -136,7 +145,7 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
     return { id: item.id, name: item.name, matchedCapabilities: item.matchedCapabilities, ...result };
   }));
   const [results, toolResults] = await Promise.all([
-    Promise.all(eligibleIds.map(id => runOne(id, taskBrief, "generation"))),
+    Promise.all(eligibleIds.map(id => executeAgent(id, taskBrief, "generation"))),
     toolResultsPromise
   ]);
   const proposals = successful(results);
@@ -166,7 +175,7 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
       }),
       ...toolResults.filter(item => item.status === "success").map(item => untrustedBlock("TOOL OUTPUT FROM " + item.name, item.output.content))
     ].join("\n\n---\n\n");
-    return runOne(reviewer.agent, reviewBrief, "review");
+    return executeAgent(reviewer.agent, reviewBrief, "review");
   }));
   const reviewAttempts = reviewResults.filter((item): item is AgentResult => item !== null);
   const reviews = successful(reviewAttempts);
@@ -195,7 +204,7 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
       ...peerFeedback.map(review => untrustedBlock("STRUCTURED PEER REVIEW FROM " + review.reviewer, JSON.stringify(review))),
       ...toolResults.filter(item => item.status === "success").map(item => untrustedBlock("TOOL OUTPUT FROM " + item.name, item.output.content))
     ].join("\n\n---\n\n");
-    return runOne(proposal.agent, improvementBrief, "improvement").then(result => ({ result, parentId: ownArtifact?.id }));
+    return executeAgent(proposal.agent, improvementBrief, "improvement").then(result => ({ result, parentId: ownArtifact?.id }));
   }));
   const improvementsWithParents = improvementResults.filter(
     (item): item is { result: AgentResult; parentId: string | undefined } => item !== null
@@ -223,7 +232,7 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
       "ORIGINAL USER REQUEST:\n" + message,
       ...others.map(artifact => "TARGET ARTIFACT ID: " + artifact.id + "\n" + untrustedBlock("IMPROVED PROPOSAL FROM " + artifact.agent, artifact.content))
     ].join("\n\n---\n\n");
-    return runOne(reviewer.agent, finalReviewBrief, "review");
+    return executeAgent(reviewer.agent, finalReviewBrief, "review");
   }));
   const finalReviewAttempts = finalReviewResults.filter((item): item is AgentResult => item !== null);
   const finalReviews = successful(finalReviewAttempts);
