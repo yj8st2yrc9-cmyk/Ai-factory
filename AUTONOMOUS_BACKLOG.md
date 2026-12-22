@@ -3,7 +3,7 @@
 This queue is executed only by the bounded collaborative worker on `feature/universal-collaboration-architecture`.
 Each item must pass independent multi-agent generation, peer review, cross-improvement, post-improvement review, Meta acceptance, patch allowlisting, tests, typecheck and build before it is marked complete.
 
-- [ ] MB-01 :: Synchronize TASK_STORE.md and README task-history documentation with the authenticated task-history endpoints, bearer-token requirement, no-store headers, 1–200 event limit, 404 behavior and memory-versus-JSONL persistence.
+- [x] MB-01 :: Synchronize TASK_STORE.md and README task-history documentation with the authenticated task-history endpoints, bearer-token requirement, no-store headers, 1–200 event limit, 404 behavior and memory-versus-JSONL persistence.
 - [ ] MB-02 :: Add focused task-store tests for isolation between task IDs, deterministic ordering of task summaries, defensive copies, and rejection of malformed or tampered JSONL history without weakening the hash-chain checks.
 - [ ] MB-03 :: Improve canonical task risk classification for Italian and English destructive, deployment, credential and financial requests; add regression tests and avoid classifying harmless informational questions as execution requests.
 - [ ] MB-04 :: Add collaboration-selection tests proving that every relevant configured allowlisted model is selected, irrelevant models are excluded with reasons, missing adapters are not counted, and an API key alone never authorizes a call.
