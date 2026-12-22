@@ -18,7 +18,7 @@ test("in-memory store records ordered task history and redacts secret fields", a
   assert.match(String((events[0].payload as any).prompt), /REDACTED/);
   assert.equal((await store.listTasks())[0].eventCount, 2);
   (events[0].payload as any).prompt = "mutated by caller";
-  assert.doesNotMatch(String((await store.getEvents("task-a"))[0].payload), /mutated by caller/);
+  assert.notEqual((await store.getEvents("task-a"))[0].payload && ((await store.getEvents("task-a"))[0].payload as any).prompt, "mutated by caller");
 });
 
 test("JSONL store survives restart and verifies its append-only hash chain", async () => {
@@ -27,11 +27,11 @@ test("JSONL store survives restart and verifies its append-only hash chain", asy
   try {
     const first = new JsonlTaskStore(path);
     await first.appendEvent({ taskId: "task-b", type: "task_created", payload: { objective: "Build a dashboard" } });
-    await first.appendEvent({ taskId: "task-b", type: "participant_selection", payload: { agents: ["gemini"] } });
+    await Promise.all([\n      first.appendEvent({ taskId: "task-b", type: "participant_selection", payload: { agents: ["gemini"] } }),\n      first.appendEvent({ taskId: "task-b", type: "tool_selection", payload: { tools: [] } })\n    ]);
     assert.equal((await stat(path)).mode & 0o777, 0o600);
     const reopened = new JsonlTaskStore(path);
     const events = await reopened.getEvents("task-b");
-    assert.equal(events.length, 2);
+    assert.equal(events.length, 3);
     assert.equal(events[1].previousHash, events[0].hash);
     assert.equal((await reopened.listTasks())[0].lastEventType, "participant_selection");
   } finally {
