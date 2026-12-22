@@ -145,7 +145,7 @@ test("provider-neutral model adapters join orchestration while tools stay separa
     generate: async input => ({ content: "must-not-run:" + input.prompt })
   });
   const mismatchedEvidenceSelection = selectParticipants("Please implement TypeScript", ["test-mismatched-cost-evidence"]);
-  assert.equal(mismatchedEvidenceSelection.participants[0]?.decision, "blocked_cost_policy");
+  assert.equal(mismatchedEvidenceSelection.participants.find(item => item.agentId === "test-mismatched-cost-evidence")?.decision, "blocked_cost_policy");
   const modelEntry = listUniversalRegistry().find(entry => entry.id === "test-dynamic-model");
   assert.deepEqual(modelEntry?.supportedOperations, ["generate"]);
   assert.equal(getAgent("test-dynamic-model")?.review, undefined);
