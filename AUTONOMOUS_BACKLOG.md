@@ -151,3 +151,16 @@ Each item must pass independent multi-agent generation, peer review, cross-impro
 - No cloud resource, provider account, external package, paid service, or deployment was created.
 - CI #446 verified the complete MB-18 implementation, including lease recovery: Typecheck, Build and the full test suite all passed.
 - Next: verify CI, add a real local rendering engine behind the worker interface, then consider durable cross-host transport only with explicit privacy and free-quota controls.
+
+
+## MB-19 — First local Remotion renderer (2026-12-22)
+
+- Added an isolated Remotion workspace at `motion-workspaces/remotion` with a sample animated `EffectoryIntro` composition. Remotion/React dependencies are not added to the Effectory core package.
+- Added `src/motion-remotion.ts`: builds a fixed, non-interactive CLI invocation, bounds render dimensions/FPS/frame count/concurrency, writes props to a unique local file, renews the worker lease, applies an 8-minute timeout, and validates the resulting local artifact size and MIME type.
+- Worker routing now advertises `remotion` and supports MP4 (H.264) and WebM (VP8). Other Remotion output formats are rejected for now.
+- Added command-contract tests and API tests for Remotion job claim routing. The standard test script includes the new adapter tests.
+- Installation is explicit via `npm run motion:remotion:install`; no automatic dependency/browser download, cloud render, external API, paid service, or deployment is triggered by Effectory.
+- Added setup and limitation documentation in `docs/MOTION_REMOTION_WORKER.md`.
+- Licensing gate: Remotion is source-available under a proprietary license, not OSI open source. Its current FAQ says individuals and teams of up to 3 qualify for free automated use; larger organizations may need a paid Company License. Confirm eligibility before production/team expansion.
+- Not yet verified: actual browser/FFmpeg render on a real host. CI can validate TypeScript/build/tests and command construction, not the machine's installed browser/runtime.
+- Remaining: CI verification, install on an owner-controlled Linux worker, run a small MP4 render, verify output bytes/playback, then add project-specific props/assets.
