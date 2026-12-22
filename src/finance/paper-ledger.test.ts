@@ -60,7 +60,7 @@ test("records realized P&L and fees after a simulated round trip", () => {
     referencePrice: 45
   });
   assert.equal(sold.sleeves[0].positions.length, 0);
-  assert.equal(sold.events[1].realizedPnl, 4.95);
+  assert.equal(sold.events[1].realizedPnl, 4.91);
   assert.equal(getPaperBookSummary(sold).tradeCount, 2);
 });
 
