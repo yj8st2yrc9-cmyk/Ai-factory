@@ -2,7 +2,8 @@ import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
 import { config } from "./config.js";
 import { checkApiAuthorization } from "./auth.js";
 import { orchestrate } from "./orchestrator.js";
-import { brains, listAgentProfiles, listUniversalRegistry } from "./registry.js";
+import { brains, listAgentProfiles, listUniversalRegistry, universalRegistry } from "./registry.js";
+import { AgentGateway } from "./agent-gateway.js";
 import { listBrainDefinitions, listSpecialistRoles, planBrainAssignments } from "./brain-system.js";
 import { planTask } from "./planner.js";
 import { getTaskStore, type TaskStore } from "./task-store.js";
@@ -22,6 +23,7 @@ export interface AppDependencies {
   motionJobStore?: InMemoryMotionJobStore;
   osintCaseStore?: InMemoryOsintCaseStore;
   workerScheduler?: WorkerScheduler;
+  agentGateway?: AgentGateway;
 }
 
 /** Build an injectable Fastify app without binding a network port. */
@@ -34,6 +36,7 @@ export function createApp(dependencies: AppDependencies = {}) {
   const motionJobStore = dependencies.motionJobStore ?? new InMemoryMotionJobStore();
   const osintCaseStore = dependencies.osintCaseStore ?? new InMemoryOsintCaseStore();
   const workerScheduler = dependencies.workerScheduler;
+  const agentGateway = dependencies.agentGateway ?? new AgentGateway(universalRegistry, taskStore);
 
   async function requireApiToken(request: FastifyRequest, reply: FastifyReply) {
     const authorization = checkApiAuthorization(request.headers.authorization, apiToken);
@@ -327,7 +330,7 @@ export function createApp(dependencies: AppDependencies = {}) {
     if (body.agents?.some(id => !allowed.has(id))) {
       return reply.code(400).send({ error: "unknown agent id" });
     }
-    const result = await runOrchestration(body.message, body.agents, body.synthesize ?? true);
+    const result = await runOrchestration(body.message, body.agents, body.synthesize ?? true, { taskStore, agentGateway });
     return { ...result, timestamp: new Date().toISOString() };
   });
 
