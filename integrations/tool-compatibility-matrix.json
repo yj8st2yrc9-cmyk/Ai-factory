@@ -1,0 +1,482 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-22",
+  "status": "architecture-catalog-only",
+  "policy": {
+    "defaultExecution": "disabled",
+    "zeroCostDefault": true,
+    "unknownCost": "blocked",
+    "requirePinnedRevision": true,
+    "requireLicenseReview": true,
+    "requireSecurityReview": true,
+    "requireOperatorAuthorization": true,
+    "requireContractTests": true,
+    "neverInferRuntimeFromCatalog": true
+  },
+  "controlPlane": {
+    "orchestrator": "Effectory Meta Brain",
+    "registry": "Universal Registry",
+    "policyBroker": "task-scoped least privilege",
+    "scheduler": "dependency-aware DAG with locks",
+    "agentGateway": "provider-neutral adapters",
+    "artifactStore": "immutable versioned artifacts with provenance",
+    "eventBus": "task lifecycle events",
+    "reviewEngine": "independent proposals then reciprocal review and cross-improvement",
+    "validationEngine": "deterministic tests and security checks",
+    "decisionEngine": "recommended result plus alternatives and dissent"
+  },
+  "protocol": [
+    "PLAN",
+    "PREFLIGHT",
+    "PARALLEL_GENERATE",
+    "SEAL_ARTIFACTS",
+    "PEER_REVIEW",
+    "CROSS_IMPROVE",
+    "VALIDATE",
+    "META_DECIDE",
+    "REMEMBER",
+    "SHIP_GATE"
+  ],
+  "tools": [
+    {
+      "id": "cc-switch",
+      "repository": "https://github.com/farion1231/cc-switch",
+      "capability": "developer-control",
+      "compatibility": "desktop-only",
+      "transport": "local-cli-configuration",
+      "collaborationRoute": "none",
+      "guardrails": "human-operated",
+      "executionState": "disabled"
+    },
+    {
+      "id": "pal-mcp",
+      "repository": "https://github.com/BeehiveInnovation/PAL-MCP-Server",
+      "capability": "model-coordination",
+      "compatibility": "adapter-needed",
+      "transport": "mcp",
+      "collaborationRoute": "agent-gateway",
+      "guardrails": "task-scoped-context",
+      "executionState": "disabled"
+    },
+    {
+      "id": "claude-squad",
+      "repository": "https://github.com/smtg-ai/claude-squad",
+      "capability": "parallel-coding",
+      "compatibility": "sidecar-overlap",
+      "transport": "local",
+      "collaborationRoute": "worktree-scheduler",
+      "guardrails": "one-worktree-per-worker",
+      "executionState": "disabled"
+    },
+    {
+      "id": "screenpipe",
+      "repository": "https://github.com/screenpipe/screenpipe",
+      "capability": "activity-memory",
+      "compatibility": "conditional-privacy",
+      "transport": "local",
+      "collaborationRoute": "opt-in-memory-source",
+      "guardrails": "consent-retention-redaction",
+      "executionState": "disabled"
+    },
+    {
+      "id": "chrome-mcp",
+      "repository": "https://github.com/hangwin/mcp-chrome",
+      "capability": "browser-automation",
+      "compatibility": "overlap",
+      "transport": "mcp",
+      "collaborationRoute": "browser-gateway",
+      "guardrails": "isolated-profile-domain-allowlist",
+      "executionState": "disabled"
+    },
+    {
+      "id": "ui-tars-desktop",
+      "repository": "https://github.com/bytedance/UI-TARS",
+      "capability": "computer-use",
+      "compatibility": "sidecar-conditional",
+      "transport": "local",
+      "collaborationRoute": "computer-use-worker",
+      "guardrails": "isolated-session-human-approval",
+      "executionState": "disabled"
+    },
+    {
+      "id": "nanobrowser",
+      "repository": "https://github.com/nanobrowser/nanobrowser",
+      "capability": "browser-automation",
+      "compatibility": "overlap",
+      "transport": "browser-extension",
+      "collaborationRoute": "browser-gateway",
+      "guardrails": "dedicated-profile-minimum-permissions",
+      "executionState": "disabled"
+    },
+    {
+      "id": "drawdb",
+      "repository": "https://github.com/drawdb-io/drawdb",
+      "capability": "database-design",
+      "compatibility": "desktop-web-utility",
+      "transport": "human-ui",
+      "collaborationRoute": "artifact-store",
+      "guardrails": "reviewed-migrations-only",
+      "executionState": "disabled"
+    },
+    {
+      "id": "puck",
+      "repository": "https://github.com/puckeditor/puck",
+      "capability": "visual-ui-editor",
+      "compatibility": "adapter-needed",
+      "transport": "react-component",
+      "collaborationRoute": "developer-studio",
+      "guardrails": "component-allowlist-preview-tests",
+      "executionState": "disabled"
+    },
+    {
+      "id": "tweakcn",
+      "repository": "https://github.com/jnsahaj/tweakcn",
+      "capability": "design-tokens",
+      "compatibility": "not-core",
+      "transport": "human-ui",
+      "collaborationRoute": "developer-studio",
+      "guardrails": "token-diff-visual-regression",
+      "executionState": "disabled"
+    },
+    {
+      "id": "vhs",
+      "repository": "https://github.com/charmbracelet/vhs",
+      "capability": "terminal-demo",
+      "compatibility": "not-core",
+      "transport": "local-cli",
+      "collaborationRoute": "release-artifacts",
+      "guardrails": "synthetic-data-secret-scrub",
+      "executionState": "disabled"
+    },
+    {
+      "id": "sadtalker",
+      "repository": "https://github.com/OpenTalker/SadTalker",
+      "capability": "talking-head-media",
+      "compatibility": "sidecar-conditional",
+      "transport": "python-gpu",
+      "collaborationRoute": "media-job-queue",
+      "guardrails": "consent-likeness-rights-gpu-budget",
+      "executionState": "disabled"
+    },
+    {
+      "id": "video-subtitle-remover",
+      "repository": "https://github.com/YaoFANGUK/video-subtitle-remover",
+      "capability": "video-inpainting",
+      "compatibility": "sidecar-conditional",
+      "transport": "python-gpu",
+      "collaborationRoute": "media-job-queue",
+      "guardrails": "preserve-source-versioned-output",
+      "executionState": "disabled"
+    },
+    {
+      "id": "narratoai",
+      "repository": "https://github.com/linyqh/NarratoAI",
+      "capability": "video-pipeline",
+      "compatibility": "sidecar-conditional",
+      "transport": "python-service",
+      "collaborationRoute": "media-job-queue",
+      "guardrails": "compare-existing-remotion-pipeline",
+      "executionState": "disabled"
+    },
+    {
+      "id": "stable-diffusion-webui",
+      "repository": "https://github.com/AUTOMATIC1111/stable-diffusion-webui",
+      "capability": "image-generation",
+      "compatibility": "overlap-conditional",
+      "transport": "python-gpu",
+      "collaborationRoute": "media-job-queue",
+      "guardrails": "gpu-model-license-network-isolation",
+      "executionState": "disabled"
+    },
+    {
+      "id": "invokeai",
+      "repository": "https://github.com/invoke-ai/InvokeAI",
+      "capability": "image-generation",
+      "compatibility": "sidecar-conditional",
+      "transport": "python-gpu",
+      "collaborationRoute": "media-job-queue",
+      "guardrails": "preferred-first-self-hosted-image-candidate",
+      "executionState": "disabled"
+    },
+    {
+      "id": "krita-ai-diffusion",
+      "repository": "https://github.com/Acly/krita-ai-diffusion",
+      "capability": "desktop-image-editing",
+      "compatibility": "desktop-only",
+      "transport": "krita-plugin",
+      "collaborationRoute": "artifact-store",
+      "guardrails": "human-operated-model-endpoint",
+      "executionState": "disabled"
+    },
+    {
+      "id": "dub",
+      "repository": "https://github.com/dubinc/dub",
+      "capability": "link-distribution",
+      "compatibility": "not-core-adapter-needed",
+      "transport": "http-api",
+      "collaborationRoute": "publish-gateway",
+      "guardrails": "domain-ownership-approval-privacy",
+      "executionState": "disabled"
+    },
+    {
+      "id": "react-email",
+      "repository": "https://github.com/resend/react-email",
+      "capability": "email-templates",
+      "compatibility": "native-fit-not-core",
+      "transport": "build-time",
+      "collaborationRoute": "publish-gateway",
+      "guardrails": "render-tests-send-is-separate-side-effect",
+      "executionState": "disabled"
+    },
+    {
+      "id": "satori",
+      "repository": "https://github.com/vercel/satori",
+      "capability": "og-image-rendering",
+      "compatibility": "native-fit-not-core",
+      "transport": "library",
+      "collaborationRoute": "publish-gateway",
+      "guardrails": "deterministic-render-asset-rights",
+      "executionState": "disabled"
+    },
+    {
+      "id": "claude-code",
+      "repository": "https://github.com/anthropics/claude-code",
+      "capability": "coding-agent",
+      "compatibility": "adapter-needed",
+      "transport": "cli-sdk",
+      "collaborationRoute": "agent-gateway",
+      "guardrails": "repo-allowlist-sandbox-patch-review",
+      "executionState": "disabled"
+    },
+    {
+      "id": "claude-agent-sdk-python",
+      "repository": "https://github.com/anthropics/claude-agent-sdk-python",
+      "capability": "agent-runtime",
+      "compatibility": "sidecar-overlap",
+      "transport": "python-sdk",
+      "collaborationRoute": "agent-gateway",
+      "guardrails": "specialist-worker-not-default",
+      "executionState": "disabled"
+    },
+    {
+      "id": "claude-agent-sdk-typescript",
+      "repository": "https://github.com/anthropics/claude-agent-sdk-typescript",
+      "capability": "agent-runtime",
+      "compatibility": "native-fit-adapter-needed",
+      "transport": "typescript-sdk",
+      "collaborationRoute": "agent-gateway",
+      "guardrails": "first-anthropic-sdk-candidate",
+      "executionState": "disabled"
+    },
+    {
+      "id": "claude-code-action",
+      "repository": "https://github.com/anthropics/claude-code-action",
+      "capability": "github-automation",
+      "compatibility": "adapter-needed-side-effect",
+      "transport": "github-action",
+      "collaborationRoute": "github-policy-broker",
+      "guardrails": "least-privilege-branch-protection",
+      "executionState": "disabled"
+    },
+    {
+      "id": "claude-code-security-review",
+      "repository": "https://github.com/anthropics/claude-code-security-review",
+      "capability": "security-review",
+      "compatibility": "adapter-needed",
+      "transport": "github-action",
+      "collaborationRoute": "validation-engine",
+      "guardrails": "supplementary-review-not-complete-assurance",
+      "executionState": "disabled"
+    },
+    {
+      "id": "claude-cookbooks",
+      "repository": "https://github.com/anthropics/claude-cookbooks",
+      "capability": "agent-examples-evals",
+      "compatibility": "catalog-only",
+      "transport": "not-executable",
+      "collaborationRoute": "research-library",
+      "guardrails": "review-notebooks-dependencies-licenses",
+      "executionState": "disabled"
+    },
+    {
+      "id": "mcp-servers",
+      "repository": "https://github.com/modelcontextprotocol/servers",
+      "capability": "mcp-tool-servers",
+      "compatibility": "adapter-needed-catalog-only",
+      "transport": "mcp",
+      "collaborationRoute": "mcp-gateway",
+      "guardrails": "per-server-tool-allowlist-read-only-default",
+      "executionState": "disabled"
+    }
+  ],
+  "lanes": [
+    {
+      "id": "model-coordination",
+      "components": [
+        "pal-mcp",
+        "claude-agent-sdk-typescript",
+        "claude-agent-sdk-python"
+      ],
+      "sequence": [
+        "Meta creates canonical brief",
+        "Gateway dispatches to authorized models in parallel",
+        "Artifact store seals independent proposals",
+        "Peer reviewers inspect all proposals",
+        "Meta selects based on validation"
+      ],
+      "notes": [
+        "PAL MCP is optional bridge, not second scheduler",
+        "Claude SDKs are Anthropic-specific; do not assume universal routing"
+      ]
+    },
+    {
+      "id": "research-browser",
+      "components": [
+        "firecrawl",
+        "chrome-mcp",
+        "nanobrowser",
+        "ui-tars-desktop"
+      ],
+      "sequence": [
+        "Search/crawl creates evidence records",
+        "One browser adapter handles interactive navigation",
+        "UI-TARS is used only for visual desktop tasks",
+        "Analyst cross-checks sources and confidence"
+      ],
+      "notes": [
+        "Choose one browser automation primary",
+        "Do not run browser extensions and logged-in profiles without isolation"
+      ]
+    },
+    {
+      "id": "coding-qa",
+      "components": [
+        "claude-code",
+        "claude-squad",
+        "claude-code-security-review",
+        "mcp-servers"
+      ],
+      "sequence": [
+        "Independent coding worktrees",
+        "Patch/artifact handoff",
+        "Security review and deterministic CI",
+        "Reviewer feedback and cross-improvement",
+        "Merge gate"
+      ],
+      "notes": [
+        "One writer per file/branch",
+        "GitHub actions remain disabled pending permission review"
+      ]
+    },
+    {
+      "id": "creative-media",
+      "components": [
+        "invokeai",
+        "stable-diffusion-webui",
+        "krita-ai-diffusion",
+        "narratoai",
+        "sadtalker",
+        "video-subtitle-remover"
+      ],
+      "sequence": [
+        "Media brief and rights metadata",
+        "Image generation/editing worker",
+        "Video assembly pipeline",
+        "Specialist post-processing",
+        "Human review and artifact validation"
+      ],
+      "notes": [
+        "InvokeAI preferred first candidate; Stable Diffusion WebUI alternative",
+        "Krita is desktop workflow; GPU jobs bounded by queue",
+        "Compare NarratoAI with existing Remotion/Motion Canvas"
+      ]
+    },
+    {
+      "id": "design-publish",
+      "components": [
+        "drawdb",
+        "puck",
+        "tweakcn",
+        "vhs",
+        "react-email",
+        "satori",
+        "dub"
+      ],
+      "sequence": [
+        "Design/schema artifacts",
+        "UI tokens/components",
+        "Build and visual checks",
+        "Sanitized demo/export",
+        "Publish only through approval gateway"
+      ],
+      "notes": [
+        "Email rendering does not authorize sending",
+        "Dub link creation/publication is a side effect"
+      ]
+    },
+    {
+      "id": "memory-observability",
+      "components": [
+        "letta",
+        "langfuse",
+        "screenpipe"
+      ],
+      "sequence": [
+        "Store task decisions and artifact references",
+        "Trace tool calls, errors, latency and cost",
+        "Optional memory retrieval scoped to task"
+      ],
+      "notes": [
+        "Letta and Langfuse are candidates not part of 27 supplied repositories",
+        "Screenpipe excluded by default due screen/audio privacy"
+      ]
+    }
+  ],
+  "concurrency": {
+    "parallelize": [
+      "independent model proposals",
+      "independent research questions",
+      "reviews of sealed artifacts",
+      "independent modules in isolated worktrees",
+      "CI jobs on immutable commit SHA",
+      "GPU jobs within resource quota"
+    ],
+    "serialize": [
+      "writes to same file or branch",
+      "database migrations",
+      "mutations to same external account",
+      "release and deployment",
+      "shared browser profile actions"
+    ],
+    "locks": [
+      "git-path-lock",
+      "database-migration-lock",
+      "browser-profile-lock",
+      "external-account-write-lock",
+      "release-environment-lock"
+    ],
+    "maxRounds": {
+      "peerReview": 1,
+      "crossImprovement": 1
+    },
+    "defaultWritersPerResource": 1
+  },
+  "externalCatalogs": {
+    "dataIntelligence": "integrations/external-tools.json#/dataIntelligenceCatalog",
+    "osint": "src/osint/catalog.ts",
+    "note": "100 data analytics resources and OSINT resources remain catalog-only until reviewed adapters are registered."
+  },
+  "statusSemantics": [
+    "catalog_only",
+    "adapter_registered",
+    "operator_authorized",
+    "contract_verified",
+    "runtime_available"
+  ],
+  "nonClaims": [
+    "No tools in this matrix are installed or live-connected by this file.",
+    "No provider credentials or paid quotas are configured.",
+    "No VPS, GPU worker, E2B, Letta or Langfuse service is provisioned.",
+    "A passing local contract test does not prove provider identity, model quality or external uptime."
+  ]
+}

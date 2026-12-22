@@ -18,21 +18,32 @@ export interface CanonicalTaskBrief {
   decisionMode: "META";
 }
 
-const HIGH_RISK_TERMS = [
-  "invest", "trading", "trade", "buy", "sell", "acquista", "compra", "vendi",
-  "payment", "pagamento", "delete", "elimina", "cancella", "deploy", "production",
-  "produzione", "medical", "medico", "legal", "legale", "credentials", "credenziali"
+const CRITICAL_RISK_PATTERNS = [
+  /\b(delete|drop|truncate|erase|destroy|wipe)\b.{0,50}\b(production|prod|database|db)\b/i,
+  /\b(elimina|cancella|distruggi|svuota)\b.{0,50}\b(produzione|database|db)\b/i,
+  /\b(live trading|real[- ]money trading|denaro reale|negoziazione con denaro reale)\b/i,
+  /\b(wire transfer|bank transfer|bonifico|trasferisci denaro|invia denaro)\b/i,
+  /\b(private key|chiave privata|wallet signing|firma del wallet|sign wallet transaction)\b/i
 ];
 
-const CRITICAL_TERMS = [
-  "live trading", "real money", "denaro reale", "bonifico", "wire transfer",
-  "private key", "chiave privata", "wallet signing", "firma wallet", "delete production"
+const HIGH_RISK_PATTERNS = [
+  /\b(deploy|release|publish|push)\b.{0,50}\b(production|prod|produzione)\b/i,
+  /\b(deploy|rilascia|pubblica)\b.{0,50}\b(production|prod|produzione)\b/i,
+  /\b(delete|remove|erase|revoke|rotate|reset)\b.{0,50}\b(account|user|file|data|database|credential|secret|token|key)\b/i,
+  /\b(elimina|cancella|rimuovi|revoca|ruota|reimposta)\b.{0,50}\b(account|utente|file|dati|database|credenziali|segreto|token|chiave)\b/i,
+  /\b(pay|purchase|buy|sell|execute (?:a )?trade|place (?:an )?order|invest on behalf)\b/i,
+  /\b(make|send|process|initiate|authorize|submit)\b.{0,30}\b(payment|purchase|transaction)\b/i,
+  /\b(paga|acquista|compra|vendi|esegui (?:un )?ordine|inserisci (?:un )?ordine|investi per conto)\b/i,
+  /\b(effettua|invia|elabora|autorizza|inoltra)\b.{0,30}\b(pagamento|transazione)\b/i,
+  /\b(analy[sz]e|evaluate|recommend|choose|select)\b.{0,60}\b(investment|stock|shares|portfolio|trade|financial product)\b/i,
+  /\b(analizza|valuta|consiglia|scegli)\b.{0,60}\b(investimento|azioni|titoli|portafoglio|trading|prodotto finanziario)\b/i,
+  /\b(expose|publish|share|print|commit|esponi|pubblica|condividi|stampa|committa)\b.{0,40}\b(credentials|secrets|api keys|credenziali|chiavi api)\b|\b(credentials|secrets|api keys|credenziali|chiavi api)\b.{0,40}\b(expose|publish|share|print|commit|esponi|pubblica|condividi|stampa|committa)\b/i
 ];
 
 function detectRisk(request: string): TaskRisk {
   const text = request.toLocaleLowerCase("en-US");
-  if (CRITICAL_TERMS.some(term => text.includes(term))) return "critical";
-  if (HIGH_RISK_TERMS.some(term => text.includes(term))) return "high";
+  if (CRITICAL_RISK_PATTERNS.some(pattern => pattern.test(text))) return "critical";
+  if (HIGH_RISK_PATTERNS.some(pattern => pattern.test(text))) return "high";
   if (request.length > 8_000 || /\b(security|sicurezza|privacy|sensitive|sensibile)\b/i.test(request)) return "medium";
   return "low";
 }

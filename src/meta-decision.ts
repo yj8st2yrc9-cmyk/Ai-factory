@@ -139,12 +139,32 @@ function unsupportedSignals(text: string): number {
   return sentences.filter(sentence => factual.test(sentence) && !caveat.test(sentence) && !/https?:\/\/|\[[^\]]+\]/.test(sentence)).length;
 }
 
+/**
+ * Detect explicit claims that external work was already performed.
+ * This is a conservative text check, not proof that an action did or did not happen.
+ */
+function unsupportedExecutionClaims(text: string): number {
+  const sentences = text.split(/(?<=[.!?])\s+|\n+/).map(item => item.trim()).filter(Boolean);
+  const actionClaim = /\b(?:i|we)\s+(?:have\s+)?(?:run|ran|executed|tested|verified|checked|accessed|deployed|sent|pushed|deleted|created|updated)\b|\b(?:successfully deployed|verified in production|endpoint responds)\b/i;
+  const resultClaim = /\b(?:tests?|build|deployment|workflow)\s+(?:have\s+)?(?:passed|succeeded|completed|finished)\b/i;
+  const negatedAction = /\b(?:i|we)\s+(?:have\s+)?(?:not|never)\s+(?:run|ran|executed|tested|verified|checked|accessed|deployed|sent|pushed|deleted|created|updated)\b|\b(?:non ho|non abbiamo|non è stato|non sono stati)\s+(?:eseguito|verificato|effettuato|testato|distribuito)\b/i;
+  const negatedResult = /\b(?:no|not)\s+(?:tests?|build|deployment|workflow)\s+(?:have\s+)?(?:passed|succeeded|completed|finished)\b|\b(?:tests?|build|deployment|workflow)\s+(?:did not|didn't|have not|haven't|has not|hasn't)\s+(?:pass|succeed|complete|finish)\b/i;
+  return sentences.filter(sentence =>
+    (actionClaim.test(sentence) || resultClaim.test(sentence))
+    && !negatedAction.test(sentence)
+    && !negatedResult.test(sentence)
+  ).length;
+}
+
 /** Conservative deterministic gate, not a truth detector. URLs are references, never proof. */
 export function assessArtifact(artifact: ArtifactRecord, context: DecisionContext = {}): CandidateAssessment {
   const text = artifact.content;
   const lower = text.toLocaleLowerCase("en-US");
   const structure = Math.min(3, countMatches(text, [/^#{1,4}\s/m, /^\s*[-*]\s/m, /^\s*\d+[.)]\s/m]));
-  const actionability = Math.min(3, countMatches(lower, [/\b(step|passo|implement|create|crea|use|usa|run|esegui|build|costruisci)\b/, /\b(should|must|deve|bisogna|occorre|next|successiv)\b/, /\b(\d+\s*(day|giorni|hour|ore|€|%|ms))\b/]));
+  const actionabilitySignals = countMatches(lower, [/\b(step|passo|implement|create|crea|use|usa|run|esegui|build|costruisci)\b/, /\b(should|must|deve|bisogna|occorre|next|successiv)\b/, /\b(\d+\s*(day|giorni|hour|ore|€|%|ms))\b/]);
+  const hasNumberedActionPlan = /\b(?:step|passo)\s+\d+\b/i.test(lower)
+    && /\b(implement|create|crea|use|usa|run|esegui|build|costruisci|verify|verifica|configure|configura|test|testa)\b/i.test(lower);
+  const actionability = Math.min(3, actionabilitySignals + (hasNumberedActionPlan ? 1 : 0));
   const riskAwareness = Math.min(3, countMatches(lower, [/risk|rischi|limitation|limite|uncertain|incertezz/, /assumption|assunzion|trade-off|controindicaz/, /failure|failures|fallimento|errore|privacy|security|sicurezza/]));
   const validation = Math.min(3, countMatches(lower, [/test|verifica|validate|valida|build|typecheck|benchmark/, /acceptance criteria|criteri di accettazione|expected result|risultato atteso/, /reproduce|riproduc|checklist|controllo/]));
   const hasEvidenceReference = /https?:\/\/|\[\d{1,3}\]/.test(text);
@@ -183,13 +203,20 @@ export function assessArtifact(artifact: ArtifactRecord, context: DecisionContex
     if (/actionable|azioni|recommendations|raccomandazioni/.test(value)) {
       return { criterion, status: actionability >= 2 ? "met" : actionability > 0 ? "partial" : "not_met", reason: "Segnali di operatività " + actionability + "/3." };
     }
-    if (/unsupported claim|execution|testing|external access|esecuzione|test/.test(value)) {
-      const okay = validation >= 2 && evidenceTransparency > 0 && unsupportedClaimSignals <= 3;
-      return { criterion, status: okay ? "met" : "partial", reason: "Controllo euristico: non prova che le affermazioni siano vere o che i test siano stati realmente eseguiti." };
+    if (/unsupported claim|execution|testing|external access|esecuzione|test|accesso esterno/.test(value)) {
+      const claims = unsupportedExecutionClaims(text);
+      return {
+        criterion,
+        status: claims === 0 ? "met" : "not_met",
+        reason: claims === 0
+          ? "Nessuna affermazione esplicita di esecuzione esterna è stata rilevata nel testo; il controllo non prova che un'azione sia avvenuta."
+          : String(claims) + " affermazioni esplicite di esecuzione/test/accesso esterno richiedono una prova indipendente."
+      };
     }
     return { criterion, status: "not_assessable", reason: "Criterio non riconosciuto; richiede revisione dedicata." };
   });
   const limitations: string[] = [];
+  if (!context.acceptanceCriteria?.length) limitations.push("Nessun criterio di accettazione esplicito fornito; la raccomandazione è bloccata.");
   if (text.trim().length < 180) limitations.push("Proposta troppo breve per una valutazione affidabile.");
   if (!hasSection(text, ["Assumptions", "Assunzioni"])) limitations.push("Sezione assunzioni mancante.");
   if (!hasSection(text, ["Risks", "Risk", "Rischi", "Limitations", "Limiti"])) limitations.push("Sezione rischi/limiti mancante.");
@@ -198,6 +225,8 @@ export function assessArtifact(artifact: ArtifactRecord, context: DecisionContex
   if (evidenceStatus === "referenced_unverified" && !explicitlyUnverified) limitations.push("I riferimenti non sono verificati e la proposta non dichiara esplicitamente questa incertezza.");
   if (unsupportedClaimSignals > 3) limitations.push(unsupportedClaimSignals + " segnali di affermazioni fattuali senza evidenza o cautela.");
   if (criteria.some(item => item.status === "not_met")) limitations.push("Uno o più criteri di accettazione non risultano soddisfatti.");
+  if (criteria.some(item => item.status === "not_assessable")) limitations.push("Uno o più criteri non sono valutabili dal motore deterministico.");
+  if (criteria.some(item => item.status === "partial")) limitations.push("Uno o più criteri sono soddisfatti solo parzialmente.");
   if (peerReviewSignals.length) limitations.push("Peer review: " + peerReviewSignals.length + " rilievi su criteri; sono segnali da verificare, non verdetti.");
   if (peerUnsupportedClaims.length) limitations.push("Peer review: " + peerUnsupportedClaims.length + " possibili affermazioni non supportate.");
   if (peerCriticalFindings.length) limitations.push("Peer review: " + peerCriticalFindings.length + " rilievi critici da risolvere o contestare.");
@@ -207,7 +236,9 @@ export function assessArtifact(artifact: ArtifactRecord, context: DecisionContex
   const hardGates = text.trim().length >= 180 && hasSection(text, ["Assumptions", "Assunzioni"])
     && hasSection(text, ["Risks", "Risk", "Rischi", "Limitations", "Limiti"])
     && hasSection(text, ["Validation", "Verification", "Test", "Validazione", "Verifica"])
-    && evidenceTransparency >= 2 && unsupportedClaimSignals <= 6 && !criteria.some(item => item.status === "not_met");
+    && evidenceTransparency >= 2 && unsupportedClaimSignals <= 6
+    && criteria.length > 0
+    && criteria.every(item => item.status === "met");
   const accepted = hardGates && score >= minimumScore;
   let confidence = Math.max(0, Math.min(0.85, score / 18 * (accepted ? 1 : 0.65)));
   if (evidenceStatus === "referenced_unverified") confidence = Math.min(confidence, 0.65);

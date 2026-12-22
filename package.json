@@ -9,8 +9,19 @@
     "start": "node dist/server.js",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "tsx --test src/auth.test.ts src/meta-decision.test.ts src/task-contract.test.ts src/universal-registry.test.ts src/tool-discovery.test.ts src/task-store.test.ts src/validation.test.ts src/finance/paper-ledger.test.ts",
-    "autonomous": "node dist/autonomous-runner.js"
+    "test": "tsx --test src/osint/cases.test.ts src/osint/catalog.test.ts src/osint/data-tools.test.ts src/osint/evidence.test.ts src/motion-jobs.test.ts src/motion-canvas.test.ts src/motion-2d.test.ts src/motion-3d.test.ts src/motion-3d-assets.test.ts src/motion-remotion.test.ts src/motion-worker.test.ts src/capability-scoring.test.ts src/performance-history.test.ts src/collaboration.test.ts src/auth.test.ts src/connectors/firecrawl.test.ts src/integration-lifecycle.test.ts src/chatgpt-integration-catalog.test.ts src/meta-decision.test.ts src/evidence.test.ts src/task-contract.test.ts src/universal-registry.test.ts src/capability-attestation.test.ts src/registry-attestation.test.ts src/tool-discovery.test.ts src/task-store.test.ts src/validation.test.ts src/finance/paper-ledger.test.ts src/server.test.ts src/orchestrator.test.ts",
+    "autonomous": "node dist/autonomous-runner.js",
+    "motion:worker": "node dist/motion-worker-cli.js",
+    "motion:remotion:install": "npm install --prefix motion-workspaces/remotion",
+    "motion:canvas:install": "npm install --prefix motion-workspaces/motion-canvas",
+    "motion:canvas:studio": "npm run studio --prefix motion-workspaces/motion-canvas",
+    "motion:canvas:build": "npm run build --prefix motion-workspaces/motion-canvas",
+    "motion:2d:install": "npm install --prefix motion-workspaces/2d",
+    "motion:2d:studio": "npm run dev --prefix motion-workspaces/2d",
+    "motion:2d:build": "npm run build --prefix motion-workspaces/2d",
+    "motion:3d:install": "npm install --prefix motion-workspaces/3d",
+    "motion:3d:studio": "npm run dev --prefix motion-workspaces/3d",
+    "motion:3d:build": "npm run build --prefix motion-workspaces/3d"
   },
   "engines": {
     "node": ">=22"

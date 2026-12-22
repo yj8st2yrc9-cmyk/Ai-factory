@@ -1,0 +1,19 @@
+{
+  "name": "effectory-remotion-worker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Isolated local Remotion renderer workspace for Effectory",
+  "scripts": {
+    "studio": "remotion studio src/index.tsx",
+    "render:sample": "remotion render src/index.tsx EffectoryIntro out/effectory-intro.mp4"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.551",
+    "react": "19.1.1",
+    "react-dom": "19.1.1",
+    "remotion": "4.0.551"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.1"
+  }
+}

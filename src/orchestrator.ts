@@ -2,17 +2,19 @@ import { getAgent } from "./providers.js";
 import { config } from "./config.js";
 import { selectParticipants } from "./collaboration.js";
 import { createArtifact, decideMeta, parsePeerReviewResult } from "./meta-decision.js";
-import type { AgentId, AgentResult } from "./types.js";
+import type { Agent, AgentId, AgentResult } from "./types.js";
 import { createCanonicalTaskBrief, renderCanonicalTaskBrief } from "./task-contract.js";
 import type { TaskRisk } from "./task-contract.js";
 import { listUniversalRegistry, universalRegistry } from "./registry.js";
-import { discoverToolRequirements } from "./tool-discovery.js";
+import { discoverToolRequirements, createToolInvocationContext } from "./tool-discovery.js";
 import type { RegistryDecision } from "./universal-registry.js";
-import { getTaskStore } from "./task-store.js";
-import { validateArtifactSet } from "./validation.js";
+import { getTaskStore, type TaskEventInput, type TaskStore } from "./task-store.js";
+import { selectValidArtifacts, validateArtifactSet } from "./validation.js";
+import { verifyEvidenceReferences } from "./evidence.js";
+import { collectAgentPerformanceHistory } from "./performance-history.js";
 
-async function runOne(id: AgentId, prompt: string, phase: NonNullable<AgentResult["phase"]>): Promise<AgentResult> {
-  const agent = getAgent(id);
+export async function runOne(id: AgentId, prompt: string, phase: NonNullable<AgentResult["phase"]>, agentOverride?: Agent, timeoutMs = config.timeoutMs): Promise<AgentResult> {
+  const agent = agentOverride ?? getAgent(id);
   if (!agent) return { agent: id, provider: id, status: "error", phase, error: "Unknown agent" };
 
   const execute = phase === "generation" ? agent.run : phase === "review" ? agent.review : agent.improve;
@@ -24,18 +26,28 @@ async function runOne(id: AgentId, prompt: string, phase: NonNullable<AgentResul
   }
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), config.timeoutMs);
+  let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
   const started = Date.now();
   try {
-    const content = await execute.call(agent, prompt, controller.signal);
+    const timeout = new Promise<never>((_, reject) => {
+      timeoutHandle = setTimeout(() => {
+        controller.abort();
+        const error = new Error(`Provider timed out after ${timeoutMs}ms`);
+        error.name = "AgentTimeoutError";
+        reject(error);
+      }, timeoutMs);
+    });
+    const content = await Promise.race([execute.call(agent, prompt, controller.signal), timeout]);
     return { agent: id, provider: agent.label, status: "ok", phase, content, durationMs: Date.now() - started };
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown provider error";
-    const status = /429|quota|rate.?limit|resource_exhausted|insufficient_quota/i.test(message)
-      ? "quota_exhausted" as const : "error" as const;
+    const status = error instanceof Error && error.name === "AgentTimeoutError"
+      ? "timed_out" as const
+      : /429|quota|rate.?limit|resource_exhausted|insufficient_quota/i.test(message)
+        ? "quota_exhausted" as const : "error" as const;
     return { agent: id, provider: agent.label, status, phase, error: message, durationMs: Date.now() - started };
   } finally {
-    clearTimeout(timer);
+    if (timeoutHandle) clearTimeout(timeoutHandle);
   }
 }
 
@@ -43,6 +55,14 @@ function successful(results: AgentResult[]): (AgentResult & { content: string })
   return results.filter((result): result is AgentResult & { content: string } =>
     result.status === "ok" && typeof result.content === "string" && result.content.trim().length > 0
   );
+}
+
+
+export function phaseOutcome(attempts: AgentResult[], attempted: number): "completed" | "partial" | "failed" | "skipped" {
+  if (attempted === 0) return "skipped";
+  const succeeded = successful(attempts).length;
+  if (succeeded === 0) return "failed";
+  return succeeded === attempted ? "completed" : "partial";
 }
 
 function untrustedBlock(label: string, value: string, maxChars = 20_000): string {
@@ -79,16 +99,43 @@ function selectToolProviders(requirements: Array<{ capability: string; reason: s
   });
 }
 
-export async function orchestrate(message: string, selected?: AgentId[], synthesize = true) {
-  const selection = selectParticipants(message, selected);
+export interface OrchestratorDependencies {
+  taskStore?: TaskStore;
+  selectParticipants?: typeof selectParticipants;
+  resolveAgent?: (id: AgentId) => Agent | undefined;
+}
+
+export async function orchestrate(message: string, selected?: AgentId[], synthesize = true, dependencies: OrchestratorDependencies = {}) {
+  const select = dependencies.selectParticipants ?? selectParticipants;
+  const taskStore = dependencies.taskStore ?? getTaskStore();
+  const performanceHistory = await collectAgentPerformanceHistory(taskStore);
+  const selection = select(message, selected, performanceHistory.byAgent);
+  const executeAgent = (id: AgentId, prompt: string, phase: NonNullable<AgentResult["phase"]>) =>
+    runOne(id, prompt, phase, dependencies.resolveAgent?.(id));
   const participants = selection.participants;
   const eligibleIds = participants.filter(item => item.decision === "selected").map(item => item.agentId);
 
   const canonicalBrief = createCanonicalTaskBrief(message);
-  const taskStore = getTaskStore();
+  const persistenceErrors: string[] = [];
+  const recordEvent = async (event: TaskEventInput): Promise<void> => {
+    try {
+      await taskStore.appendEvent(event);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown task-store error";
+      persistenceErrors.push(event.type + ": " + message.slice(0, 500));
+    }
+  };
   try {
-    await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "task_created", payload: { brief: canonicalBrief } });
-  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "participant_selection", payload: { requiredCapabilities: selection.requiredCapabilities, participants } });
+    await recordEvent({ taskId: canonicalBrief.taskId, type: "task_created", payload: { brief: canonicalBrief } });
+  await recordEvent({ taskId: canonicalBrief.taskId, type: "participant_selection", payload: {
+    requiredCapabilities: selection.requiredCapabilities,
+    participants,
+    performanceHistory: {
+      source: performanceHistory.source,
+      tasksAnalyzed: performanceHistory.tasksAnalyzed,
+      agentsMeasured: Object.keys(performanceHistory.byAgent).length
+    }
+  } });
   const taskBrief = [
     renderCanonicalTaskBrief(canonicalBrief),
     "EXECUTION PHASE: INDEPENDENT GENERATION.",
@@ -102,28 +149,33 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
   // Phase 1: model agents and relevant tool providers work in parallel.
   const toolRequirements = discoverToolRequirements(message);
   const toolSelection = selectToolProviders(toolRequirements, canonicalBrief.risk);
-  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "tool_selection", payload: { requirements: toolRequirements, selection: toolSelection } });
+  await recordEvent({ taskId: canonicalBrief.taskId, type: "tool_selection", payload: { requirements: toolRequirements, selection: toolSelection } });
   const toolResultsPromise = Promise.all(toolSelection.map(async item => {
     if (item.decision !== "selected" && item.decision !== "availability_unknown") {
       return { id: item.id, name: item.name, matchedCapabilities: item.matchedCapabilities, status: "not_invoked" as const, reason: item.reason };
     }
+    const toolContext = createToolInvocationContext(item.matchedCapabilities, message);
+    if (!toolContext) {
+      return { id: item.id, name: item.name, matchedCapabilities: item.matchedCapabilities, status: "not_invoked" as const, reason: "Manca un URL HTTPS esplicito o un contesto valido per l'operazione richiesta." };
+    }
     const result = await universalRegistry.execute(item.id, "invoke_tool", {
       taskId: canonicalBrief.taskId,
       prompt: taskBrief,
-      context: { requiredCapabilities: item.matchedCapabilities },
+      context: toolContext,
       risk: canonicalBrief.risk,
       approvalGranted: false
     });
     return { id: item.id, name: item.name, matchedCapabilities: item.matchedCapabilities, ...result };
   }));
   const [results, toolResults] = await Promise.all([
-    Promise.all(eligibleIds.map(id => runOne(id, taskBrief, "generation"))),
+    Promise.all(eligibleIds.map(id => executeAgent(id, taskBrief, "generation"))),
     toolResultsPromise
   ]);
   const proposals = successful(results);
+  await recordEvent({ taskId: canonicalBrief.taskId, type: "phase_status", payload: { phase: "generation", status: phaseOutcome(results, eligibleIds.length), attempted: eligibleIds.length, succeeded: proposals.length, failed: results.length - proposals.length, note: eligibleIds.length === 0 ? "No eligible agents were selected; generation was skipped." : undefined } });
   const originalArtifacts = proposals.map(proposal => createArtifact(proposal, "generation"));
   const originalByAgent = new Map(originalArtifacts.map(artifact => [artifact.agent, artifact]));
-  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "independent_generation_completed", payload: { results, toolResults, originalArtifacts } });
+  await recordEvent({ taskId: canonicalBrief.taskId, type: "generation_results_recorded", payload: { results, toolResults, originalArtifacts } });
 
   // Phase 2: reciprocal peer review begins only after all independent proposals finish.
   const reviewResults = await Promise.all(proposals.map(reviewer => {
@@ -146,11 +198,13 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
       }),
       ...toolResults.filter(item => item.status === "success").map(item => untrustedBlock("TOOL OUTPUT FROM " + item.name, item.output.content))
     ].join("\n\n---\n\n");
-    return runOne(reviewer.agent, reviewBrief, "review");
+    return executeAgent(reviewer.agent, reviewBrief, "review");
   }));
-  const reviews = successful(reviewResults.filter((item): item is AgentResult => item !== null));
+  const reviewAttempts = reviewResults.filter((item): item is AgentResult => item !== null);
+  const reviews = successful(reviewAttempts);
+  await recordEvent({ taskId: canonicalBrief.taskId, type: "phase_status", payload: { phase: "peer_review", status: phaseOutcome(reviewAttempts, reviewAttempts.length), attempted: reviewAttempts.length, succeeded: reviews.length, failed: reviewAttempts.length - reviews.length, note: reviewAttempts.length === 0 ? "Peer review requires at least two successful independent proposals; phase skipped." : undefined } });
   const structuredPeerReviews = reviews.flatMap(review => parsePeerReviewResult(review.agent, review.content, originalArtifacts.map(item => item.id)));
-  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "peer_reviews_completed", payload: { reviewAttempts: reviewResults.filter((item): item is AgentResult => item !== null), reviews, structuredPeerReviews } });
+  await recordEvent({ taskId: canonicalBrief.taskId, type: "peer_review_results_recorded", payload: { reviewAttempts: reviewResults.filter((item): item is AgentResult => item !== null), reviews, structuredPeerReviews } });
 
   // Phase 3: each author improves its own proposal using feedback from other agents.
   // Original proposals are never overwritten; improved artifacts point back to them.
@@ -173,12 +227,14 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
       ...peerFeedback.map(review => untrustedBlock("STRUCTURED PEER REVIEW FROM " + review.reviewer, JSON.stringify(review))),
       ...toolResults.filter(item => item.status === "success").map(item => untrustedBlock("TOOL OUTPUT FROM " + item.name, item.output.content))
     ].join("\n\n---\n\n");
-    return runOne(proposal.agent, improvementBrief, "improvement").then(result => ({ result, parentId: ownArtifact?.id }));
+    return executeAgent(proposal.agent, improvementBrief, "improvement").then(result => ({ result, parentId: ownArtifact?.id }));
   }));
   const improvementsWithParents = improvementResults.filter(
     (item): item is { result: AgentResult; parentId: string | undefined } => item !== null
   );
-  const improvements = successful(improvementsWithParents.map(item => item.result));
+  const improvementAttempts = improvementsWithParents.map(item => item.result);
+  const improvements = successful(improvementAttempts);
+  await recordEvent({ taskId: canonicalBrief.taskId, type: "phase_status", payload: { phase: "cross_improvement", status: phaseOutcome(improvementAttempts, improvementResults.filter(item => item !== null).length), attempted: improvementAttempts.length, succeeded: improvements.length, failed: improvementAttempts.length - improvements.length, note: improvementResults.every(item => item === null) ? "No peer feedback was available to drive an improvement; phase skipped." : undefined } });
   const parentByAgent = new Map(improvementsWithParents.map(item => [item.result.agent, item.parentId]));
   const improvedArtifacts = improvements.map(result =>
     createArtifact(result, "improvement", parentByAgent.get(result.agent))
@@ -199,28 +255,36 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
       "ORIGINAL USER REQUEST:\n" + message,
       ...others.map(artifact => "TARGET ARTIFACT ID: " + artifact.id + "\n" + untrustedBlock("IMPROVED PROPOSAL FROM " + artifact.agent, artifact.content))
     ].join("\n\n---\n\n");
-    return runOne(reviewer.agent, finalReviewBrief, "review");
+    return executeAgent(reviewer.agent, finalReviewBrief, "review");
   }));
-  const finalReviews = successful(finalReviewResults.filter((item): item is AgentResult => item !== null));
+  const finalReviewAttempts = finalReviewResults.filter((item): item is AgentResult => item !== null);
+  const finalReviews = successful(finalReviewAttempts);
+  await recordEvent({ taskId: canonicalBrief.taskId, type: "phase_status", payload: { phase: "post_improvement_review", status: phaseOutcome(finalReviewAttempts, finalReviewAttempts.length), attempted: finalReviewAttempts.length, succeeded: finalReviews.length, failed: finalReviewAttempts.length - finalReviews.length, note: finalReviewAttempts.length === 0 ? "Post-improvement review requires at least two improved artifacts; phase skipped." : undefined } });
   const finalStructuredPeerReviews = finalReviews.flatMap(review =>
     parsePeerReviewResult(review.agent, review.content, improvedArtifacts.map(item => item.id))
   );
   const allStructuredPeerReviews = [...structuredPeerReviews, ...finalStructuredPeerReviews];
 
-  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "cross_improvement_completed", payload: { improvementAttempts: improvementsWithParents.map(item => item.result), improvements, artifacts: [...originalArtifacts, ...improvedArtifacts] } });
-  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "post_improvement_reviews_completed", payload: { reviewAttempts: finalReviewResults.filter((item): item is AgentResult => item !== null), finalReviews, finalStructuredPeerReviews } });
+  await recordEvent({ taskId: canonicalBrief.taskId, type: "improvement_results_recorded", payload: { improvementAttempts: improvementsWithParents.map(item => item.result), improvements, artifacts: [...originalArtifacts, ...improvedArtifacts] } });
+  await recordEvent({ taskId: canonicalBrief.taskId, type: "post_improvement_review_results_recorded", payload: { reviewAttempts: finalReviewResults.filter((item): item is AgentResult => item !== null), finalReviews, finalStructuredPeerReviews } });
 
   const artifacts = [...originalArtifacts, ...improvedArtifacts];
   const artifactValidation = validateArtifactSet(artifacts);
-  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "validation_completed", payload: artifactValidation });
-  const validArtifacts = artifacts.filter(artifact => artifactValidation.results.find(result => result.artifactId === artifact.id)?.passed);
+  const artifactEvidence = await Promise.all(artifacts.map(async artifact => ({
+    artifactId: artifact.id,
+    agent: artifact.agent,
+    references: await verifyEvidenceReferences(artifact.content)
+  })));
+  await recordEvent({ taskId: canonicalBrief.taskId, type: "evidence_references_extracted", payload: { artifactEvidence } });
+  await recordEvent({ taskId: canonicalBrief.taskId, type: "validation_completed", payload: artifactValidation });
+  const validArtifacts = selectValidArtifacts(artifacts, artifactValidation);
   const metaDecision = decideMeta(validArtifacts, {
     originalRequest: canonicalBrief.originalRequest,
     acceptanceCriteria: canonicalBrief.acceptanceCriteria,
     peerReviews: allStructuredPeerReviews
   });
   const chosen = validArtifacts.find(artifact => artifact.id === metaDecision.recommendedArtifactId);
-  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "meta_decision_completed", payload: { metaDecision, artifacts, artifactValidation } });
+  await recordEvent({ taskId: canonicalBrief.taskId, type: "meta_decision_completed", payload: { metaDecision, artifacts, artifactValidation } });
   const alternatives = metaDecision.alternatives
     .map(id => artifacts.find(artifact => artifact.id === id))
     .filter((artifact): artifact is NonNullable<typeof artifact> => Boolean(artifact));
@@ -254,6 +318,14 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
           const execution = toolResults.find(result => result.id === item.id);
           return "- " + item.name + " [" + item.decision + "]: " + (execution?.status === "success" ? execution.output.content : execution?.reason ?? item.reason);
         }).join("\n");
+  const evidenceSummary = artifactEvidence.length
+    ? artifactEvidence.map(item => {
+        const references = item.references.length
+          ? item.references.map(reference => "- " + reference.url + " [" + reference.status + "]: " + reference.reason).join("\n")
+          : "- Nessun URL HTTP(S) pubblico estratto.";
+        return "### " + item.agent + " — " + item.artifactId + "\n" + references;
+      }).join("\n")
+    : "Nessun artefatto da analizzare.";
   const validationSummary = artifactValidation.results.length
     ? artifactValidation.results.map(item => "- " + item.agent + " [" + item.phase + "]: " + (item.passed ? "integrità superata" : item.checks.filter(check => !check.passed).map(check => check.id + ": " + check.detail).join("; "))).join("\n")
     : "Nessun artefatto prodotto.";
@@ -262,12 +334,32 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
     ...item.peerUnsupportedClaims.map(signal => "- " + item.agent + " / " + signal.reviewer + " flagged an unsupported claim: " + signal.claim),
     ...item.peerCriticalFindings.map(signal => "- " + item.agent + " / " + signal.reviewer + " critical finding: " + signal.finding)
   ]).join("\n") || "Nessun rilievo strutturato ricevuto; gli output grezzi delle review restano nella cronologia del task.";
-  const finalAnswer = answer + "\n\n## Peer review e dissensi\n" + peerReviewSummary + "\n\n## Integrità degli artefatti\n" + validationSummary + "\n\n## Tool providers\n" + toolSummary;
+  const finalAnswer = answer + "\n\n## Fonti e riferimenti\n" + evidenceSummary + "\n\n## Peer review e dissensi\n" + peerReviewSummary + "\n\n## Integrità degli artefatti\n" + validationSummary + "\n\n## Tool providers\n" + toolSummary;
+  await recordEvent({
+    taskId: canonicalBrief.taskId,
+    type: "task_completed",
+    payload: {
+      metaStatus: chosen ? "evidence_gated_recommendation" : "no_decision",
+      phaseStatuses: {
+        generation: phaseOutcome(results, eligibleIds.length),
+        peer_review: phaseOutcome(reviewAttempts, reviewAttempts.length),
+        cross_improvement: phaseOutcome(improvementAttempts, improvementAttempts.length),
+        post_improvement_review: phaseOutcome(finalReviewAttempts, finalReviewAttempts.length)
+      },
+      persistenceErrors: [...persistenceErrors]
+    }
+  });
+
 
   return {
     taskId: canonicalBrief.taskId,
     answer: finalAnswer,
     requiredCapabilities: selection.requiredCapabilities,
+    performanceHistory: {
+      source: performanceHistory.source,
+      tasksAnalyzed: performanceHistory.tasksAnalyzed,
+      agentsMeasured: Object.keys(performanceHistory.byAgent).length
+    },
     participants,
     toolRequirements,
     toolSelection,
@@ -278,17 +370,27 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
     finalReviews: finalReviewResults.filter((item): item is AgentResult => item !== null),
     improvements: improvementResults.filter((item): item is { result: AgentResult; parentId: string | undefined } => item !== null).map(item => item.result),
     artifacts,
+    artifactEvidence,
     artifactValidation,
     metaDecision,
-    metaStatus: chosen ? "evidence_gated_recommendation" : "no_decision"
+    metaStatus: chosen ? "evidence_gated_recommendation" : "no_decision",
+    executionStatus: persistenceErrors.length ? "completed_with_persistence_errors" : "completed",
+    persistenceStatus: persistenceErrors.length ? "failed" : "ok",
+    persistenceErrors,
+    phaseStatuses: {
+      generation: phaseOutcome(results, eligibleIds.length),
+      peer_review: phaseOutcome(reviewAttempts, reviewAttempts.length),
+      cross_improvement: phaseOutcome(improvementAttempts, improvementAttempts.length),
+      post_improvement_review: phaseOutcome(finalReviewAttempts, finalReviewAttempts.length)
+    }
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown orchestration error";
-    await taskStore.appendEvent({
+    await recordEvent({
       taskId: canonicalBrief.taskId,
       type: "task_failed",
       payload: { error: message.slice(0, 1000) }
-    }).catch(() => undefined);
+    });
     throw error;
   }
 }

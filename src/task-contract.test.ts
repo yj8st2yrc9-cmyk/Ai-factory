@@ -48,3 +48,22 @@ test("rejects empty or oversized requests", () => {
   assert.throws(() => createCanonicalTaskBrief("   "), /cannot be empty/i);
   assert.throws(() => createCanonicalTaskBrief("x".repeat(30_001)), /exceeds 30000/i);
 });
+
+test("classifies destructive and deployment actions in Italian and English", () => {
+  assert.equal(createCanonicalTaskBrief("Delete the production database now").risk, "critical");
+  assert.equal(createCanonicalTaskBrief("Elimina il database di produzione").risk, "critical");
+  assert.equal(createCanonicalTaskBrief("Deploy this release to production").risk, "high");
+  assert.equal(createCanonicalTaskBrief("Pubblica questa versione in produzione").risk, "high");
+});
+
+test("classifies credential and financial actions without keyword-only false positives", () => {
+  assert.equal(createCanonicalTaskBrief("Expose the API keys in the public log").risk, "high");
+  assert.equal(createCanonicalTaskBrief("Pubblica le credenziali nel repository").risk, "high");
+  assert.equal(createCanonicalTaskBrief("Execute live trading with real money").risk, "critical");
+  assert.equal(createCanonicalTaskBrief("Esegui un bonifico").risk, "critical");
+  assert.equal(createCanonicalTaskBrief("Invia un pagamento al fornitore").risk, "high");
+  assert.equal(createCanonicalTaskBrief("Analyze an investment opportunity").risk, "high");
+  assert.equal(createCanonicalTaskBrief("What does trading mean?").risk, "low");
+  assert.equal(createCanonicalTaskBrief("Explain what a payment processor does").risk, "low");
+  assert.equal(createCanonicalTaskBrief("What are API credentials?").risk, "low");
+});

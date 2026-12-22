@@ -48,6 +48,7 @@ test("evidence-rich candidate can pass explicit acceptance gates", () => {
   assert.equal(decision.status, "recommended");
   assert.equal(decision.recommendedArtifactId, candidate.id);
   assert.equal(decision.assessments[0].accepted, true);
+  assert.ok(decision.assessments[0].dimensions.actionability >= 2, "numbered steps with concrete verbs count as actionable");
   assert.equal(decision.assessments[0].evidenceStatus, "referenced_unverified");
   assert.ok(decision.assessments[0].confidence <= 0.85);
 });
@@ -137,4 +138,39 @@ test("peer-review dissent is surfaced and lowers confidence without majority vot
   assert.ok(reviewed.assessments[0].confidence <= 0.6);
   assert.equal(reviewed.assessments[0].peerCriticalFindings.length, 1);
   assert.match(reviewed.assessments[0].limitations.join(" "), /Peer review/);
+});
+
+
+test("unknown acceptance criteria block recommendation instead of silently passing", () => {
+  const candidate = createArtifact(result("gemini", evidenceRich), "generation");
+  const decision = decideMeta([candidate], {
+    originalRequest: request,
+    acceptanceCriteria: [...criteria, "The answer complies with the proprietary internal standard."]
+  });
+  assert.equal(decision.status, "no_valid_candidate");
+  assert.equal(decision.assessments[0].accepted, false);
+  assert.equal(decision.assessments[0].criteria.at(-1)?.status, "not_assessable");
+  assert.match(decision.assessments[0].limitations.join(" "), /not assessable|non sono valutabili/i);
+});
+
+test("explicit claims of completed external execution fail the acceptance gate", () => {
+  const claimedExecution = evidenceRich.replace(
+    "Test the restore process monthly, verify checksums, and record the expected result. No test has been executed by this proposal.",
+    "I ran the tests, but I did not verify the deployment."
+  );
+  const candidate = createArtifact(result("gemini", claimedExecution), "generation");
+  const decision = decideMeta([candidate], { originalRequest: request, acceptanceCriteria: criteria });
+  assert.equal(decision.status, "no_valid_candidate");
+  assert.equal(decision.assessments[0].accepted, false);
+  assert.equal(decision.assessments[0].criteria.at(-1)?.status, "not_met");
+});
+
+
+test("a candidate cannot be recommended when no acceptance criteria were supplied", () => {
+  const candidate = createArtifact(result("gemini", evidenceRich), "generation");
+  const decision = decideMeta([candidate], { originalRequest: request });
+  assert.equal(decision.status, "no_valid_candidate");
+  assert.equal(decision.recommendedArtifactId, undefined);
+  assert.equal(decision.assessments[0].accepted, false);
+  assert.match(decision.assessments[0].limitations.join(" "), /No explicit acceptance criteria|Nessun criterio di accettazione/i);
 });

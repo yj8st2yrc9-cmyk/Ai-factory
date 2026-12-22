@@ -1,0 +1,20 @@
+{
+  "name": "effectory-2d-motion-workspace",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Browser-based 2D motion and bounded GIF export workspace",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1"
+  },
+  "dependencies": {
+    "animejs": "5.1.0",
+    "gifenc": "1.0.3",
+    "konva": "10.14.0"
+  },
+  "devDependencies": {
+    "typescript": "5.7.3",
+    "vite": "6.1.0"
+  }
+}
