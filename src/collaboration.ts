@@ -14,9 +14,9 @@ export interface ParticipantRecord {
   declaredCapabilities: string[];
   verifiedCapabilities: string[];
   matchedCapabilities: string[];
-  verifiedMatchedCapabilities: string[];
-  declaredOnlyMatchedCapabilities: string[];
-  capabilityEvidence: "verified" | "declared_only" | "reasoning_only" | "none";
+  verifiedMatchedCapabilities?: string[];
+  declaredOnlyMatchedCapabilities?: string[];
+  capabilityEvidence?: "verified" | "declared_only" | "reasoning_only" | "none";
   decision: ParticipantDecision;
   reason: string;
 }
