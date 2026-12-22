@@ -35,7 +35,7 @@ export interface AcquireLeaseRequest {
   currency: string;
 }
 export interface AcquireLeaseResult {
-  status: "leased" | "already_active" | "retry_exhausted" | "no_eligible_worker";
+  status: "leased" | "already_active" | "retry_exhausted" | "no_eligible_worker" | "task_terminal";
   lease?: WorkerLease;
   eligibleWorkers: string[];
   rejectedWorkers: Array<{ workerId: string; reason: string }>;
@@ -95,6 +95,10 @@ export class WorkerScheduler {
     const histories = await Promise.all(summaries.map(summary => this.store.getEvents(summary.taskId)));
     const taskEvents = await this.store.getEvents(input.taskId);
     const current = latestLease(taskEvents);
+    const lastTaskEvent = taskEvents.at(-1);
+    if (lastTaskEvent && ["task_completed", "task_failed"].includes(lastTaskEvent.type)) {
+      return { status: "task_terminal", eligibleWorkers: [], rejectedWorkers: [] };
+    }
     const now = this.now();
     if (current?.status === "active" && Date.parse(current.leasedUntil) > now) {
       return { status: "already_active", lease: current, eligibleWorkers: [], rejectedWorkers: [] };
