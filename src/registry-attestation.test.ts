@@ -20,3 +20,28 @@ test("unknown attestation cannot be revoked or fabricated through the public reg
   assert.equal(revokeCapabilityAttestation("firecrawl", "web-search", "operator-check"), false);
   assert.deepEqual(listCapabilityAttestations("firecrawl"), []);
 });
+
+test("approved Firecrawl local input contracts attest only the capabilities they validate", async () => {
+  const search = await runCapabilityContractTest("firecrawl", "web-search", "firecrawl.search.input-contract.v1");
+  assert.equal(search?.evidenceRef, "local://contracts/firecrawl/web-search/input-v1");
+  assert.deepEqual(
+    (await import("./registry.js")).listUniversalRegistry().find(entry => entry.id === "firecrawl")?.verifiedCapabilities,
+    ["web-search"]
+  );
+
+  const scrape = await runCapabilityContractTest("firecrawl", "web-scrape", "firecrawl.scrape.input-contract.v1");
+  assert.equal(scrape?.evidenceRef, "local://contracts/firecrawl/web-scrape/input-v1");
+  assert.deepEqual(
+    (await import("./registry.js")).listUniversalRegistry().find(entry => entry.id === "firecrawl")?.verifiedCapabilities,
+    ["web-scrape", "web-search"]
+  );
+});
+
+test("operator revocation removes a locally attested Firecrawl capability", () => {
+  assert.equal(revokeCapabilityAttestation("firecrawl", "web-search", "operator-test-revocation"), true);
+  assert.deepEqual(
+    (await import("./registry.js")).listUniversalRegistry().find(entry => entry.id === "firecrawl")?.verifiedCapabilities,
+    ["web-scrape"]
+  );
+  assert.equal(listCapabilityAttestationAudit().at(-1)?.type, "revoked");
+});
