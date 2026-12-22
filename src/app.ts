@@ -63,6 +63,7 @@ export function createApp(dependencies: AppDependencies = {}) {
       return reply.code(400).send({ error: "workerId and supportedEngines are required" });
     }
     try {
+      motionJobStore.requeueExpired();
       const job = motionJobStore.claimNext(body.workerId, body.supportedEngines);
       reply.header("cache-control", "no-store");
       return { job: job ?? null };
