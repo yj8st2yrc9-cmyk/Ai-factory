@@ -82,8 +82,12 @@ export function registerAgentProfile(profile: Omit<AgentProfile, "status">): voi
 /** Registers a provider/tool/resource in the universal catalog. Only model agents with a real generate adapter join chat orchestration. */
 export function registerUniversalAdapter(adapter: ProviderAdapter): void {
   universalRegistry.register(adapter);
-  if (adapter.descriptor.kind !== "model_agent" || !adapter.generate) return;
   const id = adapter.descriptor.id;
+  const descriptor = universalRegistry.get(id);
+  const generate = adapter.generate;
+  if (adapter.descriptor.kind !== "model_agent" || !generate || !descriptor?.operationGrants?.includes("generate")) return;
+  const review = descriptor.operationGrants.includes("review") ? adapter.review : undefined;
+  const improve = descriptor.operationGrants.includes("improve") ? adapter.improve : undefined;
   const invoke = (method: NonNullable<ProviderAdapter["generate"]>) =>
     async (prompt: string, signal?: AbortSignal) => {
       const result = await method({ taskId: randomUUID(), prompt, signal });
@@ -91,18 +95,18 @@ export function registerUniversalAdapter(adapter: ProviderAdapter): void {
     };
   registerAgentAdapter({
     id,
-    label: adapter.descriptor.name,
-    isConfigured: () => adapter.descriptor.configured && adapter.descriptor.enabled,
-    run: invoke(adapter.generate),
-    ...(adapter.review && adapter.descriptor.operationGrants?.includes("review") ? { review: invoke(adapter.review) } : {}),
-    ...(adapter.improve && adapter.descriptor.operationGrants?.includes("improve") ? { improve: invoke(adapter.improve) } : {})
+    label: descriptor.name,
+    isConfigured: () => descriptor.configured && descriptor.enabled,
+    run: invoke(generate),
+    ...(review ? { review: invoke(review) } : {}),
+    ...(improve ? { improve: invoke(improve) } : {})
   });
   registerAgentProfile({
     id,
-    provider: adapter.descriptor.name,
+    provider: descriptor.name,
     brain: "analyst",
     role: "Dynamically registered provider-neutral model adapter",
-    capabilities: [...adapter.descriptor.capabilities]
+    capabilities: [...descriptor.capabilities]
   });
 }
 
