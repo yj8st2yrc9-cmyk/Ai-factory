@@ -163,3 +163,12 @@ test("explicit claims of completed external execution fail the acceptance gate",
   assert.equal(decision.assessments[0].accepted, false);
   assert.equal(decision.assessments[0].criteria.at(-1)?.status, "not_met");
 });
+
+
+test("a candidate cannot be recommended when no acceptance criteria were supplied", () => {
+  const candidate = createArtifact(result("gemini", evidenceRich), "generation");
+  const decision = decideMeta([candidate], { originalRequest: request });
+  assert.equal(decision.status, "no_valid_candidate");
+  assert.equal(decision.recommendedArtifactId, undefined);
+  assert.equal(decision.assessments[0].accepted, false);
+});
