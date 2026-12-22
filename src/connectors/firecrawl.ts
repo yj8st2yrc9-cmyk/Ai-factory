@@ -69,7 +69,7 @@ function requestBody(request: FirecrawlRequest): Record<string, unknown> {
  * invokeTool after the universal registry's permission and cost gates pass.
  */
 export function createFirecrawlAdapter(options: FirecrawlAdapterOptions): ProviderAdapter {
-  const apiKey = options.apiKey.trim();
+  const apiKey = (options.apiKey ?? "").trim();
   const fetcher = options.fetcher ?? fetch;
   const keylessEnabled = options.allowKeyless === true;\n  const configured = apiKey.length > 0 || keylessEnabled;
   const zeroCostAttested = options.zeroCostAttested === true;
