@@ -1,0 +1,762 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-22",
+  "policy": {
+    "goal": "maximize capabilities at zero recurring software spend using legitimate free tiers and open-source/self-hosted alternatives",
+    "neverBypassPaywallsOrQuotas": true,
+    "noCredentialSharingBetweenAccounts": true,
+    "unknownPricing": "blocked",
+    "paidFallback": "disabled",
+    "executionDefault": "disabled",
+    "freeDoesNotMeanUnlimited": true,
+    "consumerSubscriptionDoesNotImplyApiAccess": true
+  },
+  "summary": {
+    "aiServices": 29,
+    "uiLibrariesAndDirectories": 10,
+    "total": 39
+  },
+  "items": [
+    {
+      "id": "raphael-ai",
+      "url": "https://raphael.ai",
+      "capability": "image-generation",
+      "targetBrain": "creative",
+      "source": "owner-supplied",
+      "status": "discovered_unverified",
+      "executionState": "disabled",
+      "pricingStatus": "unverified",
+      "freeTierClaim": "Free unlimited generation claim unverified",
+      "requiredChecks": [
+        "official-pricing-and-quota",
+        "terms-and-commercial-use",
+        "api-or-export-access",
+        "license-and-attribution",
+        "security-and-data-handling",
+        "adapter-contract-test"
+      ]
+    },
+    {
+      "id": "krea-ai",
+      "url": "https://krea.ai",
+      "capability": "real-time-image-generation",
+      "targetBrain": "creative",
+      "source": "owner-supplied",
+      "status": "discovered_unverified",
+      "executionState": "disabled",
+      "pricingStatus": "unverified",
+      "freeTierClaim": "Free quota/model access must be verified",
+      "requiredChecks": [
+        "official-pricing-and-quota",
+        "terms-and-commercial-use",
+        "api-or-export-access",
+        "license-and-attribution",
+        "security-and-data-handling",
+        "adapter-contract-test"
+      ]
+    },
+    {
+      "id": "magnific",
+      "url": "https://magnific.ai",
+      "capability": "image-upscaling",
+      "targetBrain": "creative",
+      "source": "owner-supplied",
+      "status": "discovered_unverified",
+      "executionState": "disabled",
+      "pricingStatus": "unverified",
+      "freeTierClaim": "Premium service; no free unlimited assumption",
+      "requiredChecks": [
+        "official-pricing-and-quota",
+        "terms-and-commercial-use",
+        "api-or-export-access",
+        "license-and-attribution",
+        "security-and-data-handling",
+        "adapter-contract-test"
+      ]
+    },
+    {
+      "id": "clipdrop",
+      "url": "https://clipdrop.co",
+      "capability": "image-editing",
+      "targetBrain": "creative",
+      "source": "owner-supplied",
+      "status": "discovered_unverified",
+      "executionState": "disabled",
+      "pricingStatus": "unverified",
+      "freeTierClaim": "Free quota and feature limits must be verified",
+      "requiredChecks": [
+        "official-pricing-and-quota",
+        "terms-and-commercial-use",
+        "api-or-export-access",
+        "license-and-attribution",
+        "security-and-data-handling",
+        "adapter-contract-test"
+      ]
+    },
+    {
+      "id": "elevenlabs",
+      "url": "https://elevenlabs.io",
+      "capability": "voice-generation",
+      "targetBrain": "creative",
+      "source": "owner-supplied",
+      "status": "discovered_unverified",
+      "executionState": "disabled",
+      "pricingStatus": "unverified",
+      "freeTierClaim": "Voice cloning requires consent and likeness rights; free limits apply",
+      "requiredChecks": [
+        "official-pricing-and-quota",
+        "terms-and-commercial-use",
+        "api-or-export-access",
+        "license-and-attribution",
+        "security-and-data-handling",
+        "adapter-contract-test"
+      ]
+    },
+    {
+      "id": "suno",
+      "url": "https://suno.com",
+      "capability": "music-generation",
+      "targetBrain": "creative",
+      "source": "owner-supplied",
+      "status": "discovered_unverified",
+      "executionState": "disabled",
+      "pricingStatus": "unverified",
+      "freeTierClaim": "Free plan and commercial-use rights must be verified",
+      "requiredChecks": [
+        "official-pricing-and-quota",
+        "terms-and-commercial-use",
+        "api-or-export-access",
+        "license-and-attribution",
+        "security-and-data-handling",
+        "adapter-contract-test"
+      ]
+    },
+    {
+      "id": "runway",
+      "url": "https://runwayml.com",
+      "capability": "video-generation",
+      "targetBrain": "creative",
+      "source": "owner-supplied",
+      "status": "discovered_unverified",
+      "executionState": "disabled",
+      "pricingStatus": "unverified",
+      "freeTierClaim": "Trial/credits are limited; not free unlimited",
+      "requiredChecks": [
+        "official-pricing-and-quota",
+        "terms-and-commercial-use",
+        "api-or-export-access",
+        "license-and-attribution",
+        "security-and-data-handling",
+        "adapter-contract-test"
+      ]
+    },
+    {
+      "id": "kling-ai",
+      "url": "https://klingai.kuaishou.com",
+      "capability": "video-generation",
+      "targetBrain": "creative",
+      "source": "owner-supplied",
+      "status": "discovered_unverified",
+      "executionState": "disabled",
+      "pricingStatus": "unverified",
+      "freeTierClaim": "Regional availability and free credits must be verified",
+      "requiredChecks": [
+        "official-pricing-and-quota",
+        "terms-and-commercial-use",
+        "api-or-export-access",
+        "license-and-attribution",
+        "security-and-data-handling",
+        "adapter-contract-test"
+      ]
+    },
+    {
+      "id": "d-id",
+      "url": "https://www.d-id.com",
+      "capability": "talking-avatar",
+      "targetBrain": "creative",
+      "source": "owner-supplied",
+      "status": "discovered_unverified",
+      "executionState": "disabled",
+      "pricingStatus": "unverified",
+      "freeTierClaim": "Trial and usage limits must be verified; consent required",
+      "requiredChecks": [
+        "official-pricing-and-quota",
+        "terms-and-commercial-use",
+        "api-or-export-access",
+        "license-and-attribution",
+        "security-and-data-handling",
+        "adapter-contract-test"
+      ]
+    },
+    {
+      "id": "sadtalker",
+      "url": "https://sadtalker.ai",
+      "capability": "talking-head-open-source",
+      "targetBrain": "creative",
+      "source": "owner-supplied",
+      "status": "discovered_unverified",
+      "executionState": "disabled",
+      "pricingStatus": "unverified",
+      "freeTierClaim": "Self-hosting may require GPU; inspect project/license",
+      "requiredChecks": [
+        "official-pricing-and-quota",
+        "terms-and-commercial-use",
+        "api-or-export-access",
+        "license-and-attribution",
+        "security-and-data-handling",
+        "adapter-contract-test"
+      ]
+    },
+    {
+      "id": "cursor",
+      "url": "https://cursor.com",
+      "capability": "ai-code-editor",
+      "targetBrain": "code",
+      "source": "owner-supplied",
+      "status": "discovered_unverified",
+      "executionState": "disabled",
+      "pricingStatus": "unverified",
+      "freeTierClaim": "Free quota and model limits; desktop workflow",
+      "requiredChecks": [
+        "official-pricing-and-quota",
+        "terms-and-commercial-use",
+        "api-or-export-access",
+        "license-and-attribution",
+        "security-and-data-handling",
+        "adapter-contract-test"
+      ]
+    },
+    {
+      "id": "bolt-new",
+      "url": "https://bolt.new",
+      "capability": "app-generation",
+      "targetBrain": "code",
+      "source": "owner-supplied",
+      "status": "discovered_unverified",
+      "executionState": "disabled",
+      "pricingStatus": "unverified",
+      "freeTierClaim": "Free token/usage limits; deployment may incur costs",
+      "requiredChecks": [
+        "official-pricing-and-quota",
+        "terms-and-commercial-use",
+        "api-or-export-access",
+        "license-and-attribution",
+        "security-and-data-handling",
+        "adapter-contract-test"
+      ]
+    },
+    {
+      "id": "v0",
+      "url": "https://v0.app",
+      "capability": "frontend-generation",
+      "targetBrain": "code",
+      "source": "owner-supplied",
+      "status": "discovered_unverified",
+      "executionState": "disabled",
+      "pricingStatus": "unverified",
+      "freeTierClaim": "Free quota and export/deploy conditions must be verified",
+      "requiredChecks": [
+        "official-pricing-and-quota",
+        "terms-and-commercial-use",
+        "api-or-export-access",
+        "license-and-attribution",
+        "security-and-data-handling",
+        "adapter-contract-test"
+      ]
+    },
+    {
+      "id": "replit",
+      "url": "https://replit.com",
+      "capability": "cloud-ide-agent",
+      "targetBrain": "code",
+      "source": "owner-supplied",
+      "status": "discovered_unverified",
+      "executionState": "disabled",
+      "pricingStatus": "unverified",
+      "freeTierClaim": "Free compute/agent limits; deployment may be paid",
+      "requiredChecks": [
+        "official-pricing-and-quota",
+        "terms-and-commercial-use",
+        "api-or-export-access",
+        "license-and-attribution",
+        "security-and-data-handling",
+        "adapter-contract-test"
+      ]
+    },
+    {
+      "id": "napkin-ai",
+      "url": "https://napkin.ai",
+      "capability": "infographic-generation",
+      "targetBrain": "creative",
+      "source": "owner-supplied",
+      "status": "discovered_unverified",
+      "executionState": "disabled",
+      "pricingStatus": "unverified",
+      "freeTierClaim": "Free plan limits must be verified",
+      "requiredChecks": [
+        "official-pricing-and-quota",
+        "terms-and-commercial-use",
+        "api-or-export-access",
+        "license-and-attribution",
+        "security-and-data-handling",
+        "adapter-contract-test"
+      ]
+    },
+    {
+      "id": "gamma",
+      "url": "https://gamma.app",
+      "capability": "presentation-generation",
+      "targetBrain": "creative",
+      "source": "owner-supplied",
+      "status": "discovered_unverified",
+      "executionState": "disabled",
+      "pricingStatus": "unverified",
+      "freeTierClaim": "Free credits/export limits must be verified",
+      "requiredChecks": [
+        "official-pricing-and-quota",
+        "terms-and-commercial-use",
+        "api-or-export-access",
+        "license-and-attribution",
+        "security-and-data-handling",
+        "adapter-contract-test"
+      ]
+    },
+    {
+      "id": "notion-ai",
+      "url": "https://www.notion.com/product/ai",
+      "capability": "writing-knowledge",
+      "targetBrain": "research",
+      "source": "owner-supplied",
+      "status": "discovered_unverified",
+      "executionState": "disabled",
+      "pricingStatus": "unverified",
+      "freeTierClaim": "AI features may require paid plan; not assume free",
+      "requiredChecks": [
+        "official-pricing-and-quota",
+        "terms-and-commercial-use",
+        "api-or-export-access",
+        "license-and-attribution",
+        "security-and-data-handling",
+        "adapter-contract-test"
+      ]
+    },
+    {
+      "id": "uizard",
+      "url": "https://uizard.io",
+      "capability": "ui-prototyping",
+      "targetBrain": "creative",
+      "source": "owner-supplied",
+      "status": "discovered_unverified",
+      "executionState": "disabled",
+      "pricingStatus": "unverified",
+      "freeTierClaim": "Free project/AI limits must be verified",
+      "requiredChecks": [
+        "official-pricing-and-quota",
+        "terms-and-commercial-use",
+        "api-or-export-access",
+        "license-and-attribution",
+        "security-and-data-handling",
+        "adapter-contract-test"
+      ]
+    },
+    {
+      "id": "perplexity",
+      "url": "https://www.perplexity.ai",
+      "capability": "research-search",
+      "targetBrain": "research",
+      "source": "owner-supplied",
+      "status": "discovered_unverified",
+      "executionState": "disabled",
+      "pricingStatus": "unverified",
+      "freeTierClaim": "Free query/model limits; cite and independently verify",
+      "requiredChecks": [
+        "official-pricing-and-quota",
+        "terms-and-commercial-use",
+        "api-or-export-access",
+        "license-and-attribution",
+        "security-and-data-handling",
+        "adapter-contract-test"
+      ]
+    },
+    {
+      "id": "phind",
+      "url": "https://www.phind.com",
+      "capability": "developer-research",
+      "targetBrain": "code",
+      "source": "owner-supplied",
+      "status": "discovered_unverified",
+      "executionState": "disabled",
+      "pricingStatus": "unverified",
+      "freeTierClaim": "Availability and free model limits must be verified",
+      "requiredChecks": [
+        "official-pricing-and-quota",
+        "terms-and-commercial-use",
+        "api-or-export-access",
+        "license-and-attribution",
+        "security-and-data-handling",
+        "adapter-contract-test"
+      ]
+    },
+    {
+      "id": "otter",
+      "url": "https://otter.ai",
+      "capability": "meeting-transcription",
+      "targetBrain": "research",
+      "source": "owner-supplied",
+      "status": "discovered_unverified",
+      "executionState": "disabled",
+      "pricingStatus": "unverified",
+      "freeTierClaim": "Free monthly transcription cap; consent/privacy requirements",
+      "requiredChecks": [
+        "official-pricing-and-quota",
+        "terms-and-commercial-use",
+        "api-or-export-access",
+        "license-and-attribution",
+        "security-and-data-handling",
+        "adapter-contract-test"
+      ]
+    },
+    {
+      "id": "opus",
+      "url": "https://opus.pro",
+      "capability": "video-clipping",
+      "targetBrain": "creative",
+      "source": "owner-supplied",
+      "status": "discovered_unverified",
+      "executionState": "disabled",
+      "pricingStatus": "unverified",
+      "freeTierClaim": "Free export/watermark limits must be verified",
+      "requiredChecks": [
+        "official-pricing-and-quota",
+        "terms-and-commercial-use",
+        "api-or-export-access",
+        "license-and-attribution",
+        "security-and-data-handling",
+        "adapter-contract-test"
+      ]
+    },
+    {
+      "id": "poe",
+      "url": "https://poe.com",
+      "capability": "multi-model-hub",
+      "targetBrain": "research",
+      "source": "owner-supplied",
+      "status": "discovered_unverified",
+      "executionState": "disabled",
+      "pricingStatus": "unverified",
+      "freeTierClaim": "Bot/model access quotas; consumer access is not API entitlement",
+      "requiredChecks": [
+        "official-pricing-and-quota",
+        "terms-and-commercial-use",
+        "api-or-export-access",
+        "license-and-attribution",
+        "security-and-data-handling",
+        "adapter-contract-test"
+      ]
+    },
+    {
+      "id": "huggingface-spaces",
+      "url": "https://huggingface.co/spaces",
+      "capability": "open-model-playground",
+      "targetBrain": "research",
+      "source": "owner-supplied",
+      "status": "discovered_unverified",
+      "executionState": "disabled",
+      "pricingStatus": "unverified",
+      "freeTierClaim": "Space availability, license and compute sleep/limits vary",
+      "requiredChecks": [
+        "official-pricing-and-quota",
+        "terms-and-commercial-use",
+        "api-or-export-access",
+        "license-and-attribution",
+        "security-and-data-handling",
+        "adapter-contract-test"
+      ]
+    },
+    {
+      "id": "remove-bg",
+      "url": "https://www.remove.bg",
+      "capability": "background-removal",
+      "targetBrain": "creative",
+      "source": "owner-supplied",
+      "status": "discovered_unverified",
+      "executionState": "disabled",
+      "pricingStatus": "unverified",
+      "freeTierClaim": "Free preview/export limits; distinguish API pricing",
+      "requiredChecks": [
+        "official-pricing-and-quota",
+        "terms-and-commercial-use",
+        "api-or-export-access",
+        "license-and-attribution",
+        "security-and-data-handling",
+        "adapter-contract-test"
+      ]
+    },
+    {
+      "id": "cleanup-pictures",
+      "url": "https://cleanup.pictures",
+      "capability": "image-inpainting",
+      "targetBrain": "creative",
+      "source": "owner-supplied",
+      "status": "discovered_unverified",
+      "executionState": "disabled",
+      "pricingStatus": "unverified",
+      "freeTierClaim": "Resolution/export limits must be verified",
+      "requiredChecks": [
+        "official-pricing-and-quota",
+        "terms-and-commercial-use",
+        "api-or-export-access",
+        "license-and-attribution",
+        "security-and-data-handling",
+        "adapter-contract-test"
+      ]
+    },
+    {
+      "id": "deepswap",
+      "url": "https://www.deepswap.ai",
+      "capability": "face-swap",
+      "targetBrain": "creative",
+      "source": "owner-supplied",
+      "status": "discovered_unverified",
+      "executionState": "disabled",
+      "pricingStatus": "unverified",
+      "freeTierClaim": "Consent and identity rights required; do not enable impersonation",
+      "requiredChecks": [
+        "official-pricing-and-quota",
+        "terms-and-commercial-use",
+        "api-or-export-access",
+        "license-and-attribution",
+        "security-and-data-handling",
+        "adapter-contract-test"
+      ]
+    },
+    {
+      "id": "musiio",
+      "url": "https://musiio.com",
+      "capability": "music-tagging",
+      "targetBrain": "data",
+      "source": "owner-supplied",
+      "status": "discovered_unverified",
+      "executionState": "disabled",
+      "pricingStatus": "unverified",
+      "freeTierClaim": "Commercial/API access and pricing must be verified",
+      "requiredChecks": [
+        "official-pricing-and-quota",
+        "terms-and-commercial-use",
+        "api-or-export-access",
+        "license-and-attribution",
+        "security-and-data-handling",
+        "adapter-contract-test"
+      ]
+    },
+    {
+      "id": "jasper",
+      "url": "https://www.jasper.ai",
+      "capability": "writing",
+      "targetBrain": "creative",
+      "source": "owner-supplied",
+      "status": "discovered_unverified",
+      "executionState": "disabled",
+      "pricingStatus": "unverified",
+      "freeTierClaim": "Free plan claim likely stale; verify current pricing",
+      "requiredChecks": [
+        "official-pricing-and-quota",
+        "terms-and-commercial-use",
+        "api-or-export-access",
+        "license-and-attribution",
+        "security-and-data-handling",
+        "adapter-contract-test"
+      ]
+    },
+    {
+      "id": "horizonx",
+      "url": "https://horizonx.so",
+      "capability": "ui-library",
+      "targetBrain": "creative",
+      "source": "owner-supplied",
+      "status": "discovered_unverified",
+      "executionState": "disabled",
+      "pricingStatus": "unverified",
+      "freeTierClaim": "Inspect actual library, license, components and maintenance",
+      "requiredChecks": [
+        "official-pricing-and-quota",
+        "terms-and-commercial-use",
+        "api-or-export-access",
+        "license-and-attribution",
+        "security-and-data-handling",
+        "adapter-contract-test"
+      ]
+    },
+    {
+      "id": "affectui",
+      "url": "https://affectui.com",
+      "capability": "ui-library",
+      "targetBrain": "creative",
+      "source": "owner-supplied",
+      "status": "discovered_unverified",
+      "executionState": "disabled",
+      "pricingStatus": "unverified",
+      "freeTierClaim": "Inspect actual library, license, components and maintenance",
+      "requiredChecks": [
+        "official-pricing-and-quota",
+        "terms-and-commercial-use",
+        "api-or-export-access",
+        "license-and-attribution",
+        "security-and-data-handling",
+        "adapter-contract-test"
+      ]
+    },
+    {
+      "id": "libraries-dev",
+      "url": "https://libraries.dev",
+      "capability": "ui-discovery",
+      "targetBrain": "creative",
+      "source": "owner-supplied",
+      "status": "discovered_unverified",
+      "executionState": "disabled",
+      "pricingStatus": "unverified",
+      "freeTierClaim": "Directory/discovery source, not necessarily component library",
+      "requiredChecks": [
+        "official-pricing-and-quota",
+        "terms-and-commercial-use",
+        "api-or-export-access",
+        "license-and-attribution",
+        "security-and-data-handling",
+        "adapter-contract-test"
+      ]
+    },
+    {
+      "id": "bencho",
+      "url": "https://bencho.dev",
+      "capability": "ui-library",
+      "targetBrain": "creative",
+      "source": "owner-supplied",
+      "status": "discovered_unverified",
+      "executionState": "disabled",
+      "pricingStatus": "unverified",
+      "freeTierClaim": "Inspect actual library, license, components and maintenance",
+      "requiredChecks": [
+        "official-pricing-and-quota",
+        "terms-and-commercial-use",
+        "api-or-export-access",
+        "license-and-attribution",
+        "security-and-data-handling",
+        "adapter-contract-test"
+      ]
+    },
+    {
+      "id": "boardui",
+      "url": "https://boardui.com",
+      "capability": "ui-library",
+      "targetBrain": "creative",
+      "source": "owner-supplied",
+      "status": "discovered_unverified",
+      "executionState": "disabled",
+      "pricingStatus": "unverified",
+      "freeTierClaim": "Inspect actual library, license, components and maintenance",
+      "requiredChecks": [
+        "official-pricing-and-quota",
+        "terms-and-commercial-use",
+        "api-or-export-access",
+        "license-and-attribution",
+        "security-and-data-handling",
+        "adapter-contract-test"
+      ]
+    },
+    {
+      "id": "beui",
+      "url": "https://beui.dev",
+      "capability": "ui-library",
+      "targetBrain": "creative",
+      "source": "owner-supplied",
+      "status": "discovered_unverified",
+      "executionState": "disabled",
+      "pricingStatus": "unverified",
+      "freeTierClaim": "Inspect actual library, license, components and maintenance",
+      "requiredChecks": [
+        "official-pricing-and-quota",
+        "terms-and-commercial-use",
+        "api-or-export-access",
+        "license-and-attribution",
+        "security-and-data-handling",
+        "adapter-contract-test"
+      ]
+    },
+    {
+      "id": "transitions-dev",
+      "url": "https://transitions.dev",
+      "capability": "motion-ui-library",
+      "targetBrain": "creative",
+      "source": "owner-supplied",
+      "status": "discovered_unverified",
+      "executionState": "disabled",
+      "pricingStatus": "unverified",
+      "freeTierClaim": "Inspect package source, license and dependencies",
+      "requiredChecks": [
+        "official-pricing-and-quota",
+        "terms-and-commercial-use",
+        "api-or-export-access",
+        "license-and-attribution",
+        "security-and-data-handling",
+        "adapter-contract-test"
+      ]
+    },
+    {
+      "id": "uiarc",
+      "url": "https://uiarc.dev",
+      "capability": "ui-discovery",
+      "targetBrain": "creative",
+      "source": "owner-supplied",
+      "status": "discovered_unverified",
+      "executionState": "disabled",
+      "pricingStatus": "unverified",
+      "freeTierClaim": "Inspect actual library, license, components and maintenance",
+      "requiredChecks": [
+        "official-pricing-and-quota",
+        "terms-and-commercial-use",
+        "api-or-export-access",
+        "license-and-attribution",
+        "security-and-data-handling",
+        "adapter-contract-test"
+      ]
+    },
+    {
+      "id": "kobra-systems",
+      "url": "https://kobra.systems",
+      "capability": "ui-library",
+      "targetBrain": "creative",
+      "source": "owner-supplied",
+      "status": "discovered_unverified",
+      "executionState": "disabled",
+      "pricingStatus": "unverified",
+      "freeTierClaim": "Inspect actual library, license, components and maintenance",
+      "requiredChecks": [
+        "official-pricing-and-quota",
+        "terms-and-commercial-use",
+        "api-or-export-access",
+        "license-and-attribution",
+        "security-and-data-handling",
+        "adapter-contract-test"
+      ]
+    },
+    {
+      "id": "evilcharts",
+      "url": "https://evilcharts.com",
+      "capability": "chart-ui-library",
+      "targetBrain": "creative",
+      "source": "owner-supplied",
+      "status": "discovered_unverified",
+      "executionState": "disabled",
+      "pricingStatus": "unverified",
+      "freeTierClaim": "Inspect package source, license and dependencies",
+      "requiredChecks": [
+        "official-pricing-and-quota",
+        "terms-and-commercial-use",
+        "api-or-export-access",
+        "license-and-attribution",
+        "security-and-data-handling",
+        "adapter-contract-test"
+      ]
+    }
+  ]
+}
