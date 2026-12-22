@@ -21,6 +21,14 @@ test("unknown attestation cannot be revoked or fabricated through the public reg
   assert.deepEqual(listCapabilityAttestations("firecrawl"), []);
 });
 
+test("production contracts cannot be borrowed by another agent identity", async () => {
+  await assert.rejects(
+    runCapabilityContractTest("grok", "web-search", "firecrawl.search.input-contract.v1"),
+    /not approved/i
+  );
+  assert.deepEqual(listCapabilityAttestations("grok"), []);
+});
+
 test("approved Firecrawl local input contracts attest only the capabilities they validate", async () => {
   const search = await runCapabilityContractTest("firecrawl", "web-search", "firecrawl.search.input-contract.v1");
   assert.equal(search?.evidenceRef, "local://contracts/firecrawl/web-search/input-v1");
