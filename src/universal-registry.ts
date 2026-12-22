@@ -1,3 +1,5 @@
+import type { TaskRisk } from "./task-contract.js";
+
 export type RegistryKind = "model_agent" | "tool_provider" | "human_resource";
 export type RegistryOperation = "generate" | "review" | "improve" | "invoke_tool";
 export type RegistryTransport = "http_api" | "mcp" | "local" | "human_ui" | "none";
@@ -8,6 +10,7 @@ export interface RegistryDescriptor {
   transport: RegistryTransport; costStatus: CostStatus;
   costEvidence: "provider_documentation" | "operator_allowlist" | "unknown";
   configured: boolean; enabled: boolean; availability: Availability;
+  sideEffectClass: "read_only" | "creative_generation" | "reversible_write" | "irreversible_write" | "financial" | "unknown";
   dataRegion: string; retention: string; policyNotes: string[];
 }
 export interface UsageEstimate {
@@ -18,7 +21,7 @@ export interface UsageReport {
   units?: number; cost?: number; currency?: string; quotaRemaining?: number;
   confidence: "provider_reported" | "estimated" | "unknown";
 }
-export interface AdapterInput { taskId: string; prompt: string; context?: unknown; signal?: AbortSignal; }
+export interface AdapterInput { taskId: string; prompt: string; context?: unknown; signal?: AbortSignal; risk?: TaskRisk; approvalGranted?: boolean; }
 export interface AdapterOutput { content: string; metadata?: Record<string, unknown>; }
 export interface ProviderAdapter {
   descriptor: RegistryDescriptor;
@@ -30,7 +33,7 @@ export interface ProviderAdapter {
   invokeTool?: (input: AdapterInput) => Promise<AdapterOutput>;
   reportUsage?: () => Promise<UsageReport>;
 }
-export type RegistryDecision = "selected" | "not_configured" | "disabled" | "not_relevant" | "unsupported_operation" | "blocked_cost_policy" | "not_executable_resource" | "availability_unknown" | "unavailable" | "quota_exhausted";
+export type RegistryDecision = "selected" | "not_configured" | "disabled" | "not_relevant" | "unsupported_operation" | "blocked_cost_policy" | "not_executable_resource" | "availability_unknown" | "unavailable" | "quota_exhausted" | "approval_required";
 export interface RegistrySelection { id: string; kind: RegistryKind; decision: RegistryDecision; reason: string; }
 
 const ZERO_COST = new Set<CostStatus>(["free_verified", "operator_attested_zero_cost"]);
@@ -84,7 +87,7 @@ export class UniversalRegistry {
     }
   }
 
-  select(input: { capabilities: string[]; operation: RegistryOperation; zeroCostOnly?: boolean }): RegistrySelection[] {
+  select(input: { capabilities: string[]; operation: RegistryOperation; zeroCostOnly?: boolean; risk?: TaskRisk; approvalGranted?: boolean }): RegistrySelection[] {
     return [...this.adapters.values()].map((adapter): RegistrySelection => {
       const d = adapter.descriptor;
       const base = { id: d.id, kind: d.kind };
@@ -95,6 +98,8 @@ export class UniversalRegistry {
       if (input.capabilities.some(cap => !d.capabilities.includes(cap))) return { ...base, decision: "not_relevant", reason: "Manca almeno una capability richiesta." };
       if (!operationAvailable(adapter, input.operation)) return { ...base, decision: "unsupported_operation", reason: "L'adapter non implementa l'operazione richiesta." };
       if (input.zeroCostOnly !== false && !ZERO_COST.has(d.costStatus)) return { ...base, decision: "blocked_cost_policy", reason: "Costo non verificato o non attestato come zero." };
+      const approvalRequired = d.sideEffectClass === "unknown" || d.sideEffectClass === "reversible_write" || d.sideEffectClass === "irreversible_write" || d.sideEffectClass === "financial" || ((input.risk === "high" || input.risk === "critical") && d.sideEffectClass !== "read_only");
+      if (approvalRequired && !input.approvalGranted) return { ...base, decision: "approval_required", reason: "L'operazione richiede un'approvazione esplicita non ancora registrata." };
       if (d.availability === "unavailable") return { ...base, decision: "unavailable", reason: "Provider dichiarato non disponibile." };
       if (d.availability === "quota_exhausted") return { ...base, decision: "quota_exhausted", reason: "Quota del provider esaurita." };
       if (d.availability === "unknown") return { ...base, decision: "availability_unknown", reason: "Configurato e compatibile, ma disponibilità non ancora verificata." };
@@ -109,7 +114,7 @@ export class UniversalRegistry {
     const adapter = this.adapters.get(id);
     if (!adapter) return { status: "unavailable", reason: "Provider non registrato." };
     if (!operationAvailable(adapter, operation)) return { status: "unsupported", reason: "Operazione non implementata dall'adapter." };
-    const selected = this.select({ capabilities: [], operation }).find(item => item.id === id);
+    const selected = this.select({ capabilities: [], operation, risk: input.risk, approvalGranted: input.approvalGranted }).find(item => item.id === id);
     if (!selected || (selected.decision !== "selected" && selected.decision !== "availability_unknown")) {
       return { status: "blocked", reason: selected?.reason ?? "Provider non selezionabile." };
     }
