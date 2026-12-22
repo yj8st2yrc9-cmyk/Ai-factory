@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { runOne } from "./orchestrator.js";
+import { phaseOutcome, runOne } from "./orchestrator.js";
 import type { Agent } from "./types.js";
 
 function agent(overrides: Partial<Agent> = {}): Agent {
@@ -32,4 +32,44 @@ test("enforces timeout even when adapter ignores AbortSignal", async () => {
   }), 10);
   assert.equal(result.status, "timed_out");
   assert.match(result.error ?? "", /timed out after 10ms/);
+});
+
+
+test("classifies zero-agent phases as skipped", () => {
+  assert.equal(phaseOutcome([], 0), "skipped");
+});
+
+test("classifies a single successful agent phase as completed without implying collaboration", () => {
+  assert.equal(phaseOutcome([{ agent: "one", provider: "one", status: "ok", content: "output" }], 1), "completed");
+});
+
+test("classifies partial collaboration when some attempted agents fail", () => {
+  assert.equal(phaseOutcome([
+    { agent: "one", provider: "one", status: "ok", content: "output" },
+    { agent: "two", provider: "two", status: "quota_exhausted", error: "quota" }
+  ], 2), "partial");
+});
+
+test("classifies a phase with no successful agents as failed", () => {
+  assert.equal(phaseOutcome([
+    { agent: "one", provider: "one", status: "timed_out" }
+  ], 1), "failed");
+});
+
+test("reports unsupported improve operation explicitly", async () => {
+  const result = await runOne("test-agent", "improve this", "improvement", agent(), 50);
+  assert.equal(result.status, "unsupported_operation");
+  assert.match(result.error ?? "", /does not implement improvement/);
+});
+
+test("aborts the provider signal when its timeout expires", async () => {
+  let observedSignal: AbortSignal | undefined;
+  const result = await runOne("test-agent", "generate", "generation", agent({
+    async run(_prompt, signal) {
+      observedSignal = signal;
+      return new Promise<string>(() => undefined);
+    }
+  }), 10);
+  assert.equal(result.status, "timed_out");
+  assert.equal(observedSignal?.aborted, true);
 });
