@@ -1,4 +1,4 @@
-export type AgentId = "openai" | "claude" | "gemini" | "grok" | "muse";
+export type AgentId = string;
 
 export interface AgentResult {
   agent: AgentId;
