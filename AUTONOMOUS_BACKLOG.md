@@ -162,5 +162,6 @@ Each item must pass independent multi-agent generation, peer review, cross-impro
 - Installation is explicit via `npm run motion:remotion:install`; no automatic dependency/browser download, cloud render, external API, paid service, or deployment is triggered by Effectory.
 - Added setup and limitation documentation in `docs/MOTION_REMOTION_WORKER.md`.
 - Licensing gate: Remotion is source-available under a proprietary license, not OSI open source. Its current FAQ says individuals and teams of up to 3 qualify for free automated use; larger organizations may need a paid Company License. Confirm eligibility before production/team expansion.
+- CI #462 passed Typecheck, Build and the complete test suite for code commit `c8c0edd63ac46c67571fd93c828438c87de50e4a`.
 - Not yet verified: actual browser/FFmpeg render on a real host. CI can validate TypeScript/build/tests and command construction, not the machine's installed browser/runtime.
 - Remaining: CI verification, install on an owner-controlled Linux worker, run a small MP4 render, verify output bytes/playback, then add project-specific props/assets.
