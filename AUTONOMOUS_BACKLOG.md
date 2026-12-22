@@ -165,3 +165,15 @@ Each item must pass independent multi-agent generation, peer review, cross-impro
 - CI #462 passed Typecheck, Build and the complete test suite for code commit `c8c0edd63ac46c67571fd93c828438c87de50e4a`.
 - Not yet verified: actual browser/FFmpeg render on a real host. CI can validate TypeScript/build/tests and command construction, not the machine's installed browser/runtime.
 - Remaining: CI verification, install on an owner-controlled Linux worker, run a small MP4 render, verify output bytes/playback, then add project-specific props/assets.
+
+
+## MB-20 — Motion Canvas vector-animation workspace (2026-12-22)
+
+- Added a separate TypeScript Motion Canvas 3.17.2 workspace under `motion-workspaces/motion-canvas`; renderer/editor dependencies remain outside Effectory's orchestration core.
+- Added the first Effectory vector scene: animated dark panel, orbiting outline, typography, accent bar and underline.
+- Configured the official Vite plugin and `@motion-canvas/ffmpeg` 1.1.1 exporter for local MP4 rendering through the Motion Canvas editor.
+- Added explicit root commands: `npm run motion:canvas:install`, `npm run motion:canvas:studio`, and `npm run motion:canvas:build`.
+- Added deterministic workspace-contract tests to the standard test suite.
+- Important boundary: Motion Canvas renders through its editor's Video Settings / RENDER workflow. The current Effectory background worker does not claim `motion-canvas` jobs; no unsupported headless CLI or fake video output is introduced.
+- No cloud rendering, upload, hosted API, paid service, or deployment was added. Dependencies are pinned to exact versions in the isolated workspace.
+- Remaining: CI verification, install/build on a real owner-controlled machine, export a short MP4 through the editor, and only then design a supported automated/headless worker bridge if the upstream toolchain allows it.
