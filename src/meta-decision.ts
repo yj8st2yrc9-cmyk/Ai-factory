@@ -213,6 +213,7 @@ export function assessArtifact(artifact: ArtifactRecord, context: DecisionContex
     return { criterion, status: "not_assessable", reason: "Criterio non riconosciuto; richiede revisione dedicata." };
   });
   const limitations: string[] = [];
+  if (!context.acceptanceCriteria?.length) limitations.push("Nessun criterio di accettazione esplicito fornito; la raccomandazione è bloccata.");
   if (text.trim().length < 180) limitations.push("Proposta troppo breve per una valutazione affidabile.");
   if (!hasSection(text, ["Assumptions", "Assunzioni"])) limitations.push("Sezione assunzioni mancante.");
   if (!hasSection(text, ["Risks", "Risk", "Rischi", "Limitations", "Limiti"])) limitations.push("Sezione rischi/limiti mancante.");
