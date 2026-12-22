@@ -18,7 +18,18 @@ test("does not mistake short substrings inside unrelated words for tool needs", 
 
 test("discovers explicit web research and code execution requests", () => {
   const found = discoverToolRequirements("Fai ricerca web e poi esegui i test.");
-  assert.deepEqual(found.map(item => item.capability), ["web-research", "code-execution"]);
+  assert.deepEqual(found.map(item => item.capability), ["web-search", "code-execution"]);
+});
+
+test("builds validated Firecrawl search and explicit HTTPS scrape contexts", async () => {
+  const { createToolInvocationContext } = await import("./tool-discovery.js");
+  assert.deepEqual(createToolInvocationContext(["web-search"], "Find official Effectory docs"), {
+    operation: "search", query: "Find official Effectory docs"
+  });
+  assert.deepEqual(createToolInvocationContext(["web-scrape"], "Scrape https://docs.example.org/guide."), {
+    operation: "scrape", url: "https://docs.example.org/guide"
+  });
+  assert.equal(createToolInvocationContext(["web-scrape"], "Scrape this page without a URL"), undefined);
 });
 
 test("discovers OSINT capability families without claiming tools are installed", () => {
