@@ -2,32 +2,28 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { CapabilityAttestationRegistry } from "./capability-attestation.js";
 
-test("only source-approved local contract tests can attest a capability", () => {
-  const store = new CapabilityAttestationRegistry([{ capability: "coding", testIds: ["adapter.coding.contract"] }]);
-  assert.throws(() => store.recordContractTest({
-    agentId: "agent-a", capability: "coding", testId: "provider.self.reported",
-    outcome: "passed", evidenceRef: "provider-claim"
-  }), /not approved/i);
-  assert.throws(() => store.recordContractTest({
-    agentId: "agent-a", capability: "unknown", testId: "adapter.coding.contract",
-    outcome: "passed", evidenceRef: "run-1"
-  }), /not approved/i);
+test("only source-controlled contract runners can create attestations", async () => {
+  const store = new CapabilityAttestationRegistry([{
+    capability: "coding", testId: "adapter.coding.contract",
+    run: () => "local://coding-contract/pass"
+  }]);
+  assert.equal(typeof (store as unknown as { recordContractTest?: unknown }).recordContractTest, "undefined");
+  await assert.rejects(store.runApprovedContractTest("agent-a", "coding", "provider.self.reported"), /not approved/i);
+  await assert.rejects(store.runApprovedContractTest("agent-a", "unknown", "adapter.coding.contract"), /not approved/i);
   assert.deepEqual(store.getVerifiedCapabilities("agent-a"), []);
 });
 
-test("a passing approved contract test creates a time-bounded attestation", () => {
+test("a passing approved local runner creates a time-bounded attestation", async () => {
   let clock = new Date("2026-12-22T00:00:00.000Z");
   const store = new CapabilityAttestationRegistry(
-    [{ capability: "coding", testIds: ["adapter.coding.contract"] }],
+    [{ capability: "coding", testId: "adapter.coding.contract", run: agentId => "local://contracts/" + agentId + "/coding" }],
     60_000,
     () => clock
   );
-  const record = store.recordContractTest({
-    agentId: "agent-a", capability: "coding", testId: "adapter.coding.contract",
-    outcome: "passed", evidenceRef: "ci://run/123/job/456"
-  });
+  const record = await store.runApprovedContractTest("agent-a", "coding", "adapter.coding.contract");
   assert.equal(record?.verifiedBy, "system");
   assert.equal(record?.method, "local_contract_test");
+  assert.equal(record?.evidenceRef, "local://contracts/agent-a/coding");
   assert.deepEqual(store.getVerifiedCapabilities("agent-a"), ["coding"]);
   assert.deepEqual(store.getVerifiedCapabilities("agent-b"), []);
   clock = new Date("2026-12-22T00:01:01.000Z");
@@ -35,18 +31,25 @@ test("a passing approved contract test creates a time-bounded attestation", () =
   assert.equal(store.list("agent-a")[0].status, "expired");
 });
 
-test("failed contract test revokes a previously active attestation", () => {
-  const store = new CapabilityAttestationRegistry([{ capability: "coding", testIds: ["contract"] }]);
-  store.recordContractTest({ agentId: "agent-a", capability: "coding", testId: "contract", outcome: "passed", evidenceRef: "run-1" });
-  store.recordContractTest({ agentId: "agent-a", capability: "coding", testId: "contract", outcome: "failed", evidenceRef: "run-2" });
+test("a failed approved runner revokes a previously active attestation", async () => {
+  let shouldFail = false;
+  const store = new CapabilityAttestationRegistry([{
+    capability: "coding", testId: "contract",
+    run: () => { if (shouldFail) throw new Error("local contract mismatch"); return "local://run/pass"; }
+  }]);
+  await store.runApprovedContractTest("agent-a", "coding", "contract");
+  shouldFail = true;
+  assert.equal(await store.runApprovedContractTest("agent-a", "coding", "contract"), null);
   assert.deepEqual(store.getVerifiedCapabilities("agent-a"), []);
   assert.equal(store.list("agent-a")[0].status, "revoked");
   assert.deepEqual(store.auditLog().map(event => event.type), ["attested", "test_failed"]);
 });
 
-test("operator revocation is auditable and cannot be undone by mutating returned records", () => {
-  const store = new CapabilityAttestationRegistry([{ capability: "research", testIds: ["contract"] }]);
-  store.recordContractTest({ agentId: "agent-a", capability: "research", testId: "contract", outcome: "passed", evidenceRef: "run-1" });
+test("operator revocation is auditable and returned records are defensive copies", async () => {
+  const store = new CapabilityAttestationRegistry([{
+    capability: "research", testId: "contract", run: () => "local://research/pass"
+  }]);
+  await store.runApprovedContractTest("agent-a", "research", "contract");
   const returned = store.list("agent-a");
   returned[0].status = "revoked";
   assert.deepEqual(store.getVerifiedCapabilities("agent-a"), ["research"]);
@@ -56,11 +59,11 @@ test("operator revocation is auditable and cannot be undone by mutating returned
   assert.equal(store.auditLog().at(-1)?.actor, "operator");
 });
 
-test("unknown capabilities and invalid TTL are rejected", () => {
-  assert.throws(() => new CapabilityAttestationRegistry([{ capability: "coding", testIds: [] }]), /at least one/i);
+test("unknown contracts, empty evidence and invalid TTL are rejected or fail closed", async () => {
+  assert.throws(() => new CapabilityAttestationRegistry([{ capability: "coding", testId: "", run: () => "x" }]), /unique non-empty/i);
   assert.throws(() => new CapabilityAttestationRegistry([], 0), /TTL/i);
-  const store = new CapabilityAttestationRegistry([{ capability: "coding", testIds: ["contract"] }]);
-  assert.throws(() => store.recordContractTest({
-    agentId: "", capability: "coding", testId: "contract", outcome: "passed", evidenceRef: "run"
-  }), /required/i);
+  const store = new CapabilityAttestationRegistry([{ capability: "coding", testId: "contract", run: () => "" }]);
+  assert.equal(await store.runApprovedContractTest("agent-a", "coding", "contract"), null);
+  await assert.rejects(store.runApprovedContractTest("", "coding", "contract"), /required/i);
+  assert.deepEqual(store.getVerifiedCapabilities("agent-a"), []);
 });
