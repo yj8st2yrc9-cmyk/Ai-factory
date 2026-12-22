@@ -101,7 +101,7 @@ export function createFirecrawlAdapter(options: FirecrawlAdapterOptions): Provid
       ]
     },
     invokeTool: async (input: AdapterInput) => {
-      if (!configured) throw new Error("Configure FIRECRAWL_API_KEY or explicitly enable FIRECRAWL_KEYLESS_ENABLED.");
+      if (!configured) throw new Error("Firecrawl is not configured. Set FIRECRAWL_API_KEY or explicitly enable FIRECRAWL_KEYLESS_ENABLED.");
       const request = normalizeFirecrawlRequest(input.context);
       const endpoint = request.operation === "search" ? "/search" : "/scrape";
       const response = await fetcher(API_BASE + endpoint, {
