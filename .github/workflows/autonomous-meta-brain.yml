@@ -44,7 +44,7 @@ jobs:
         with:
           ref: feature/universal-collaboration-architecture
           fetch-depth: 0
-          persist-credentials: true
+          persist-credentials: false
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -60,6 +60,7 @@ jobs:
       - name: Run bounded multi-agent development loop
         env:
           EFFECTORY_BASE_BRANCH: feature/universal-collaboration-architecture
+          EFFECTORY_GITHUB_TOKEN: ${{ github.token }}
           EFFECTORY_AUTONOMY_MAX_MINUTES: ${{ inputs.max_minutes }}
           EFFECTORY_AUTONOMY_MAX_ITERATIONS: ${{ inputs.max_iterations }}
           EFFECTORY_ZERO_COST_AGENT_IDS: ${{ vars.EFFECTORY_ZERO_COST_AGENT_IDS }}

@@ -27,9 +27,31 @@ const deadline = Date.now() + MAX_RUNTIME_MINUTES * 60_000;
 function git(args: string[], options: { input?: string } = {}) {
   return execFileSync("git", args, { encoding: "utf8", stdio: options.input === undefined ? ["ignore", "pipe", "pipe"] : ["pipe", "pipe", "pipe"], ...options });
 }
+function validationEnvironment(): NodeJS.ProcessEnv {
+  const env = { ...process.env };
+  for (const name of [
+    "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GOOGLE_API_KEY", "XAI_API_KEY",
+    "EFFECTORY_GITHUB_TOKEN", "GITHUB_TOKEN", "CLOUDFLARE_API_TOKEN"
+  ]) delete env[name];
+  return env;
+}
 function run(command: string, args: string[]) {
   const remaining = Math.max(10_000, deadline - Date.now());
-  execFileSync(command, args, { stdio: "inherit", timeout: remaining });
+  execFileSync(command, args, { stdio: "inherit", timeout: remaining, env: validationEnvironment() });
+}
+function pushBranch(): void {
+  const token = process.env.EFFECTORY_GITHUB_TOKEN;
+  if (!token) throw new Error("Missing short-lived GitHub Actions token; refusing to push.");
+  const authorization = "AUTHORIZATION: basic " + Buffer.from("x-access-token:" + token).toString("base64");
+  execFileSync("git", ["push", "origin", BRANCH], {
+    stdio: "inherit",
+    env: {
+      ...process.env,
+      GIT_CONFIG_COUNT: "1",
+      GIT_CONFIG_KEY_0: "http.https://github.com/.extraheader",
+      GIT_CONFIG_VALUE_0: authorization
+    }
+  });
 }
 function pendingTasks(): BacklogTask[] {
   const text = readFileSync(BACKLOG, "utf8");
@@ -202,7 +224,7 @@ async function main() {
         if (!allowed || path.startsWith("src/finance/")) throw new Error("Blocked staged path: " + path);
       }
       git(["commit", "-m", "Effectory: complete " + task.id + " through collaborative Meta Brain"]);
-      git(["push", "origin", BRANCH]);
+      pushBranch();
       completed++;
       console.log("Completed, validated and pushed " + task.id + ". Successful iterations: " + completed + ".");
     } catch (error) {
