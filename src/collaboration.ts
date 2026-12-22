@@ -29,9 +29,8 @@ const signals: Array<{ capability: string; terms: string[] }> = [
 const prefixTerms = new Set(["svilupp", "automatizz", "vulnerabil", "valut", "implement"]);
 
 function matchesTerm(normalized: string, term: string): boolean {
-  const escaped = term.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&");
-  const suffix = prefixTerms.has(term) ? "[\\\\p{L}\\\\p{N}_]*" : "";
-  return new RegExp("(^|[^\\\\p{L}\\\\p{N}_])" + escaped + suffix + "(?=$|[^\\\\p{L}\\\\p{N}_])", "iu").test(normalized);
+  const suffix = prefixTerms.has(term) ? "[\\p{L}\\p{N}_]*" : "";
+  return new RegExp("(^|[^\\p{L}\\p{N}_])" + term + suffix + "(?=$|[^\\p{L}\\p{N}_])", "iu").test(normalized);
 }
 
 function inferCapabilities(request: string): string[] {
