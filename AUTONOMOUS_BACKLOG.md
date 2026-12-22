@@ -216,4 +216,5 @@ Each item must pass independent multi-agent generation, peer review, cross-impro
 - Material changes affect only the in-memory preview; the original asset is not rewritten or exported as modified GLB.
 - Added source-level contract tests for file bounds, local-only dependency resolution, UI wiring and resource cleanup. Added them to the standard Effectory test suite.
 - No server upload, remote asset URL, hosted API, cloud compute, GPU rental, paid service or deployment configured. The background worker does not claim GLTF import or Three.js render jobs.
+- CI #519 (`51086772126`) passed Typecheck, Build and the complete standard test suite for commit `6d38642d06e8a11a7c60a67a049661f82e3d0d40`. This verifies the Effectory core and static workspace contract tests, not installation/build of the isolated Three.js workspace or loading a real GLB/GLTF file.
 - Remaining: CI verification, build/install the isolated 3D workspace on a real host, validate representative GLB and GLTF+BIN+texture files, test WebGL on target mobile devices, and measure load-time/memory behavior before adjusting limits.
