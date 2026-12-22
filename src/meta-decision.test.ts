@@ -57,7 +57,7 @@ test("a URL without an explicit uncertainty label cannot satisfy the evidence ga
   const decision = decideMeta([candidate], { originalRequest: request, acceptanceCriteria: criteria });
   assert.equal(decision.status, "no_valid_candidate");
   assert.equal(decision.assessments[0].accepted, false);
-  assert.equal(decision.assessments[0].evidenceTransparency, 1);
+  assert.equal(decision.assessments[0].dimensions.evidenceTransparency, 1);
   assert.match(decision.assessments[0].limitations.join(" "), /does not declare|non dichiara|non verificat/i);
 });
 
