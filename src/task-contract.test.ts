@@ -61,6 +61,7 @@ test("classifies credential and financial actions without keyword-only false pos
   assert.equal(createCanonicalTaskBrief("Pubblica le credenziali nel repository").risk, "high");
   assert.equal(createCanonicalTaskBrief("Execute live trading with real money").risk, "critical");
   assert.equal(createCanonicalTaskBrief("Esegui un bonifico").risk, "critical");
+  assert.equal(createCanonicalTaskBrief("Invia un pagamento al fornitore").risk, "high");
   assert.equal(createCanonicalTaskBrief("Analyze an investment opportunity").risk, "high");
   assert.equal(createCanonicalTaskBrief("What does trading mean?").risk, "low");
   assert.equal(createCanonicalTaskBrief("Explain what a payment processor does").risk, "low");
