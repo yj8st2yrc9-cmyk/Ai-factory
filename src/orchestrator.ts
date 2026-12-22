@@ -2,7 +2,7 @@ import { getAgent } from "./providers.js";
 import { config } from "./config.js";
 import { selectParticipants } from "./collaboration.js";
 import { createArtifact, decideMeta, parsePeerReviewResult } from "./meta-decision.js";
-import type { AgentId, AgentResult } from "./types.js";
+import type { Agent, AgentId, AgentResult } from "./types.js";
 import { createCanonicalTaskBrief, renderCanonicalTaskBrief } from "./task-contract.js";
 import type { TaskRisk } from "./task-contract.js";
 import { listUniversalRegistry, universalRegistry } from "./registry.js";
@@ -12,8 +12,8 @@ import { getTaskStore } from "./task-store.js";
 import { validateArtifactSet } from "./validation.js";
 import { verifyEvidenceReferences } from "./evidence.js";
 
-async function runOne(id: AgentId, prompt: string, phase: NonNullable<AgentResult["phase"]>): Promise<AgentResult> {
-  const agent = getAgent(id);
+export async function runOne(id: AgentId, prompt: string, phase: NonNullable<AgentResult["phase"]>, agentOverride?: Agent, timeoutMs = config.timeoutMs): Promise<AgentResult> {
+  const agent = agentOverride ?? getAgent(id);
   if (!agent) return { agent: id, provider: id, status: "error", phase, error: "Unknown agent" };
 
   const execute = phase === "generation" ? agent.run : phase === "review" ? agent.review : agent.improve;
@@ -25,18 +25,28 @@ async function runOne(id: AgentId, prompt: string, phase: NonNullable<AgentResul
   }
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), config.timeoutMs);
+  let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
   const started = Date.now();
   try {
-    const content = await execute.call(agent, prompt, controller.signal);
+    const timeout = new Promise<never>((_, reject) => {
+      timeoutHandle = setTimeout(() => {
+        controller.abort();
+        const error = new Error(`Provider timed out after ${timeoutMs}ms`);
+        error.name = "AgentTimeoutError";
+        reject(error);
+      }, timeoutMs);
+    });
+    const content = await Promise.race([execute.call(agent, prompt, controller.signal), timeout]);
     return { agent: id, provider: agent.label, status: "ok", phase, content, durationMs: Date.now() - started };
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown provider error";
-    const status = /429|quota|rate.?limit|resource_exhausted|insufficient_quota/i.test(message)
-      ? "quota_exhausted" as const : "error" as const;
+    const status = error instanceof Error && error.name === "AgentTimeoutError"
+      ? "timed_out" as const
+      : /429|quota|rate.?limit|resource_exhausted|insufficient_quota/i.test(message)
+        ? "quota_exhausted" as const : "error" as const;
     return { agent: id, provider: agent.label, status, phase, error: message, durationMs: Date.now() - started };
   } finally {
-    clearTimeout(timer);
+    if (timeoutHandle) clearTimeout(timeoutHandle);
   }
 }
 
