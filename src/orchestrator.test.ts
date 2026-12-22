@@ -196,3 +196,26 @@ test("orchestrator returns generated outputs and reports event persistence failu
   assert.equal(events.some(event => event.type === "generation_results_recorded"), false);
   assert.equal(events.some(event => event.type === "task_failed"), false);
 });
+
+test("orchestrator passes recorded generation performance into participant selection", async () => {
+  const store = new InMemoryTaskStore();
+  await store.appendEvent({
+    taskId: "historical-task",
+    type: "generation_results_recorded",
+    payload: { results: [
+      { agent: "agent-history", status: "ok", phase: "generation", durationMs: 240 }
+    ] }
+  });
+  let observedHistory: Record<string, { attempts: number; successes: number; successRate: number; meanLatencyMs?: number }> | undefined;
+  const result = await orchestrate("Implement and verify a TypeScript feature", undefined, true, {
+    taskStore: store,
+    selectParticipants: (_request, _requested, history) => {
+      observedHistory = history;
+      return { requiredCapabilities: ["reasoning", "coding"], participants: [] };
+    }
+  });
+  assert.equal(observedHistory?.["agent-history"].attempts, 1);
+  assert.equal(observedHistory?.["agent-history"].successRate, 1);
+  assert.equal(observedHistory?.["agent-history"].meanLatencyMs, 240);
+  assert.equal(result.results.length, 0);
+});
