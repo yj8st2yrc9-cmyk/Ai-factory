@@ -29,3 +29,7 @@ Each item must pass independent multi-agent generation, peer review, cross-impro
   - Verified: registration snapshots descriptor fields, nested arrays and adapter methods; get/list return defensive copies. Regression test covers mutation attempts.
   - Verified CI: runs 50972115688, 50972128899 and 50972139323 all completed successfully (typecheck, build and tests).
 - [ ] MB-11 :: Make participant eligibility use the same zero-cost evidence rules as the universal registry; reject mismatched evidence even when an ID is allowlisted and the cost status appears free. Extend the audit to explicit identity attestation, operation grants and runtime availability without treating configured credentials as proof of provider health.
+  - Verified subtask: participant selection now requires matching cost status/evidence pairs (`free_verified` + `provider_documentation`, or `operator_attested_zero_cost` + `operator_allowlist`) and the explicit zero-cost allowlist. Regression test rejects mismatched evidence.
+  - Test correction: assertion now locates the tested participant by `agentId`, avoiding dependence on participant ordering.
+  - Verified CI: run 50972701402 completed successfully for commit `64e500476d579b1a4124aa070148b6aa48702d08` (typecheck-and-build).
+  - Remaining: distinguish declared from verified capabilities; add explicit operation grants and honest adapter identity/registration status; model runtime availability without treating API-key presence as health.
