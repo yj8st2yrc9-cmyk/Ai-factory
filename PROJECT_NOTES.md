@@ -274,3 +274,33 @@ Compatibility caveats: social labels "GPT-6.3 Astra" and "Claude Fable 5.2" are 
 
 Status: documentation only. No VPS, provider accounts or credentials supplied; no listed repository has been installed or connected yet. No deploy and no main-branch modification.
 
+
+
+## Anthropic + MCP foundation toolkit — 2026-12-22
+
+Owner supplied a collection described as “7 free repos from the team behind Claude”. Saved as a separate research collection alongside the existing 20-tool / five-category toolkit. The supplied GitHub identifiers are truncated in the original message; canonical repo names below are recorded from the visible identifiers and must be checked against official GitHub sources before installation.
+
+1. **Claude Code** — `anthropics/claude-code`: official Claude Code repository; owner says it includes plugins and examples suitable for selective reuse.
+2. **Claude Agent SDK Python** — `anthropics/claude-agent-sdk-python`: build agents on the Claude Code agent harness using Python.
+3. **Claude Agent SDK TypeScript** — `anthropics/claude-agent-sdk-typescript`: TypeScript/Node agent SDK; first candidate to evaluate against Effectory's Node.js >=22 core.
+4. **Claude Code Action** — `anthropics/claude-code-action`: GitHub Action for Claude-assisted PR/issue workflows; keep disabled pending permission and branch-protection review.
+5. **Claude Code Security Review** — `anthropics/claude-code-security-review`: GitHub Action for PR security review; supplementary reviewer, not a substitute for tests or other security controls.
+6. **Claude Cookbooks** — `anthropics/claude-cookbooks`: notebooks/examples for tool use, agents, RAG and evaluations; reference material, not a production dependency.
+7. **MCP Servers** — `modelcontextprotocol/servers`: reference MCP servers for capabilities such as files, git, fetch and memory; review and enable each server/tool independently.
+
+### Integration decisions
+- Treat the seven as a separate **Anthropic & MCP foundation** category; do not count them as seven running agents.
+- Compare TypeScript and Python SDKs; do not install both by default. TypeScript is the first evaluation candidate because Effectory's core is Node.js >=22. Python remains a possible isolated specialist worker.
+- Claude Code Action and Security Review are GitHub workflow integrations, not always-on Meta Brain services. Any activation requires narrow permissions, protected branches, explicit review gates and owner approval.
+- MCP servers are executable tools with access boundaries. Default to read-only, allowlisted paths/repositories and task-specific write approval.
+- Cookbooks are for selective learning and adaptation; inspect license, dependencies and provenance.
+- Verify canonical URLs, licenses, maintenance, releases, security advisories, provider/model requirements, cost and quotas before adoption.
+- Owner's descriptions are preserved as supplied, not treated as verified technical guarantees.
+
+### Combined toolkit status
+- Existing toolkit: 20 tools across Agent Control, Browser & Computer Automation, Design & Development, Video & Image Creation, and Ship & Distribute.
+- Additional foundation set: 7 Claude/Anthropic/MCP repositories.
+- Total discovery backlog: 27 repository/tool references, not 27 installed tools or active agents.
+- No installation, clone, runtime connection, GitHub Action activation, API call, paid spend or deployment is implied by these notes.
+- Detailed decision matrix and phased sequence: `docs/AGENT_TOOLKIT_INTEGRATION_PLAN.md`.
+
