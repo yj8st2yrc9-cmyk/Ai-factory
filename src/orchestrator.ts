@@ -4,6 +4,9 @@ import { selectParticipants } from "./collaboration.js";
 import { createArtifact, decideMeta } from "./meta-decision.js";
 import type { AgentId, AgentResult } from "./types.js";
 import { createCanonicalTaskBrief, renderCanonicalTaskBrief } from "./task-contract.js";
+import { listUniversalRegistry, universalRegistry } from "./registry.js";
+import { discoverToolRequirements } from "./tool-discovery.js";
+import type { RegistryDecision } from "./universal-registry.js";
 
 async function runOne(id: AgentId, prompt: string, phase: AgentResult["phase"]): Promise<AgentResult> {
   const agent = getAgent(id);
@@ -31,6 +34,34 @@ function successful(results: AgentResult[]): (AgentResult & { content: string })
   );
 }
 
+
+interface ToolSelectionRecord {
+  id: string;
+  name: string;
+  matchedCapabilities: string[];
+  decision: RegistryDecision;
+  reason: string;
+}
+function selectToolProviders(requirements: Array<{ capability: string; reason: string }>): ToolSelectionRecord[] {
+  return listUniversalRegistry().filter(entry => entry.kind === "tool_provider").map(entry => {
+    const matchedCapabilities = requirements.filter(item => entry.capabilities.includes(item.capability)).map(item => item.capability);
+    if (!matchedCapabilities.length) {
+      return { id: entry.id, name: entry.name, matchedCapabilities, decision: "not_relevant" as const, reason: "Nessuna capability richiesta da questo incarico." };
+    }
+    const checks = matchedCapabilities.map(capability =>
+      universalRegistry.select({ capabilities: [capability], operation: "invoke_tool" }).find(item => item.id === entry.id)
+    ).filter((item): item is NonNullable<typeof item> => Boolean(item));
+    const eligible = checks.filter(item => item.decision === "selected" || item.decision === "availability_unknown");
+    if (eligible.length) {
+      const decision = eligible.some(item => item.decision === "selected") ? "selected" : "availability_unknown";
+      return { id: entry.id, name: entry.name, matchedCapabilities, decision, reason: eligible.map(item => item.reason).join(" ") };
+    }
+    const priority: RegistryDecision[] = ["quota_exhausted", "unavailable", "blocked_cost_policy", "not_configured", "disabled", "unsupported_operation", "not_relevant"];
+    const chosen = priority.map(status => checks.find(item => item.decision === status)).find(Boolean);
+    return { id: entry.id, name: entry.name, matchedCapabilities, decision: chosen?.decision ?? "not_relevant", reason: chosen?.reason ?? "Provider non selezionabile." };
+  });
+}
+
 export async function orchestrate(message: string, selected?: AgentId[], synthesize = true) {
   const selection = selectParticipants(message, selected);
   const participants = selection.participants;
@@ -47,8 +78,24 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
     `REQUIRED CAPABILITIES: ${selection.requiredCapabilities.join(", ")}`
   ].join("\n\n");
 
-  // Phase 1: independent generation. Every eligible provider gets the same brief.
-  const results = await Promise.all(eligibleIds.map(id => runOne(id, taskBrief, "generation")));
+  // Phase 1: model agents and relevant tool providers work in parallel.
+  const toolRequirements = discoverToolRequirements(message);
+  const toolSelection = selectToolProviders(toolRequirements);
+  const toolResultsPromise = Promise.all(toolSelection.map(async item => {
+    if (item.decision !== "selected" && item.decision !== "availability_unknown") {
+      return { id: item.id, name: item.name, matchedCapabilities: item.matchedCapabilities, status: "not_invoked" as const, reason: item.reason };
+    }
+    const result = await universalRegistry.execute(item.id, "invoke_tool", {
+      taskId: canonicalBrief.taskId,
+      prompt: taskBrief,
+      context: { requiredCapabilities: item.matchedCapabilities }
+    });
+    return { id: item.id, name: item.name, matchedCapabilities: item.matchedCapabilities, ...result };
+  }));
+  const [results, toolResults] = await Promise.all([
+    Promise.all(eligibleIds.map(id => runOne(id, taskBrief, "generation"))),
+    toolResultsPromise
+  ]);
   const proposals = successful(results);
 
   // Phase 2: reciprocal peer review begins only after all independent proposals finish.
@@ -64,7 +111,8 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
       "Explain disagreements with reasons. Do not defer to provider reputation or majority opinion.",
       `ACCEPTANCE CRITERIA:\n${canonicalBrief.acceptanceCriteria.map((item, index) => `${index + 1}. ${item}`).join("\n")}`,
       `ORIGINAL USER REQUEST:\n${message}`,
-      ...others.map(proposal => `PROPOSAL FROM ${proposal.provider}:\n${proposal.content}`)
+      ...others.map(proposal => `PROPOSAL FROM ${proposal.provider}:\n${proposal.content}`),
+      ...toolResults.filter(item => item.status === "success").map(item => `TOOL OUTPUT FROM ${item.name}:\n${item.output.content}`)
     ].join("\n\n---\n\n");
     return runOne(reviewer.agent, reviewBrief, "review");
   }));
@@ -87,7 +135,8 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
       `ACCEPTANCE CRITERIA:\n${canonicalBrief.acceptanceCriteria.map((item, index) => `${index + 1}. ${item}`).join("\n")}`,
       `ORIGINAL USER REQUEST:\n${message}`,
       `YOUR ORIGINAL PROPOSAL:\n${proposal.content}`,
-      ...peerFeedback.map(review => `PEER REVIEW FROM ${review.provider}:\n${review.content}`)
+      ...peerFeedback.map(review => `PEER REVIEW FROM ${review.provider}:\n${review.content}`),
+      ...toolResults.filter(item => item.status === "success").map(item => `TOOL OUTPUT FROM ${item.name}:\n${item.output.content}`)
     ].join("\n\n---\n\n");
     return runOne(proposal.agent, improvementBrief, "improvement").then(result => ({ result, parentId: ownArtifact?.id }));
   }));
@@ -131,10 +180,23 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
         ].join("\n")
       : artifacts.map(item => `## ${item.agent} — ${item.phase}\n${item.content}`).join("\n\n");
 
+  const toolSummary = !toolRequirements.length
+    ? "Nessuna capability di tool specializzato richiesta dal task."
+    : !toolSelection.length
+      ? "Nessun tool provider registrato per: " + toolRequirements.map(item => item.capability).join(", ")
+      : toolSelection.map(item => {
+          const execution = toolResults.find(result => result.id === item.id);
+          return "- " + item.name + " [" + item.decision + "]: " + (execution?.status === "success" ? execution.output.content : execution?.reason ?? item.reason);
+        }).join("\n");
+  const finalAnswer = answer + "\n\n## Tool providers\n" + toolSummary;
+
   return {
-    answer,
+    answer: finalAnswer,
     requiredCapabilities: selection.requiredCapabilities,
     participants,
+    toolRequirements,
+    toolSelection,
+    toolResults,
     results,
     reviews: reviewResults.filter((item): item is AgentResult => item !== null),
     improvements: improvementResults.filter((item): item is { result: AgentResult; parentId: string | undefined } => item !== null).map(item => item.result),
