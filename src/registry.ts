@@ -53,7 +53,9 @@ for (const profile of profiles) {
       transport: executableAdapterExists ? "http_api" : "none",
       costStatus: allowlisted ? "operator_attested_zero_cost" : "unknown",
       costEvidence: allowlisted ? "operator_allowlist" : "unknown",
-      configured, enabled: true, availability: "unknown", sideEffectClass: "read_only",
+      configured, enabled: true, availability: "unknown",
+      operationGrants: executableAdapter ? ["generate", "review", "improve"] : [],
+      sideEffectClass: "read_only",
       dataRegion: "Provider-dependent; not verified by Effectory.",
       retention: "Provider-specific; not verified by Effectory.",
       policyNotes: [
@@ -92,8 +94,8 @@ export function registerUniversalAdapter(adapter: ProviderAdapter): void {
     label: adapter.descriptor.name,
     isConfigured: () => adapter.descriptor.configured && adapter.descriptor.enabled,
     run: invoke(adapter.generate),
-    ...(adapter.review ? { review: invoke(adapter.review) } : {}),
-    ...(adapter.improve ? { improve: invoke(adapter.improve) } : {})
+    ...(adapter.review && adapter.descriptor.operationGrants?.includes("review") ? { review: invoke(adapter.review) } : {}),
+    ...(adapter.improve && adapter.descriptor.operationGrants?.includes("improve") ? { improve: invoke(adapter.improve) } : {})
   });
   registerAgentProfile({
     id,
@@ -107,6 +109,9 @@ export function registerUniversalAdapter(adapter: ProviderAdapter): void {
 export function listUniversalRegistry() {
   return universalRegistry.list().map(entry => ({
     ...entry,
+    declaredCapabilities: [...entry.capabilities],
+    verifiedCapabilities: [...(entry.verifiedCapabilities ?? [])],
+    grantedOperations: universalRegistry.grantedOperations(entry.id),
     supportedOperations: universalRegistry.supportedOperations(entry.id)
   }));
 }
