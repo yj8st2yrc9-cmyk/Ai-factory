@@ -241,3 +241,31 @@ test("orchestrator persists versioned checkpoints at start, after generation, an
   assert.equal(checkpoints[2].status, "completed");
   assert.equal(checkpoints[2].pendingSteps.length, 0);
 });
+
+
+test("orchestrator routes generation through the gateway and records the actual assigned provider", async () => {
+  const store = new InMemoryTaskStore();
+  const calls: Array<{ providerIds?: string[]; operation: string }> = [];
+  const gateway = {
+    async execute(request: { taskId: string; prompt: string; operation: "generate" | "review" | "improve"; allowedProviderIds?: string[] }) {
+      calls.push({ providerIds: request.allowedProviderIds, operation: request.operation });
+      return { status: "success" as const, providerId: request.allowedProviderIds?.[0] ?? "unknown",
+        output: { content: "## Evidence\nGateway evidence.\n## Assumptions\nNone.\n## Risks\nNone.\n## Validation\nNot run." },
+        attempts: [{ providerId: request.allowedProviderIds?.[0] ?? "unknown", status: "success" }] };
+    }
+  };
+  const result = await orchestrate("Implement and verify a TypeScript feature", ["agent-one"], false, {
+    taskStore: store, agentGateway: gateway as any,
+    selectParticipants: () => ({ requiredCapabilities: ["reasoning", "coding"], participants: [{
+      agentId: "agent-one", provider: "agent-one", capabilities: ["reasoning", "coding"],
+      declaredCapabilities: ["reasoning", "coding"], verifiedCapabilities: [],
+      matchedCapabilities: ["coding"], decision: "selected" as const, reason: "gateway integration test"
+    }] })
+  });
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0], { providerIds: ["agent-one"], operation: "generate" });
+  assert.equal(result.results[0]?.agent, "agent-one");
+  assert.equal(result.results[0]?.status, "ok");
+  const events = await store.getEvents(result.taskId);
+  assert.equal(events.some(event => event.type === "generation_results_recorded"), true);
+});
