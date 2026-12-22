@@ -45,6 +45,15 @@ test("approved Firecrawl local input contracts attest only the capabilities they
   );
 });
 
+test("Firecrawl OSINT search contract attests only public-source research input", async () => {
+  const result = await runCapabilityContractTest("firecrawl", "osint-research", "firecrawl.osint-search.input-contract.v1");
+  assert.equal(result?.evidenceRef, "local://contracts/firecrawl/osint-search/input-v1");
+  assert.deepEqual(
+    (await import("./registry.js")).listUniversalRegistry().find(entry => entry.id === "firecrawl")?.verifiedCapabilities,
+    ["osint-research", "web-scrape", "web-search"]
+  );
+});
+
 test("operator revocation removes a locally attested Firecrawl capability", async () => {
   assert.equal(revokeCapabilityAttestation("firecrawl", "web-search", "operator-test-revocation"), true);
   assert.deepEqual(
