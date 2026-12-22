@@ -110,3 +110,11 @@ The 11 external repositories requested for review are tracked in `integrations/e
 - Passing local contract tests create time-bounded system attestations. Failed tests invalidate current evidence; explicit operator revocation is recorded in an audit log.
 - This verifies a bounded local adapter contract only. It does not prove provider identity, model quality, factual reliability, or external service availability.
 - No external provider calls, paid APIs, credentials or quota are used by the tests.
+
+
+### MB-12 hardening — trusted evidence boundary
+- Removed caller-supplied pass/fail outcomes and evidence references from the attestation API.
+- Attestations are created only after an allowlisted, source-controlled local contract runner executes and returns a non-empty evidence reference.
+- A failed runner revokes current evidence and records a failure event. No external provider calls or paid quota are permitted in production contract runners.
+- Registry listings source verified capabilities from the attestation store. The production store currently has no approved runners, so it correctly reports no verified capabilities.
+- This remains local adapter-contract evidence, not proof of provider identity, model quality, or external runtime health.
