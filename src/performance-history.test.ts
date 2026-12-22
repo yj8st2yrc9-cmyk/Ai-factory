@@ -68,3 +68,16 @@ test("performance history bounds the number of tasks inspected", async () => {
   assert.equal(history.tasksAnalyzed, 1);
   assert.equal(Object.keys(history.byAgent).length, 1);
 });
+
+test("performance history is withheld from scoring until three attempts exist", async () => {
+  const { performanceEvidenceForScoring } = await import("./performance-history.js");
+  assert.equal(performanceEvidenceForScoring(undefined), undefined);
+  assert.equal(performanceEvidenceForScoring({
+    agentId: "alpha", attempts: 2, successes: 2, failures: 0,
+    successRate: 1, meanLatencyMs: 10, latencySamples: 2, lastObservedAt: "2026-12-22T00:00:00.000Z"
+  }), undefined);
+  assert.deepEqual(performanceEvidenceForScoring({
+    agentId: "alpha", attempts: 3, successes: 2, failures: 1,
+    successRate: 2 / 3, meanLatencyMs: 20, latencySamples: 2, lastObservedAt: "2026-12-22T00:00:00.000Z"
+  }), { successRate: 2 / 3, meanLatencyMs: 20 });
+});
