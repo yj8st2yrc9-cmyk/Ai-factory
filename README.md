@@ -55,7 +55,7 @@ The scheduled development worker uses:
 - Cloudflare Workers AI on its Workers Free allocation as an independent peer reviewer.
 - GitHub Actions on GitHub Free as a bounded cloud runner (four runs per day, 10-minute maximum per run).
 
-It pushes validated changes only to `feature/neural-core-v1`; it never merges to `main` or deploys production. It stops if either model is unconfigured or its free quota is unavailable. It does not fall back to paid APIs.
+It pushes validated changes only to `feature/neural-core-v1-synced`; it never merges to `main` or deploys production. It stops if either model is unconfigured or its free quota is unavailable. It does not fall back to paid APIs.
 
 Read [COST_POLICY.md](COST_POLICY.md) before enabling it. Configure repository secrets `GEMINI_API_KEY` and `CLOUDFLARE_API_TOKEN`, repository variable `CLOUDFLARE_ACCOUNT_ID`, and set `EFFECTORY_AUTONOMY_ENABLED=true`. Optional model variables: `GEMINI_MODEL` and `CLOUDFLARE_REVIEW_MODEL`.
 
