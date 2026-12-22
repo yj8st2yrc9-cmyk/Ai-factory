@@ -22,5 +22,5 @@ Effectory must not create charges, subscriptions, paid API usage, or automatic u
 - Gemini free API: primary implementation agent.
 - Cloudflare Workers AI free allocation: independent peer reviewer.
 - GitHub Actions: scheduled ephemeral runner; four runs per day, 10-minute maximum per run.
-- Git branch: all autonomous changes go only to `feature/neural-core-v1`; never merge to `main`.
+- Git branch: all autonomous changes go only to `feature/neural-core-v1-synced`; never merge to `main`.
 - Tests: typecheck and build must pass before a commit is pushed.
