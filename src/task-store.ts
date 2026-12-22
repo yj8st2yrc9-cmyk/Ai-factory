@@ -177,6 +177,7 @@ export class JsonlTaskStore extends BaseTaskStore {
     await this.ensureLoaded();
     const handle = await open(this.filePath, "a", 0o600);
     try {
+      await handle.chmod(0o600);
       await handle.writeFile(JSON.stringify(record) + "\n", "utf8");
       await handle.sync();
     } finally {
