@@ -8,9 +8,13 @@
     "dev": "tsx watch src/server.ts",
     "start": "node dist/server.js",
     "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "tsx --test src/auth.test.ts src/meta-decision.test.ts src/task-contract.test.ts src/universal-registry.test.ts src/tool-discovery.test.ts src/task-store.test.ts src/validation.test.ts src/finance/paper-ledger.test.ts",
+    "autonomous": "node dist/autonomous-runner.js"
   },
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "dependencies": {
     "dotenv": "^16.4.7",
     "fastify": "^5.2.1"

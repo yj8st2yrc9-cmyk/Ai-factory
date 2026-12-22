@@ -7,7 +7,7 @@ for (const name of required) {
   if (!process.env[name]) throw new Error(`Missing required free-tier secret/config: ${name}`);
 }
 const repo = process.env.GITHUB_REPOSITORY;
-const base = process.env.EFFECTORY_BASE_BRANCH || "feature/neural-core-v1-synced";
+const base = process.env.EFFECTORY_BASE_BRANCH || "feature/universal-collaboration-architecture";
 if (!repo) throw new Error("GITHUB_REPOSITORY is unavailable");
 
 function git(args, options = {}) {

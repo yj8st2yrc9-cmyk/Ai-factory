@@ -1,26 +1,30 @@
-# Effectory zero-cost policy
+# Effectory cost and quota policy
 
-Effectory must not create charges, subscriptions, paid API usage, or automatic upgrades.
+## Default rule
+Zero additional spend. Paid fallback, automatic top-ups, paid model routing and billing upgrades are prohibited.
 
-## Allowed free services
-- GitHub Free private repository and included GitHub Actions minutes.
-- Gemini Developer API only on its no-cost tier and only while its free quota is available.
-- Cloudflare Workers AI only on the Workers Free allocation (currently 10,000 Neurons/day).
-- Free/open-source software and local deterministic logic.
+## Provider authorization
+- A provider API key being present does not authorize execution.
+- A provider must have a real adapter, be configured, be relevant to the task, support the requested operation and be explicitly listed in `EFFECTORY_ZERO_COST_AGENT_IDS`.
+- The allowlist is an operator attestation, not provider-verified proof of free pricing or remaining quota.
+- Providers with unknown or paid cost status remain blocked.
+- Quota exhaustion is recorded explicitly; other eligible providers may continue, but the exhausted provider is never reported as a participant for the failed operation.
 
-## Hard rules
-- Never configure paid billing or automatic top-ups.
-- Never fall back to a paid model or paid provider.
-- If a free quota is exhausted, stop and wait for its reset; do not retry aggressively.
-- Keep Actions runs bounded and infrequent to stay within the GitHub Free monthly allowance.
-- Do not use paid OpenAI or Anthropic API calls in the autonomous runtime.
-- ChatGPT and Claude consumer subscriptions are not API credentials and must not be automated as a workaround.
-- Keep the repository private. Do not make it public to obtain free CI minutes.
-- If a provider changes its free tier, disable it until the zero-cost status is re-verified.
+## Current autonomous worker
+- The Gemini/Cloudflare script is a legacy sequential two-provider prototype, not the universal Meta Brain.
+- Its workflow has no schedule and is manual-dispatch only.
+- It remains disabled unless `EFFECTORY_LEGACY_WORKER_ENABLED=true` is set as a repository variable.
+- If deliberately enabled, it writes only to `feature/universal-collaboration-architecture`.
+- Do not use it as evidence that all configured agents collaborate in parallel.
 
-## Current autonomous design
-- Gemini free API: primary implementation agent.
-- Cloudflare Workers AI free allocation: independent peer reviewer.
-- GitHub Actions: scheduled ephemeral runner; four runs per day, 10-minute maximum per run.
-- Git branch: all autonomous changes go only to `feature/neural-core-v1-synced`; never merge to `main`.
-- Tests: typecheck and build must pass before a commit is pushed.
+## API safety
+- `POST /api/plan` and `POST /api/chat` require a server-only `EFFECTORY_API_TOKEN`.
+- If the token is not configured, protected endpoints fail closed with HTTP 503.
+- The server binds to localhost by default; remote hosting must explicitly set `HOST=0.0.0.0` and configure the token in a secret store.
+- Never put API tokens or provider keys in browser code, repository files, task prompts or logs.
+
+## Scope
+- No automatic merge to `main`.
+- No production deployment.
+- No changes to Streetize.
+- No live financial operations; the finance module remains paper-ledger scaffolding.
