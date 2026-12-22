@@ -42,9 +42,9 @@ const SECRET_FIELD = /(api.?key|password|secret|access.?token|refresh.?token|aut
 
 function redactString(value: string): string {
   return value
-    .replace(/(api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret|authorization)\s*[:=]\s*["']?[^"'\\s,;]+/gi, "$1=[REDACTED]")
-    .replace(/\\bBearer\\s+[A-Za-z0-9._~+\\/-]+=*/gi, "Bearer [REDACTED]")
-    .replace(/\\bsk-[A-Za-z0-9]{12,}\\b/g, "[REDACTED_KEY]");
+    .replace(/(api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret|authorization)\s*[:=]\s*["']?[^"'\s,;]+/gi, "$1=[REDACTED]")
+    .replace(/\bBearer\s+[A-Za-z0-9._~+\/-]+=*/gi, "Bearer [REDACTED]")
+    .replace(/\bsk-[A-Za-z0-9]{12,}\b/g, "[REDACTED_KEY]");
 }
 
 function sanitize(value: unknown, key = ""): unknown {
@@ -161,7 +161,7 @@ export class JsonlTaskStore extends BaseTaskStore {
     await mkdir(dirname(this.filePath), { recursive: true, mode: 0o700 });
     try {
       const raw = await readFile(this.filePath, "utf8");
-      const lines = raw.split(/\\r?\\n/).filter(Boolean);
+      const lines = raw.split(/\r?\n/).filter(Boolean);
       const records = lines.map((line, index) => {
         try { return JSON.parse(line) as TaskEventRecord; }
         catch { throw new Error("Invalid task event JSON at line " + (index + 1)); }
@@ -177,7 +177,7 @@ export class JsonlTaskStore extends BaseTaskStore {
     await this.ensureLoaded();
     const handle = await open(this.filePath, "a", 0o600);
     try {
-      await handle.writeFile(JSON.stringify(record) + "\\n", "utf8");
+      await handle.writeFile(JSON.stringify(record) + "\n", "utf8");
       await handle.sync();
     } finally {
       await handle.close();
