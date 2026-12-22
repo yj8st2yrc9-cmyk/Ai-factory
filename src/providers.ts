@@ -47,7 +47,7 @@ export const agents: Agent[] = [
           messages: [{ role: "user", content: prompt }]
         })
       }));
-      return (data.content ?? []).filter((x: any) => x.type === "text").map((x: any) => x.text).join("\\n");
+      return (data.content ?? []).filter((x: any) => x.type === "text").map((x: any) => x.text).join("\n");
     }
   },
   {
@@ -63,7 +63,7 @@ export const agents: Agent[] = [
           generationConfig: { temperature: 0.4, maxOutputTokens: 1800 }
         })
       }));
-      return data.candidates?.[0]?.content?.parts?.map((x: any) => x.text ?? "").join("\\n") ?? "Provider returned no text.";
+      return data.candidates?.[0]?.content?.parts?.map((x: any) => x.text ?? "").join("\n") ?? "Provider returned no text.";
     }
   },
   openAICompatible("grok", "Grok / xAI", config.xai.key, config.xai.model, config.xai.baseUrl),
