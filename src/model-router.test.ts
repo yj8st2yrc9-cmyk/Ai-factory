@@ -86,3 +86,26 @@ test("execution never falls back to paid or unknown-cost providers in zero-cost 
   assert.ok(result.plan.rejected.some(item => item.id === "paid"));
   assert.ok(result.plan.rejected.some(item => item.id === "unknown"));
 });
+
+
+test("participant allowlist prevents fallback from escaping Meta Brain assignment", async () => {
+  const registry = new UniversalRegistry(["assigned", "outside"]);
+  let outsideCalls = 0;
+  registry.register({
+    ...adapter("assigned", "operator_attested_zero_cost"),
+    generate: async () => { throw new Error("429 quota exceeded"); }
+  });
+  registry.register({
+    ...adapter("outside", "operator_attested_zero_cost"),
+    generate: async () => { outsideCalls++; return { content: "must not run" }; }
+  });
+  const { executeWithProviderFallback } = await import("./model-router.js");
+  const result = await executeWithProviderFallback(registry, {
+    capabilities: ["reasoning"], operation: "generate", budgetMode: "zero_cost",
+    maxSpend: 0, spent: 0, currency: "EUR", allowedProviderIds: ["assigned"]
+  }, providerId => ({ taskId: "task-identity", prompt: providerId }));
+  assert.equal(result.status, "all_candidates_failed");
+  assert.deepEqual(result.attempts.map(item => item.providerId), ["assigned"]);
+  assert.equal(outsideCalls, 0);
+  assert.equal(result.plan.rejected.find(item => item.id === "outside")?.decision, "not_relevant");
+});
