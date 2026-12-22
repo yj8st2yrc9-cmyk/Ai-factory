@@ -20,3 +20,17 @@ test("discovers explicit web research and code execution requests", () => {
   const found = discoverToolRequirements("Fai ricerca web e poi esegui i test.");
   assert.deepEqual(found.map(item => item.capability), ["web-research", "code-execution"]);
 });
+
+test("discovers OSINT capability families without claiming tools are installed", () => {
+  const found = discoverToolRequirements("Fai una ricerca OSINT su fonti pubbliche, verifica immagini e analizza indicatori di compromissione.");
+  assert.deepEqual(found.map(item => item.capability), [
+    "osint-research",
+    "cyber-threat-intel",
+    "image-verification"
+  ]);
+});
+
+test("distinguishes defensive dark-web monitoring from generic web research", () => {
+  const found = discoverToolRequirements("Attiva monitoraggio Dark Web per threat intelligence difensiva.");
+  assert.deepEqual(found.map(item => item.capability), ["dark-web-threat-intel", "cyber-threat-intel"]);
+});
