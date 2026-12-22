@@ -12,7 +12,8 @@ test("data intelligence catalog registers all 100 owner-supplied references uniq
     assert.equal(descriptor.transport, "human_ui");
     assert.equal(descriptor.sideEffectClass, "read_only");
     assert.equal(descriptor.costStatus, "unknown");
-    assert.equal(descriptor.enabled, true);
+    assert.equal(descriptor.configured, false);
+    assert.equal(descriptor.enabled, false);
     assert.ok(descriptor.policyNotes.some(note => note.includes("not installed")));
   }
 });
