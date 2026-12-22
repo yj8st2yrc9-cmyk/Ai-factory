@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createApp } from "./app.js";
 import { planTask } from "./planner.js";
+import { InMemoryOsintCaseStore } from "./osint/cases.js";
 import type { TaskEventRecord, TaskStore, TaskSummary } from "./task-store.js";
 
 function event(id: string): TaskEventRecord {
@@ -98,5 +99,89 @@ test("plan route validates the request and delegates valid messages", async () =
     assert.equal(invalid.statusCode, 400);
     assert.equal(valid.statusCode, 200);
     assert.equal(received, "Build a dashboard");
+  } finally { await app.close(); }
+});
+
+
+test("OSINT API is authenticated and catalog remains explicitly reference-only", async () => {
+  const app = createApp({ apiToken: "test-token", logger: false, osintCaseStore: new InMemoryOsintCaseStore() });
+  try {
+    const unauthorized = await app.inject({ method: "GET", url: "/api/osint/catalog" });
+    const catalog = await app.inject({ method: "GET", url: "/api/osint/catalog", headers: auth });
+    assert.equal(unauthorized.statusCode, 401);
+    assert.equal(catalog.statusCode, 200);
+    assert.equal(catalog.headers["cache-control"], "no-store");
+    assert.equal(catalog.json().status, "reference_only");
+    assert.ok(catalog.json().resources.length >= 12);
+  } finally { await app.close(); }
+});
+
+test("OSINT case API enforces draft, approval, scope preflight and revocation", async () => {
+  const app = createApp({ apiToken: "test-token", logger: false, osintCaseStore: new InMemoryOsintCaseStore() });
+  const payload = {
+    id: "api-case-01",
+    title: "Authorized passive domain review",
+    purpose: "Review publicly exposed information for an owned domain.",
+    subjectType: "domain",
+    subjectIdentifier: "example.org",
+    authorizationBasis: "owned_asset",
+    authorizationEvidenceRef: "internal://asset-register/example.org",
+    allowedDomains: ["example.org"],
+    allowedMethods: ["passive_public_web", "passive_dns"],
+    expiresAt: "2027-01-01T00:00:00.000Z"
+  };
+  try {
+    const created = await app.inject({ method: "POST", url: "/api/osint/cases", headers: auth, payload });
+    assert.equal(created.statusCode, 201);
+    assert.equal(created.json().case.status, "draft");
+
+    const blockedBeforeApproval = await app.inject({
+      method: "POST", url: "/api/osint/cases/api-case-01/collection-check", headers: auth,
+      payload: { method: "passive_dns", targetDomain: "example.org" }
+    });
+    assert.equal(blockedBeforeApproval.json().permitted, false);
+
+    const approved = await app.inject({ method: "POST", url: "/api/osint/cases/api-case-01/approve", headers: auth });
+    assert.equal(approved.statusCode, 200);
+    assert.equal(approved.json().case.status, "approved");
+
+    const inScope = await app.inject({
+      method: "POST", url: "/api/osint/cases/api-case-01/collection-check", headers: auth,
+      payload: { method: "passive_dns", targetDomain: "api.example.org" }
+    });
+    const outOfScope = await app.inject({
+      method: "POST", url: "/api/osint/cases/api-case-01/collection-check", headers: auth,
+      payload: { method: "passive_dns", targetDomain: "example.net" }
+    });
+    assert.equal(inScope.json().permitted, true);
+    assert.equal(outOfScope.json().permitted, false);
+
+    const revoked = await app.inject({
+      method: "POST", url: "/api/osint/cases/api-case-01/revoke", headers: auth, payload: { reason: "Scope closed" }
+    });
+    assert.equal(revoked.statusCode, 200);
+    assert.equal(revoked.json().case.status, "revoked");
+
+    const record = await app.inject({ method: "GET", url: "/api/osint/cases/api-case-01", headers: auth });
+    assert.equal(record.statusCode, 200);
+    assert.equal(record.json().audit.length, 3);
+    assert.deepEqual(record.json().audit.map((event: { action: string }) => event.action), ["created", "approved", "revoked"]);
+  } finally { await app.close(); }
+});
+
+test("OSINT API rejects a domain target that is not included in the declared scope", async () => {
+  const app = createApp({ apiToken: "test-token", logger: false, osintCaseStore: new InMemoryOsintCaseStore() });
+  try {
+    const response = await app.inject({
+      method: "POST", url: "/api/osint/cases", headers: auth,
+      payload: {
+        id: "bad-scope-01", title: "Bad scope", purpose: "Test a bad domain scope.",
+        subjectType: "domain", subjectIdentifier: "example.org", authorizationBasis: "owned_asset",
+        authorizationEvidenceRef: "internal://asset/example.org", allowedDomains: ["example.net"],
+        allowedMethods: ["passive_dns"], expiresAt: "2027-01-01T00:00:00.000Z"
+      }
+    });
+    assert.equal(response.statusCode, 400);
+    assert.match(response.json().error, /OSINT_TARGET_DOMAIN_MUST_BE_IN_SCOPE/);
   } finally { await app.close(); }
 });
