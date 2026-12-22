@@ -66,3 +66,49 @@ test("oversized events are rejected before persistence", async () => {
     /1 MB storage limit/i
   );
 });
+
+test("task histories are isolated and returned records are defensive copies", async () => {
+  const store = new InMemoryTaskStore();
+  const created = await store.appendEvent({ taskId: "task-isolated-a", type: "task_created", payload: { nested: { value: "original" } } });
+  await store.appendEvent({ taskId: "task-isolated-b", type: "task_created", payload: { value: "other" } });
+
+  created.payload = { nested: { value: "mutated return value" } };
+  const first = await store.getEvents("task-isolated-a");
+  const second = await store.getEvents("task-isolated-b");
+  assert.equal(first.length, 1);
+  assert.equal(second.length, 1);
+  assert.equal((first[0].payload as any).nested.value, "original");
+  assert.equal((await store.getEvents("missing-task")).length, 0);
+});
+
+test("task summaries have deterministic ordering when update timestamps tie", async () => {
+  const RealDate = Date;
+  class FixedDate extends RealDate {
+    constructor(...args: ConstructorParameters<typeof Date>) {
+      if (args.length === 0) super("2026-01-01T00:00:00.000Z");
+      else super(...args);
+    }
+    static now(): number { return new RealDate("2026-01-01T00:00:00.000Z").getTime(); }
+  }
+  try {
+    globalThis.Date = FixedDate as DateConstructor;
+    const store = new InMemoryTaskStore();
+    await store.appendEvent({ taskId: "task-z", type: "task_created", payload: {} });
+    await store.appendEvent({ taskId: "task-a", type: "task_created", payload: {} });
+    assert.deepEqual((await store.listTasks()).map(task => task.taskId), ["task-a", "task-z"]);
+  } finally {
+    globalThis.Date = RealDate;
+  }
+});
+
+test("malformed JSONL history is rejected instead of being treated as an empty store", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "effectory-task-store-malformed-"));
+  const path = join(directory, "history.jsonl");
+  try {
+    await writeFile(path, "{not-json}\n", "utf8");
+    const reopened = new JsonlTaskStore(path);
+    await assert.rejects(() => reopened.getEvents("task-malformed"), /Invalid task event JSON at line 1/i);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
