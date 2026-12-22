@@ -145,6 +145,7 @@ Each item must pass independent multi-agent generation, peer review, cross-impro
 - Added a standalone worker CLI and HTTP client. A separate local process can poll the Effectory API using the existing API bearer token.
 - First worker is deliberately a fixture engine only: it accepts `browser-canvas` + `png-sequence`, writes a deterministic 1×1 PNG to a local output directory, and reports local artifact metadata.
 - Added API tests for auth, request validation, claim ownership and completion.
+- Claim endpoint requeues expired worker leases before assigning new work, so crashed workers do not strand jobs indefinitely.
 - The API job ledger remains process-memory-only. Restarting Effectory loses queued jobs; there is no remote artifact transfer, durable queue, cloud deployment, or actual Remotion/Manim video rendering yet.
 - Worker startup is opt-in via `npm run motion:worker`; requires `EFFECTORY_API_TOKEN`. Optional settings: `MOTION_API_URL`, `MOTION_WORKER_ID`, `MOTION_OUTPUT_DIR`, `MOTION_POLL_INTERVAL_MS`.
 - No cloud resource, provider account, external package, paid service, or deployment was created.
