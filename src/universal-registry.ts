@@ -85,7 +85,7 @@ export class UniversalRegistry {
   }
 
   select(input: { capabilities: string[]; operation: RegistryOperation; zeroCostOnly?: boolean }): RegistrySelection[] {
-    return [...this.adapters.values()].map(adapter => {
+    return [...this.adapters.values()].map((adapter): RegistrySelection => {
       const d = adapter.descriptor;
       const base = { id: d.id, kind: d.kind };
       if (d.kind === "human_resource") return { ...base, decision: "not_executable_resource", reason: "Risorsa consultabile da una persona, non eseguibile da un adapter." };
