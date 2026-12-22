@@ -24,8 +24,8 @@ test("gateway checkpoints execution, records quota exhaustion and persists fallb
   }
   const events = await store.getEvents("gateway-1");
   assert.deepEqual(events.map(item=>item.type), [
-    "agent_execution_started","agent_provider_attempt","provider_quota_exhausted",
-    "agent_provider_attempt","agent_output_recorded"
+    "agent_execution_started","agent_provider_attempt","agent_provider_attempt",
+    "provider_quota_exhausted","agent_provider_attempt","agent_provider_attempt","agent_output_recorded"
   ]);
 });
 test("gateway fails closed when only paid or unknown-cost providers exist", async () => {
