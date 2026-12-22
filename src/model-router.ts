@@ -74,3 +74,46 @@ export function planProviderRoute(registry: UniversalRegistry, request: RoutingR
     policy: { budgetMode: request.budgetMode, maxSpend: request.maxSpend, spent: request.spent, currency: request.currency, automaticSpend: false }
   };
 }
+
+
+export interface RoutedExecutionResult {
+  status: "success" | "no_eligible_provider" | "budget_blocked" | "all_candidates_failed";
+  providerId?: string;
+  output?: import("./universal-registry.js").AdapterOutput;
+  attempts: Array<{ providerId: string; status: "success" | "blocked" | "unsupported" | "unavailable" | "quota_exhausted"; reason?: string }>;
+  plan: RoutingPlan;
+}
+
+/**
+ * Executes the planned route through the registry's own policy gates.
+ * Quota/unavailability failures are checkpointable and trigger the next
+ * eligible provider; paid/unknown-cost providers never enter the plan in
+ * zero-cost mode. This helper does not persist checkpoints itself.
+ */
+export async function executeWithProviderFallback(
+  registry: UniversalRegistry,
+  request: RoutingRequest,
+  inputFor: (providerId: string) => import("./universal-registry.js").AdapterInput
+): Promise<RoutedExecutionResult> {
+  const excluded = new Set(request.excludeIds ?? []);
+  const attempts: RoutedExecutionResult["attempts"] = [];
+  let latestPlan = planProviderRoute(registry, { ...request, excludeIds: [...excluded] });
+  while (latestPlan.selected) {
+    const candidate = latestPlan.selected;
+    const result = await registry.execute(candidate.id, request.operation, inputFor(candidate.id));
+    attempts.push({ providerId: candidate.id, status: result.status, ...("reason" in result ? { reason: result.reason } : {}) });
+    if (result.status === "success") {
+      return { status: "success", providerId: candidate.id, output: result.output, attempts, plan: latestPlan };
+    }
+    if (result.status !== "quota_exhausted" && result.status !== "unavailable") {
+      return { status: "all_candidates_failed", attempts, plan: latestPlan };
+    }
+    excluded.add(candidate.id);
+    latestPlan = planProviderRoute(registry, { ...request, excludeIds: [...excluded] });
+  }
+  return {
+    status: latestPlan.status === "budget_blocked" ? "budget_blocked" :
+      attempts.length ? "all_candidates_failed" : "no_eligible_provider",
+    attempts, plan: latestPlan
+  };
+}
