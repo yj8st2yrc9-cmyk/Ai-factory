@@ -17,7 +17,7 @@ Open the loopback address printed by Vite (default `http://127.0.0.1:5173`). Cho
 
 - Exactly one GLB/GLTF model per import.
 - Maximum 32 selected files and 50 MiB total.
-- Allowed companions: BIN, PNG, JPG/JPEG, WebP and KTX2.
+- Allowed companions: BIN, PNG, JPG/JPEG, and WebP.
 - Maximum 1,000 meshes and 2,000,000 vertices after parsing.
 - Duplicate filenames and unsupported extensions are rejected.
 
