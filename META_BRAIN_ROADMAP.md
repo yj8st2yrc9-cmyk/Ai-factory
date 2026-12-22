@@ -116,4 +116,4 @@ After the Meta Brain core exit gates are passed, add a visual experience to the 
 
 ## Latest verification
 
-Commit 34489bcd86fda4502a81c9af7ec7993d19bbcdab passed typecheck, build and all CI tests. Newer commits must be revalidated by CI before being treated as verified.
+Commit `3a92aa1fab576638eeecbb326b7bd82605c8b8c4` passed TypeScript typecheck, build and all 52 CI tests (0 failures). The evidence-reference extraction/verifier-contract commits are newer and do not yet have an associated CI run; they are not marked verified.
