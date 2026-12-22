@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createArtifact } from "./meta-decision.js";
 import type { AgentResult } from "./types.js";
-import { validateArtifactSet } from "./validation.js";
+import { selectValidArtifacts, validateArtifactSet } from "./validation.js";
 
 function result(agent: string, content: string): AgentResult & { content: string } {
   return { agent, provider: agent, status: "ok", phase: "generation", content };
@@ -81,4 +81,16 @@ test("blank artifact content is rejected even when its hash and ID are internall
   const validation = validateArtifactSet([blank]);
   assert.equal(validation.passed, false);
   assert.equal(validation.results[0].checks.find(check => check.id === "non_empty_content")?.passed, false);
+});
+
+
+test("invalid or duplicate artifacts are excluded from Meta candidate selection", () => {
+  const valid = createArtifact(result("openai", "Valid independent proposal"), "generation");
+  const original = createArtifact(result("gemini", "Original proposal"), "generation");
+  const tampered = { ...original, content: "Tampered original" };
+  const child = createArtifact(result("gemini", "Improvement based on original"), "improvement", original.id);
+  const duplicate = createArtifact(result("grok", "Duplicate candidate"), "generation");
+  const validation = validateArtifactSet([valid, tampered, child, duplicate, duplicate]);
+  const selected = selectValidArtifacts([valid, tampered, child, duplicate, duplicate], validation);
+  assert.deepEqual(selected.map(item => item.id), [valid.id]);
 });
