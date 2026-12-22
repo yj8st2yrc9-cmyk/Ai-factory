@@ -10,7 +10,7 @@ const worker = (overrides: Partial<SchedulerWorker> = {}): SchedulerWorker => ({
 });
 const request = (taskId: string, key = taskId) => ({
   taskId, requiredCapabilities: ["text"], idempotencyKey: key,
-  budgetMode: "zero_cost" as const, maxSpend: 0, spent: 0
+  budgetMode: "zero_cost" as const, maxSpend: 0, spent: 0, currency: "EUR"
 });
 
 test("scheduler leases eligible zero-cost workers and completes exactly once", async () => {
@@ -105,4 +105,22 @@ test("invalid budgets and duplicate idempotency keys fail closed", async () => {
 
 test("scheduler rejects duplicate worker IDs", () => {
   assert.throws(() => new WorkerScheduler(new InMemoryTaskStore(), [worker(), worker()]), /unique/);
+});
+
+
+test("capped mode admits paid workers only with a known estimate inside the ceiling", async () => {
+  const store = new InMemoryTaskStore();
+  await store.appendEvent({ taskId: "task-capped", type: "task_created", payload: {} });
+  const scheduler = new WorkerScheduler(store, [
+    worker({ id: "paid-within", costStatus: "paid", estimatedCost: 2, currency: "EUR" }),
+    worker({ id: "paid-over", costStatus: "paid", estimatedCost: 20, currency: "EUR" }),
+    worker({ id: "paid-unknown", costStatus: "paid" }),
+    worker({ id: "currency-mismatch", costStatus: "paid", estimatedCost: 1, currency: "USD" })
+  ]);
+  const result = await scheduler.acquire({
+    ...request("task-capped", "capped-key"), budgetMode: "capped", maxSpend: 5, spent: 1
+  });
+  assert.equal(result.status, "leased");
+  assert.equal(result.lease?.workerId, "paid-within");
+  assert.deepEqual(result.rejectedWorkers.map(item => item.workerId).sort(), ["currency-mismatch", "paid-over", "paid-unknown"]);
 });
