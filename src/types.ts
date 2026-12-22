@@ -3,7 +3,7 @@ export type AgentId = string;
 export interface AgentResult {
   agent: AgentId;
   provider: string;
-  status: "ok" | "inactive" | "error" | "quota_exhausted" | "unsupported_operation";
+  status: "ok" | "inactive" | "error" | "quota_exhausted" | "unsupported_operation" | "timed_out";
   phase?: "generation" | "review" | "improvement";
   content?: string;
   error?: string;
