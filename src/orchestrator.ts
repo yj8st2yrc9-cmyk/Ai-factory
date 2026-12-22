@@ -84,7 +84,7 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
     return runOne(proposal.agent, improvementBrief, "improvement").then(result => ({ result, parentId: ownArtifact?.id }));
   }));
   const improvementsWithParents = improvementResults.filter(
-    (item): item is { result: AgentResult; parentId?: string } => item !== null
+    (item): item is { result: AgentResult; parentId: string | undefined } => item !== null
   );
   const improvements = successful(improvementsWithParents.map(item => item.result));
   const parentByAgent = new Map(improvementsWithParents.map(item => [item.result.agent, item.parentId]));
@@ -119,7 +119,7 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
     participants,
     results,
     reviews: reviewResults.filter((item): item is AgentResult => item !== null),
-    improvements: improvementResults.filter((item): item is { result: AgentResult; parentId?: string } => item !== null).map(item => item.result),
+    improvements: improvementResults.filter((item): item is { result: AgentResult; parentId: string | undefined } => item !== null).map(item => item.result),
     artifacts,
     metaDecision,
     metaStatus: chosen ? "deterministic_provider_independent_decision" : "no_candidate"
