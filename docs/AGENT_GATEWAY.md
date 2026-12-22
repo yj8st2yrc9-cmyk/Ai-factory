@@ -28,3 +28,10 @@ The TaskStore redacts secret-like fields and maintains its event hash chain. Out
 
 ## API usage
 Construct `new AgentGateway(universalRegistry, taskStore)`, then call `execute({ taskId, prompt, capabilities, operation })`. Optional budget, context, risk, approval, signal and excluded-provider fields are supported. The default budget is zero-cost only.
+
+
+## Meta Brain integration
+
+The application injects an `AgentGateway` into the orchestrator. Generation, peer review, improvement and post-improvement review calls use the Gateway when it is present. Each call is hard-scoped to the selected participant ID through `allowedProviderIds: [id]`; this prevents an unrelated provider from silently impersonating a selected participant. A quota failure therefore fails that participant's phase rather than substituting a different identity. Cross-provider role substitution requires an explicit, audited role-to-provider mapping and is not enabled by this integration.
+
+Gateway calls inherit the orchestrator timeout via an AbortSignal. Timeout aborts the provider request and returns a `timed_out` result. The application defaults to a zero-cost budget and still relies on UniversalRegistry configuration, operation grants, capability checks and zero-cost allowlisting. The Gateway integration does not itself establish that any external provider is connected or free.
