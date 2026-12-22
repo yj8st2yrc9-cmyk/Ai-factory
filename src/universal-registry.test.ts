@@ -11,7 +11,7 @@ function descriptor(overrides: Partial<RegistryDescriptor> = {}): RegistryDescri
   };
 }
 function adapter(overrides: Partial<ProviderAdapter> = {}): ProviderAdapter {
-  return {
+  const result: ProviderAdapter = {
     descriptor: descriptor(),
     checkAvailability: async () => "available",
     generate: async input => ({ content: "generated:" + input.prompt }),
@@ -19,6 +19,16 @@ function adapter(overrides: Partial<ProviderAdapter> = {}): ProviderAdapter {
     improve: async input => ({ content: "improved:" + input.prompt }),
     ...overrides
   };
+  result.descriptor = {
+    ...result.descriptor,
+    operationGrants: result.descriptor.operationGrants ?? ([
+      ...(result.generate ? ["generate" as const] : []),
+      ...(result.review ? ["review" as const] : []),
+      ...(result.improve ? ["improve" as const] : []),
+      ...(result.invokeTool ? ["invoke_tool" as const] : [])
+    ])
+  };
+  return result;
 }
 
 test("registry accepts dynamic adapters and exposes only real supported operations", () => {
@@ -108,7 +118,7 @@ test("provider-neutral model adapters join orchestration while tools stay separa
   registerUniversalAdapter({
     descriptor: {
       id: "test-dynamic-model", name: "Test Dynamic Model", kind: "model_agent",
-      capabilities: ["reasoning", "coding"], transport: "http_api",
+      capabilities: ["reasoning", "coding"], operationGrants: ["generate"], transport: "http_api",
       costStatus: "operator_attested_zero_cost", costEvidence: "operator_allowlist", configured: true, enabled: true,
       availability: "unknown", sideEffectClass: "read_only", dataRegion: "test-only", retention: "test-only", policyNotes: []
     },
@@ -138,7 +148,7 @@ test("provider-neutral model adapters join orchestration while tools stay separa
   registerUniversalAdapter({
     descriptor: {
       id: "test-mismatched-cost-evidence", name: "Mismatched Cost Evidence", kind: "model_agent",
-      capabilities: ["reasoning", "coding"], transport: "http_api",
+      capabilities: ["reasoning", "coding"], operationGrants: ["generate"], transport: "http_api",
       costStatus: "free_verified", costEvidence: "operator_allowlist", configured: true, enabled: true,
       availability: "unknown", sideEffectClass: "read_only", dataRegion: "test-only", retention: "test-only", policyNotes: []
     },
@@ -154,7 +164,7 @@ test("provider-neutral model adapters join orchestration while tools stay separa
   registerUniversalAdapter({
     descriptor: {
       id: "test-dynamic-review-model", name: "Test Dynamic Review Model", kind: "model_agent",
-      capabilities: ["reasoning", "research"], transport: "http_api",
+      capabilities: ["reasoning", "research"], operationGrants: ["generate", "review", "improve"], transport: "http_api",
       costStatus: "operator_attested_zero_cost", costEvidence: "operator_allowlist", configured: true, enabled: true,
       availability: "unknown", sideEffectClass: "read_only", dataRegion: "test-only", retention: "test-only", policyNotes: []
     },
@@ -189,7 +199,7 @@ test("provider-neutral model adapters join orchestration while tools stay separa
   registerUniversalAdapter({
     descriptor: {
       id: "test-image-tool", name: "Test Image Tool", kind: "tool_provider",
-      capabilities: ["image-generation"], transport: "mcp",
+      capabilities: ["image-generation"], operationGrants: ["invoke_tool"], transport: "mcp",
       costStatus: "unknown", costEvidence: "unknown", configured: true, enabled: true,
       availability: "unknown", sideEffectClass: "creative_generation", dataRegion: "test-only", retention: "test-only", policyNotes: []
     },
