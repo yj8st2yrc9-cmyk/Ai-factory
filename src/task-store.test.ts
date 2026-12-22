@@ -84,9 +84,8 @@ test("task histories are isolated and returned records are defensive copies", as
 test("task summaries have deterministic ordering when update timestamps tie", async () => {
   const RealDate = Date;
   class FixedDate extends RealDate {
-    constructor(...args: ConstructorParameters<typeof Date>) {
-      if (args.length === 0) super("2026-01-01T00:00:00.000Z");
-      else super(...args);
+    constructor(value?: string | number) {
+      super(value ?? "2026-01-01T00:00:00.000Z");
     }
     static now(): number { return new RealDate("2026-01-01T00:00:00.000Z").getTime(); }
   }
