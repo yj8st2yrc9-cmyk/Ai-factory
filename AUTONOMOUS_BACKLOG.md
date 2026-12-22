@@ -128,3 +128,12 @@ Each item must pass independent multi-agent generation, peer review, cross-impro
 - Zero-cost rules: no paid plan, GPU rental, API credit, automatic upgrade, paid fallback, or deployment; quota exhaustion stops/queues work. Model inference is not assumed free just because animation libraries are open source.
 - No cloud resource was created, no provider account was authorized, no deployment occurred, no dependency was installed, and no billing setting was changed.
 - Next implementation slice: local render-job contract + bounded local worker lifecycle and tests, without enabling remote persistence or cloud calls.
+
+
+### MB-17 implementation slice 1 — local render-job contract (2026-12-22)
+- Added `src/motion-jobs.ts`: bounded render manifest validation, in-memory job ledger, engine-aware worker claims, renewable leases, ownership checks, local-only artifact completion, cancellation, and expired-lease retry with a two-attempt cap.
+- Hard bounds: 3840px dimensions, 60 FPS, 300 seconds, 18,000 frames, 32 input asset IDs, 500 MiB output, 100 queued/active jobs, and 5–600 second leases.
+- Cost class is fixed to `zero_cost_local`; artifacts must be local and match the requested format/MIME type. No URLs, filesystem paths, remote upload, cloud API, or paid fallback are accepted by the job contract.
+- Added deterministic tests for validation, capability-aware claiming, worker ownership, output validation, heartbeat expiry, retries and terminal failure.
+- The queue is process-memory only in this first slice. It is not yet a running render worker, persistent queue, cloud service, or video encoder.
+- Remaining: wire a separate local worker process to the queue with a minimal fixture engine, add health/heartbeat reporting, and validate actual bounded local render output before any cloud adapter is considered.
