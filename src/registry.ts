@@ -3,6 +3,7 @@ import { agents, registerAgentAdapter } from "./providers.js";
 import { config } from "./config.js";
 import type { AgentId } from "./types.js";
 import { UniversalRegistry, type ProviderAdapter } from "./universal-registry.js";
+import { OSINT_RESOURCE_CATALOG, toOsintRegistryDescriptor } from "./osint/catalog.js";
 
 export type BrainId = "meta" | "research" | "code" | "business" | "creative" | "data" | "automation" | "security" | "analyst";
 export interface BrainProfile { id: BrainId; name: string; mission: string; }
@@ -63,6 +64,12 @@ for (const profile of profiles) {
     ...(invoke ? { generate: invoke, review: invoke, improve: invoke } : {})
   };
   universalRegistry.register(adapter);
+}
+
+// OSINT directories are catalogued as human-facing resources. This does not
+// install tools or make the linked repositories executable.
+for (const resource of OSINT_RESOURCE_CATALOG) {
+  universalRegistry.register({ descriptor: toOsintRegistryDescriptor(resource) });
 }
 
 export function registerAgentProfile(profile: Omit<AgentProfile, "status">): void {
