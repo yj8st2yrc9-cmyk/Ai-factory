@@ -90,17 +90,25 @@ export interface RoutedExecutionResult {
  * eligible provider; paid/unknown-cost providers never enter the plan in
  * zero-cost mode. This helper does not persist checkpoints itself.
  */
+export interface ProviderExecutionLifecycle {
+  beforeAttempt?: (candidate: RoutedCandidate, attemptNumber: number) => Promise<void>;
+  afterAttempt?: (candidate: RoutedCandidate, attemptNumber: number, result: Awaited<ReturnType<UniversalRegistry["execute"]>>) => Promise<void>;
+}
 export async function executeWithProviderFallback(
   registry: UniversalRegistry,
   request: RoutingRequest,
-  inputFor: (providerId: string) => import("./universal-registry.js").AdapterInput
+  inputFor: (providerId: string) => import("./universal-registry.js").AdapterInput,
+  lifecycle: ProviderExecutionLifecycle = {}
 ): Promise<RoutedExecutionResult> {
   const excluded = new Set(request.excludeIds ?? []);
   const attempts: RoutedExecutionResult["attempts"] = [];
   let latestPlan = planProviderRoute(registry, { ...request, excludeIds: [...excluded] });
   while (latestPlan.selected) {
     const candidate = latestPlan.selected;
+    const attemptNumber = attempts.length + 1;
+    await lifecycle.beforeAttempt?.(candidate, attemptNumber);
     const result = await registry.execute(candidate.id, request.operation, inputFor(candidate.id));
+    await lifecycle.afterAttempt?.(candidate, attemptNumber, result);
     attempts.push({ providerId: candidate.id, status: result.status, ...("reason" in result ? { reason: result.reason } : {}) });
     if (result.status === "success") {
       return { status: "success", providerId: candidate.id, output: result.output, attempts, plan: latestPlan };
