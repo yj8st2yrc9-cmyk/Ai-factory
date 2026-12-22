@@ -394,3 +394,22 @@ Owner clarification: Effectory must optimize for the best achievable result with
 
 ### Status and scope
 This is now a core P0 Meta Brain requirement, not merely a provider list. The current specialist planner and integration catalog do not yet implement this end-to-end runtime. Do not claim automatic cross-provider continuation is operational until durable storage, router, scheduler, adapters and acceptance tests are implemented and verified. Keep live paid calls disabled by default.
+
+## Worker Scheduler implementation progress — 2026-12-22
+
+Implemented on `main`:
+- `src/worker-scheduler.ts`: provider-neutral worker descriptors, capability and availability filtering, quota exclusion, least-loaded selection, event-sourced leases, idempotency checks, per-instance serialized mutations, capacity accounting, lease completion/failure, bounded retries, expiry recovery, dead-letter events, terminal-task guard, and cost-policy enforcement.
+- Zero-cost mode only admits verified/attested zero-cost workers. Capped mode admits paid workers only with a finite non-negative cost estimate in the request currency and within the remaining explicit ceiling. Unknown cost is always blocked.
+- `src/worker-scheduler.test.ts`: tests lease lifecycle, active duplicate prevention, capacity, same-instance concurrent acquisition, zero-cost gates, capped paid routing, retries/dead-letter, expiry recovery, idempotency, invalid budget and terminal-task rejection.
+- `src/app.ts`: authenticated worker lease, complete, fail and expiry-recovery routes. Routes return 503 when no scheduler is injected.
+- `src/server.test.ts`: API authentication, lease completion and fail-closed unconfigured scheduler tests.
+- `docs/WORKER_SCHEDULER.md`: lifecycle, cost policy, API and operational boundaries.
+- `package.json`: worker scheduler tests included in CI test script.
+
+Important limits:
+- Scheduler is not yet a distributed lock. Concurrent leasing across multiple server processes/replicas is unsafe until backed by transactional database constraints/locks.
+- The scheduler assigns leases but does not itself call provider adapters or run a background poller/heartbeat.
+- Quota discovery/reset and provider usage reconciliation are not connected.
+- `WorkerScheduler` must be explicitly injected with worker descriptors; no provider is assumed to be live just because it appears in a catalog.
+- Durable recovery requires `EFFECTORY_TASK_STORE_PATH` on persistent storage; default task store remains in-memory.
+- Latest scheduler changes are committed to main, but CI has not yet returned a run for the latest scheduler head. Do not mark the scheduler acceptance suite as CI-verified until a successful run is visible.
