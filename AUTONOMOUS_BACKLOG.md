@@ -149,4 +149,5 @@ Each item must pass independent multi-agent generation, peer review, cross-impro
 - The API job ledger remains process-memory-only. Restarting Effectory loses queued jobs; there is no remote artifact transfer, durable queue, cloud deployment, or actual Remotion/Manim video rendering yet.
 - Worker startup is opt-in via `npm run motion:worker`; requires `EFFECTORY_API_TOKEN`. Optional settings: `MOTION_API_URL`, `MOTION_WORKER_ID`, `MOTION_OUTPUT_DIR`, `MOTION_POLL_INTERVAL_MS`.
 - No cloud resource, provider account, external package, paid service, or deployment was created.
+- CI #443 verified the initial API/worker implementation (Typecheck, Build, full Tests); the subsequent one-line lease-recovery addition is included in the branch but not yet covered by that run.
 - Next: verify CI, add a real local rendering engine behind the worker interface, then consider durable cross-host transport only with explicit privacy and free-quota controls.
