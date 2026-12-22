@@ -7,8 +7,10 @@ const zeroCostAgentIds = (process.env.EFFECTORY_ZERO_COST_AGENT_IDS ?? "")
   .filter((value): value is AgentId => value.length > 0);
 
 export const config = {
-  host: process.env.HOST ?? "0.0.0.0",
+  // Bind locally by default; remote hosting must opt in explicitly.
+  host: process.env.HOST ?? "127.0.0.1",
   port: Number(process.env.PORT ?? 3000),
+  apiToken: process.env.EFFECTORY_API_TOKEN ?? "",
   timeoutMs: Number(process.env.AGENT_TIMEOUT_MS ?? 45_000),
   // Opt-in allowlist: a configured API key alone never authorizes a provider call.
   // Entries are operator attestations, not proof that provider pricing is free.

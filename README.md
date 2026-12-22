@@ -15,6 +15,7 @@ A provider is active only when its API key is configured. Labels in the UI do no
 ## Requirements
 
 - Node.js 22+
+- A server-only `EFFECTORY_API_TOKEN` for the protected POST endpoints
 - API keys for the providers you want to activate
 
 ## Run locally
@@ -22,7 +23,8 @@ A provider is active only when its API key is configured. Labels in the UI do no
 ```bash
 npm install
 cp .env.example .env
-# Add provider API keys to .env
+# Generate a long random EFFECTORY_API_TOKEN and add it to .env.
+# Add only the provider API keys you intend to use.
 npm run dev
 ```
 
@@ -30,7 +32,10 @@ The server exposes:
 - `GET /health`
 - `GET /api/agents`
 - `GET /api/registry`
-- `POST /api/chat` with JSON body: `{ "message": "your task" }`
+- `POST /api/plan` and `POST /api/chat` require `Authorization: Bearer <EFFECTORY_API_TOKEN>`.
+- `POST /api/chat` accepts JSON body: `{ "message": "your task" }`.
+- If no server token is configured, both POST endpoints fail closed with HTTP 503.
+- The server binds to `127.0.0.1` by default; set `HOST=0.0.0.0` only for intentional remote hosting.
 
 ## Safety and architecture
 
@@ -65,14 +70,8 @@ The financial module is planned as an isolated research/backtesting/paper-portfo
 
 ## Zero-cost autonomous development (free tiers only)
 
-The scheduled development worker uses:
+The legacy Gemini/Cloudflare worker is a sequential two-provider prototype, not the universal Meta Brain. Its workflow is manual-dispatch only and disabled unless the separate repository variable `EFFECTORY_LEGACY_WORKER_ENABLED=true` is explicitly set. It writes only to `feature/universal-collaboration-architecture`; it never merges to `main` or deploys production. It must not be used as evidence that all registered agents participate in parallel.
 
-- Google Gemini Developer API on the no-cost tier as the implementation agent.
-- Cloudflare Workers AI on its Workers Free allocation as an independent peer reviewer.
-- GitHub Actions on GitHub Free as a bounded cloud runner (four runs per day, 10-minute maximum per run).
-
-It pushes validated changes only to `feature/neural-core-v1-synced`; it never merges to `main` or deploys production. It stops if either model is unconfigured or its free quota is unavailable. It does not fall back to paid APIs.
-
-Read [COST_POLICY.md](COST_POLICY.md) before enabling it. Configure repository secrets `GEMINI_API_KEY` and `CLOUDFLARE_API_TOKEN`, repository variable `CLOUDFLARE_ACCOUNT_ID`, and set `EFFECTORY_AUTONOMY_ENABLED=true`. Optional model variables: `GEMINI_MODEL` and `CLOUDFLARE_REVIEW_MODEL`.
+The universal Meta Brain remains the priority. Do not enable the legacy worker as a substitute for the parallel multi-agent execution engine. No paid fallback is permitted.
 
 **Privacy note:** Cloudflare Workers AI documents zero retention for standard inference and no training on customer content. Gemini API terms apply paid-service data protections to users in the EEA, including free quota, but Gemini is restricted to paid services when offering an API client to EEA users. Keep this worker for private development unless the deployment terms are re-evaluated.
