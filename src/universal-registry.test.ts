@@ -431,3 +431,39 @@ test("dynamic model without a generation grant is not added to chat orchestratio
   assert.equal(listAgentProfiles().some(profile => profile.id === "test-dynamic-no-generate-grant"), false);
   assert.equal(getAgent("test-dynamic-no-generate-grant"), undefined);
 });
+
+
+test("runtime availability stores timestamped adapter evidence", async () => {
+  const registry = new UniversalRegistry(new Set(["agent-a"]));
+  registry.register(adapter({ checkAvailability: async () => "available" }));
+  const before = registry.runtimeStatus("agent-a");
+  assert.equal(before.availability, "unknown");
+  assert.equal(before.checkedAt, null);
+  const result = await registry.preflight("agent-a");
+  assert.equal(result.availability, "available");
+  assert.ok(result.checkedAt);
+  const status = registry.runtimeStatus("agent-a");
+  assert.equal(status.availability, "available");
+  assert.equal(status.source, "adapter_check");
+  assert.equal(status.checkedAt, result.checkedAt);
+});
+
+test("runtime preflight errors are recorded as unknown with diagnostic evidence", async () => {
+  const registry = new UniversalRegistry(new Set(["agent-a"]));
+  registry.register(adapter({ checkAvailability: async () => { throw new Error("temporary network failure"); } }));
+  const result = await registry.preflight("agent-a");
+  assert.equal(result.availability, "unknown");
+  const status = registry.runtimeStatus("agent-a");
+  assert.equal(status.source, "adapter_check_error");
+  assert.equal(status.error, "temporary network failure");
+  assert.ok(status.checkedAt);
+});
+
+test("runtime status is cleared when an adapter is unregistered", async () => {
+  const registry = new UniversalRegistry(new Set(["agent-a"]));
+  registry.register(adapter({ checkAvailability: async () => "available" }));
+  await registry.preflight("agent-a");
+  assert.equal(registry.runtimeStatus("agent-a").availability, "available");
+  assert.equal(registry.unregister("agent-a"), true);
+  assert.equal(registry.runtimeStatus("agent-a").checkedAt, null);
+});
