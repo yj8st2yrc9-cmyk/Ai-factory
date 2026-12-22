@@ -1,4 +1,4 @@
-import Fastify from "fastify";
+import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
 import { config } from "./config.js";
 import { checkApiAuthorization } from "./auth.js";
 import { orchestrate } from "./orchestrator.js";
@@ -8,7 +8,7 @@ import type { ChatRequest } from "./types.js";
 
 const app = Fastify({ logger: true, bodyLimit: 1_000_000 });
 
-async function requireApiToken(request: Parameters<NonNullable<Parameters<typeof app.post>[1]["preHandler"]>>[0], reply: Parameters<NonNullable<Parameters<typeof app.post>[1]["preHandler"]>>[1]) {
+async function requireApiToken(request: FastifyRequest, reply: FastifyReply) {
   const authorization = checkApiAuthorization(request.headers.authorization, config.apiToken);
   if (authorization === "not_configured") {
     return reply.code(503).send({ error: "API disabled: configure EFFECTORY_API_TOKEN on the server." });
