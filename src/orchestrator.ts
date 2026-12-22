@@ -1,7 +1,7 @@
 import { getAgent } from "./providers.js";
 import { config } from "./config.js";
 import { selectParticipants } from "./collaboration.js";
-import { createArtifact, decideMeta } from "./meta-decision.js";
+import { createArtifact, decideMeta, parsePeerReviewResult } from "./meta-decision.js";
 import type { AgentId, AgentResult } from "./types.js";
 import { createCanonicalTaskBrief, renderCanonicalTaskBrief } from "./task-contract.js";
 import type { TaskRisk } from "./task-contract.js";
@@ -106,7 +106,9 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
     toolResultsPromise
   ]);
   const proposals = successful(results);
-  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "independent_generation_completed", payload: { results, toolResults } });
+  const originalArtifacts = proposals.map(proposal => createArtifact(proposal, "generation"));
+  const originalByAgent = new Map(originalArtifacts.map(artifact => [artifact.agent, artifact]));
+  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "independent_generation_completed", payload: { results, toolResults, originalArtifacts } });
 
   // Phase 2: reciprocal peer review begins only after all independent proposals finish.
   const reviewResults = await Promise.all(proposals.map(reviewer => {
@@ -119,20 +121,23 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
       "Flag references that are missing, irrelevant, unverifiable or inconsistent. A URL alone is not proof.",
       "Identify concrete strengths, weaknesses, factual gaps, risks, and testable improvements.",
       "Explain disagreements with reasons. Do not defer to provider reputation or majority opinion.",
+      "Return ONLY valid JSON with this shape: {\"reviews\":[{\"targetArtifactId\":\"exact ID supplied below\",\"criterionAssessments\":[{\"criterion\":\"criterion text\",\"status\":\"met|partial|not_met\",\"reason\":\"brief evidence-based reason\"}],\"unsupportedClaims\":[\"specific claim\"],\"criticalFindings\":[\"specific issue\"],\"confidence\":0.0}]}. Do not invent artifact IDs. A review is an assessment, not proof.",
       `ACCEPTANCE CRITERIA:\n${canonicalBrief.acceptanceCriteria.map((item, index) => `${index + 1}. ${item}`).join("\n")}`,
       `ORIGINAL USER REQUEST:\n${message}`,
-      ...others.map(proposal => `PROPOSAL FROM ${proposal.provider}:\n${proposal.content}`),
+      ...others.map(proposal => {
+        const artifact = originalByAgent.get(proposal.agent);
+        return `TARGET ARTIFACT ID: ${artifact?.id ?? "unknown"}\nPROPOSAL FROM ${proposal.provider}:\n${proposal.content}`;
+      }),
       ...toolResults.filter(item => item.status === "success").map(item => `TOOL OUTPUT FROM ${item.name}:\n${item.output.content}`)
     ].join("\n\n---\n\n");
     return runOne(reviewer.agent, reviewBrief, "review");
   }));
   const reviews = successful(reviewResults.filter((item): item is AgentResult => item !== null));
-  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "peer_reviews_completed", payload: { reviews } });
+  const structuredPeerReviews = reviews.flatMap(review => parsePeerReviewResult(review.agent, review.content, originalArtifacts.map(item => item.id)));
+  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "peer_reviews_completed", payload: { reviews, structuredPeerReviews } });
 
   // Phase 3: each author improves its own proposal using feedback from other agents.
   // Original proposals are never overwritten; improved artifacts point back to them.
-  const originalArtifacts = proposals.map(proposal => createArtifact(proposal, "generation"));
-  const originalByAgent = new Map(originalArtifacts.map(artifact => [artifact.agent, artifact]));
   const improvementResults = await Promise.all(proposals.map(proposal => {
     const peerFeedback = reviews.filter(review => review.agent !== proposal.agent);
     if (!peerFeedback.length) return Promise.resolve(null);
@@ -167,7 +172,8 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
   const validArtifacts = artifacts.filter(artifact => artifactValidation.results.find(result => result.artifactId === artifact.id)?.passed);
   const metaDecision = decideMeta(validArtifacts, {
     originalRequest: canonicalBrief.originalRequest,
-    acceptanceCriteria: canonicalBrief.acceptanceCriteria
+    acceptanceCriteria: canonicalBrief.acceptanceCriteria,
+    peerReviews: structuredPeerReviews
   });
   const chosen = validArtifacts.find(artifact => artifact.id === metaDecision.recommendedArtifactId);
   await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "meta_decision_completed", payload: { metaDecision, artifacts, artifactValidation } });
@@ -219,6 +225,7 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
     toolResults,
     results,
     reviews: reviewResults.filter((item): item is AgentResult => item !== null),
+    structuredPeerReviews,
     improvements: improvementResults.filter((item): item is { result: AgentResult; parentId: string | undefined } => item !== null).map(item => item.result),
     artifacts,
     artifactValidation,
