@@ -10,7 +10,7 @@ A modular multi-agent backend. The Meta Brain dispatches a user task to configur
 - xAI / Grok
 - Muse: reserved adapter slot; provider/API still needs to be identified
 
-A provider is active only when its API key is configured. Labels in the UI do not create live connections.
+A provider is eligible only when a real adapter is registered, its credentials are configured, and it is explicitly authorized by the zero-cost allowlist. An API key alone never authorizes execution. Labels in the UI do not create live connections.
 
 ## Requirements
 
@@ -31,6 +31,7 @@ npm run dev
 The server exposes:
 - `GET /health`
 - `GET /api/agents`
+- `GET /api/brains`
 - `GET /api/registry`
 - `POST /api/plan` and `POST /api/chat` require `Authorization: Bearer <EFFECTORY_API_TOKEN>`.
 - `POST /api/chat` accepts JSON body: `{ "message": "your task" }`.
@@ -41,8 +42,9 @@ The server exposes:
 
 - API keys stay in server environment variables. Never put them in browser code or commit them.
 - Missing provider keys are reported as inactive; they are not silently simulated.
-- Agent calls run concurrently with a timeout.
-- The Meta Brain synthesizes the collected responses when OpenAI is configured; otherwise it returns a structured comparison of agent outputs.
+- Independent model generation and relevant tool calls run concurrently with bounded timeouts; peer review and cross-improvement are later, separate phases.
+- Dynamic model adapters use their actual generate/review/improve methods. Unsupported operations are not silently replaced with generation calls.
+- The Meta decision engine currently uses deterministic structural/lexical checks and structured peer-review signals. It is not a truth detector or independent source verifier and can return NO_DECISION.
 - This is an initial backend foundation, not yet a complete production deployment or general-purpose persistent-memory system.
 - Model and specialist-tool adapters are described in the universal registry; unsupported operations and unverified availability are explicit.
 

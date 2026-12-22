@@ -75,7 +75,7 @@ export function registerUniversalAdapter(adapter: ProviderAdapter): void {
   universalRegistry.register(adapter);
   if (adapter.descriptor.kind !== "model_agent" || !adapter.generate) return;
   const id = adapter.descriptor.id;
-  const invoke = (operation: "generate" | "review" | "improve", method: NonNullable<ProviderAdapter["generate"]>) =>
+  const invoke = (method: NonNullable<ProviderAdapter["generate"]>) =>
     async (prompt: string, signal?: AbortSignal) => {
       const result = await method({ taskId: randomUUID(), prompt, signal });
       return result.content;
@@ -84,9 +84,9 @@ export function registerUniversalAdapter(adapter: ProviderAdapter): void {
     id,
     label: adapter.descriptor.name,
     isConfigured: () => adapter.descriptor.configured && adapter.descriptor.enabled,
-    run: invoke("generate", adapter.generate),
-    ...(adapter.review ? { review: invoke("review", adapter.review) } : {}),
-    ...(adapter.improve ? { improve: invoke("improve", adapter.improve) } : {})
+    run: invoke(adapter.generate),
+    ...(adapter.review ? { review: invoke(adapter.review) } : {}),
+    ...(adapter.improve ? { improve: invoke(adapter.improve) } : {})
   });
   registerAgentProfile({
     id,
