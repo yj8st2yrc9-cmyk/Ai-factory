@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { orchestrate, phaseOutcome, runOne } from "./orchestrator.js";
-import { InMemoryTaskStore } from "./task-store.js";
+import { InMemoryTaskStore, type TaskEventRecord } from "./task-store.js";
 import type { Agent } from "./types.js";
 
 function agent(overrides: Partial<Agent> = {}): Agent {
@@ -158,4 +158,37 @@ test("orchestrator preserves successful proposal when another agent exhausts quo
   assert.equal(result.artifacts.some(item => item.agent === "agent-good"), true);
   assert.equal((recorded?.payload as any).results.some((item: any) => item.agent === "agent-good" && item.content), true);
   assert.equal((recorded?.payload as any).results.some((item: any) => item.agent === "agent-quota" && item.status === "quota_exhausted"), true);
+});
+
+
+test("orchestrator returns generated outputs and reports event persistence failure", async () => {
+  class OneEventFailsStore extends InMemoryTaskStore {
+    protected override async persist(record: TaskEventRecord): Promise<void> {
+      if (record.type === "generation_results_recorded") throw new Error("disk unavailable");
+      await super.persist(record);
+    }
+  }
+  const store = new OneEventFailsStore();
+  const agents = new Map([["agent-one", successfulTestAgent("agent-one")]]);
+  const result = await orchestrate("Implement and verify a TypeScript feature", undefined, true, {
+    taskStore: store,
+    selectParticipants: () => ({
+      requiredCapabilities: ["reasoning", "coding"],
+      participants: [{
+        agentId: "agent-one", provider: "agent-one", capabilities: ["reasoning", "coding"],
+        matchedCapabilities: ["coding"], decision: "selected" as const,
+        reason: "Test-only selected participant"
+      }]
+    }),
+    resolveAgent: id => agents.get(id)
+  });
+  assert.equal(result.executionStatus, "completed_with_persistence_errors");
+  assert.equal(result.persistenceStatus, "failed");
+  assert.match(result.persistenceErrors.join(" "), /generation_results_recorded: disk unavailable/);
+  assert.equal(result.results.some(item => item.agent === "agent-one" && item.status === "ok"), true);
+  assert.equal(result.artifacts.some(item => item.agent === "agent-one"), true);
+  assert.equal(result.phaseStatuses.generation, "completed");
+  const events = await store.getEvents(result.taskId);
+  assert.equal(events.some(event => event.type === "generation_results_recorded"), false);
+  assert.equal(events.some(event => event.type === "task_failed"), false);
 });
