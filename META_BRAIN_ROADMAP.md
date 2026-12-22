@@ -73,13 +73,15 @@ The Meta Brain is considered ready for its first dependable release only when it
 - Safe retention controls and local/private-by-default storage.
 - Resume interrupted tasks without duplicating paid or quota-consuming calls.
 
-**CI evidence:** typecheck, build and all 35 tests passed on commit c96ed89d3ea74ba4fffac4b1a3df61f3e6e43971.\n\n**Current limitations:** no authenticated history API, encryption-at-rest, retention/expiry policy, multi-process writer lock or external artifact/blob store. File mode is single-process and opt-in; default history is memory-only.\n\n**Exit gate:** restart/recovery, integrity, access-control, retention and concurrent-writer tests pass.
+**CI evidence:** typecheck, build and all 40 tests passed on commit 60c50e17f1826d3d87507cbcfdaaad4422299b8e.\n\n**Current limitations:** no authenticated history API, encryption-at-rest, retention/expiry policy, multi-process writer lock or external artifact/blob store. File mode is single-process and opt-in; default history is memory-only.\n\n**Exit gate:** restart/recovery, integrity, access-control, retention and concurrent-writer tests pass.
 
 ### Stage 5 — Validation and risk control (first tool approval gates implemented; CI passed)
 - Provider adapters declare side-effect class: read-only, creative generation, reversible write, irreversible write, financial or unknown.
 - Financial, irreversible, reversible-write and unknown-side-effect tools require explicit approval; high/critical tasks also gate non-read-only tools.
 - No approval workflow exists yet, so gated actions remain blocked by default. Read-only model analysis remains available.
-- Tests verify financial/write actions are not invoked without approval and high-risk creative operations are blocked.
+- Deterministic artifact validation verifies SHA-256 content hashes, artifact identity, unique IDs, non-empty content and improvement parent lineage before Meta selection.
+- Invalid artifacts are excluded from recommendation; validation failures are recorded in task history and shown in the result.
+- Tests verify financial/write actions are not invoked without approval, high-risk creative operations are blocked and tampered artifacts cannot be selected.
 
 **Current limitation:** risk classification and side-effect declarations are conservative heuristics/operator declarations, not a full security policy engine. Human approval UX, sandbox enforcement and deterministic validators remain future work.
 
