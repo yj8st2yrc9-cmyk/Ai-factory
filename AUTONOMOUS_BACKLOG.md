@@ -104,3 +104,6 @@ Each item must pass independent multi-agent generation, peer review, cross-impro
 - The scorer is currently an isolated engine with unit tests included in the standard test script. It is not yet wired into participant ranking, and no historical performance store has been introduced.
 - No provider/network calls or paid API usage were made. CI has not returned a workflow run for the latest commit; this revision remains unverified by CI.
 - Remaining: execute local typecheck/build/full tests; then integrate score explanations into participant selection only after a trusted source of measured history is available.
+
+
+- Scoring correction (2026-12-22): when any operational evidence exists, an unverified declared capability now contributes zero against the verification weight instead of removing that weight from the denominator. This prevents a candidate with weak/partial history from appearing fully verified by normalization. If an unverified candidate has no operational evidence at all, its score remains null; missing history is still not fabricated as failure. The regression expectation for 50% success plus a failed runtime preflight is 19/100. This correction is not CI-verified until a workflow run covers the resulting commits.
