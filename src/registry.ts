@@ -8,6 +8,7 @@ import { CapabilityAttestationRegistry } from "./capability-attestation.js";
 import { listChatGptIntegrationCatalog, listIntegrationsForBrain } from "./chatgpt-integration-catalog.js";
 import type { ChatGptIntegrationCatalogEntry } from "./chatgpt-integration-catalog.js";
 import { createFirecrawlAdapter } from "./connectors/firecrawl.js";
+import { normalizeFirecrawlRequest } from "./connectors/firecrawl.js";
 import { deriveIntegrationLifecycleState } from "./integration-lifecycle.js";
 
 export type BrainId = "meta" | "research" | "code" | "business" | "creative" | "data" | "automation" | "security" | "analyst";
@@ -44,7 +45,30 @@ export function listAgentProfiles(): AgentProfile[] {
 
 export const universalRegistry = new UniversalRegistry(config.zeroCostAgentIds);
 // No production capability is marked verified until a source-controlled local contract runner is registered.
-const capabilityAttestations = new CapabilityAttestationRegistry([]);
+const capabilityAttestations = new CapabilityAttestationRegistry([
+  {
+    capability: "web-search",
+    testId: "firecrawl.search.input-contract.v1",
+    run: () => {
+      const normalized = normalizeFirecrawlRequest({ operation: "search", query: "Effectory local contract", limit: 3 });
+      if (normalized.operation !== "search" || normalized.query !== "Effectory local contract" || normalized.limit !== 3) {
+        throw new Error("Firecrawl search input contract mismatch");
+      }
+      return "local://contracts/firecrawl/web-search/input-v1";
+    }
+  },
+  {
+    capability: "web-scrape",
+    testId: "firecrawl.scrape.input-contract.v1",
+    run: () => {
+      const normalized = normalizeFirecrawlRequest({ operation: "scrape", url: "https://docs.example.org/effectory-contract" });
+      if (normalized.operation !== "scrape" || normalized.url !== "https://docs.example.org/effectory-contract") {
+        throw new Error("Firecrawl scrape input contract mismatch");
+      }
+      return "local://contracts/firecrawl/web-scrape/input-v1";
+    }
+  }
+]);
 
 /** Run only source-controlled local contracts approved at registry construction. */
 export async function runCapabilityContractTest(agentId: string, capability: string, testId: string) {
