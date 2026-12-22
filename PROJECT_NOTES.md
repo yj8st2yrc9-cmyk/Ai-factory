@@ -320,3 +320,12 @@ Owner supplied a collection described as “7 free repos from the team behind Cl
 - Parallel work: independent research, model proposals, reviews, isolated code modules, CI jobs and bounded GPU jobs. Serialize same-file/branch edits, DB migrations, same-account writes, shared browser sessions and release/deploy operations.
 - Workflow: PLAN -> PREFLIGHT -> PARALLEL_GENERATE -> SEAL_ARTIFACTS -> PEER_REVIEW -> CROSS_IMPROVE -> VALIDATE -> META_DECIDE -> REMEMBER -> SHIP_GATE.
 - Current status: architecture and machine-readable matrix saved; no new third-party tool installed, connected, credentialed or deployed. No VPS/GPU worker/E2B/Letta/Langfuse instance provisioned.
+
+
+## Specialist Brain system — 2026-12-22
+
+- Added `src/brain-system.ts`: explicit definitions for Meta, Research, Analyst, Code, Creative, Business, Data, Automation and Security brains; 46 specialist roles with missions, capabilities, candidate tools, routing keywords and outputs.
+- Added task routing planner `planBrainAssignments()`: maps request keywords to specialist roles, creates parallel-first execution groups and dependency hints, and includes Analyst + Security quality gates.
+- Added authenticated `POST /api/brain-plan` (plan-only; does not execute agents/tools) and `GET /api/specialists?brain=<id>`; expanded `GET /api/brains` with definitions.
+- Added `src/brain-system.test.ts` to CI test command.
+- Important boundary: routing is deterministic keyword-based planning, not yet semantic decomposition or a distributed multi-agent DAG runtime. Candidate tool names remain references unless their adapters are configured, granted, contract-tested and available. No agent is fabricated as live.
