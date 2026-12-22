@@ -47,3 +47,42 @@ test("zero-cost mode rejects nonzero ceiling and invalid budget", () => {
   assert.throws(() => planProviderRoute(registry, { capabilities: ["reasoning"], operation: "generate", budgetMode: "zero_cost", maxSpend: 1, spent: 0, currency: "EUR" }), /maxSpend=0/);
   assert.throws(() => planProviderRoute(registry, { capabilities: ["reasoning"], operation: "generate", budgetMode: "capped", maxSpend: 1, spent: 2, currency: "EUR" }), /invalid budget/);
 });
+
+
+test("execution falls back after quota exhaustion and preserves the successful provider", async () => {
+  const registry = new UniversalRegistry(["first", "second"]);
+  const make = (id: string, fails: boolean): ProviderAdapter => ({
+    ...adapter(id, "operator_attested_zero_cost"),
+    generate: async () => {
+      if (fails) throw new Error("429 quota exceeded");
+      return { content: "resumed by " + id };
+    }
+  });
+  registry.register(make("first", true));
+  registry.register(make("second", false));
+  const { executeWithProviderFallback } = await import("./model-router.js");
+  const result = await executeWithProviderFallback(registry, {
+    capabilities: ["reasoning"], operation: "generate", budgetMode: "zero_cost",
+    maxSpend: 0, spent: 0, currency: "EUR"
+  }, providerId => ({ taskId: "task-1", prompt: "continue checkpoint", context: { checkpointVersion: 1 } }));
+  assert.equal(result.status, "success");
+  assert.equal(result.providerId, "second");
+  assert.deepEqual(result.attempts.map(item => item.status), ["quota_exhausted", "success"]);
+  assert.equal(result.output?.content, "resumed by second");
+});
+
+test("execution never falls back to paid or unknown-cost providers in zero-cost mode", async () => {
+  const registry = new UniversalRegistry(["free"]);
+  registry.register(adapter("free", "operator_attested_zero_cost", "quota_exhausted"));
+  registry.register(adapter("paid", "paid"));
+  registry.register(adapter("unknown", "unknown"));
+  const { executeWithProviderFallback } = await import("./model-router.js");
+  const result = await executeWithProviderFallback(registry, {
+    capabilities: ["reasoning"], operation: "generate", budgetMode: "zero_cost",
+    maxSpend: 0, spent: 0, currency: "EUR"
+  }, providerId => ({ taskId: "task-2", prompt: providerId }));
+  assert.equal(result.status, "no_eligible_provider");
+  assert.deepEqual(result.attempts, []);
+  assert.ok(result.plan.rejected.some(item => item.id === "paid"));
+  assert.ok(result.plan.rejected.some(item => item.id === "unknown"));
+});
