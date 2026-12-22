@@ -137,3 +137,15 @@ Each item must pass independent multi-agent generation, peer review, cross-impro
 - Added deterministic tests for validation, capability-aware claiming, worker ownership, output validation, heartbeat expiry, retries and terminal failure.
 - The queue is process-memory only in this first slice. It is not yet a running render worker, persistent queue, cloud service, or video encoder.
 - Remaining: wire a separate local worker process to the queue with a minimal fixture engine, add health/heartbeat reporting, and validate actual bounded local render output before any cloud adapter is considered.
+
+
+## MB-18 — Local Motion Worker transport (2026-12-22)
+
+- Added authenticated API routes to create, inspect, claim, heartbeat, complete and fail motion jobs.
+- Added a standalone worker CLI and HTTP client. A separate local process can poll the Effectory API using the existing API bearer token.
+- First worker is deliberately a fixture engine only: it accepts `browser-canvas` + `png-sequence`, writes a deterministic 1×1 PNG to a local output directory, and reports local artifact metadata.
+- Added API tests for auth, request validation, claim ownership and completion.
+- The API job ledger remains process-memory-only. Restarting Effectory loses queued jobs; there is no remote artifact transfer, durable queue, cloud deployment, or actual Remotion/Manim video rendering yet.
+- Worker startup is opt-in via `npm run motion:worker`; requires `EFFECTORY_API_TOKEN`. Optional settings: `MOTION_API_URL`, `MOTION_WORKER_ID`, `MOTION_OUTPUT_DIR`, `MOTION_POLL_INTERVAL_MS`.
+- No cloud resource, provider account, external package, paid service, or deployment was created.
+- Next: verify CI, add a real local rendering engine behind the worker interface, then consider durable cross-host transport only with explicit privacy and free-quota controls.
