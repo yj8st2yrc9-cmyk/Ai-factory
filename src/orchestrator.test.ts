@@ -224,3 +224,20 @@ test("orchestrator passes recorded generation performance into participant selec
   });
   assert.equal(result.results.length, 0);
 });
+
+
+test("orchestrator persists versioned checkpoints at start, after generation, and completion", async () => {
+  const agents = new Map([[ "agent-one", successfulTestAgent("agent-one") ]]);
+  const { store, resultPromise } = orchestrationHarness(["agent-one"], agents);
+  const result = await resultPromise;
+  const events = await store.getEvents(result.taskId);
+  const checkpoints = events.filter(event => event.type === "checkpoint_saved")
+    .map(event => (event.payload as any).checkpoint);
+  assert.equal(checkpoints.length, 3);
+  assert.deepEqual(checkpoints.map(item => item.revision), [1, 2, 3]);
+  assert.deepEqual(checkpoints.map(item => item.currentStep), ["generation", "peer_review", "completed"]);
+  assert.equal(checkpoints[0].budget.mode, "zero_cost");
+  assert.equal(checkpoints[0].budget.maxSpend, 0);
+  assert.equal(checkpoints[2].status, "completed");
+  assert.equal(checkpoints[2].pendingSteps.length, 0);
+});
