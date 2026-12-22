@@ -118,3 +118,19 @@ The owner supplied a 100-tool landscape grouped into ten categories. It is regis
 - Catalog registration never grants permission to crawl a domain, access an account, process personal data, or invoke a paid API.
 - Treat vendor pricing, quotas, availability, regions and retention as unknown until verified from current official documentation.
 - The image reference is documented as an owner-provided source asset; the binary image will be committed separately if the repository upload path supports it.
+
+## Registry wiring and operating model — 2026-12-22
+
+- The 100-item Data Intelligence catalog is registered in the universal registry as `human_resource` / `human_ui` entries. Every entry remains explicitly unconfigured, disabled, read-only and non-executable until a separate provider adapter passes review and tests.
+- OSINT discovery and evidence handling remain distinct from analytics infrastructure: Firecrawl is the existing narrow search/scrape adapter candidate; Exa, Tavily, Oxylabs, Bright Data, Apify, Diffbot, SerpApi, ScrapingBee and DataForSEO are catalog references only.
+- Analytics, BI, warehouse, processing, visualization, ML, database and governance products are optional downstream capabilities. Do not send OSINT case data to them without a documented purpose, lawful basis, minimization, retention policy and operator authorization.
+- Suggested pipeline: scoped public-source discovery -> source capture and provenance -> normalization/deduplication -> independent corroboration -> analyst review -> optional analytics/visualization -> cited report.
+- Never infer identity from a matching username, domain, image, device identifier, wallet cluster or correlated dataset. Record uncertainty and source independence limitations.
+
+### Owner-provided image reference
+
+- Source filename: `IMG_0347(1).webp`
+- Format: WebP; 151,754 bytes; owner-supplied visual reference for the 100-tool landscape.
+- Intended repository asset path: `docs/assets/data-analytics-tools-reference.webp`.
+- The source binary is not yet committed. This note preserves its provenance and target path; it must not be represented as an uploaded repository asset until the binary commit is verified.
+
