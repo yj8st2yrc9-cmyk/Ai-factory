@@ -125,3 +125,15 @@ test("failed persistence does not publish an event or advance the hash chain", a
   assert.deepEqual(await store.getEvents("task-persist-fail"), []);
   assert.deepEqual(await store.listTasks(), []);
 });
+
+
+test("phase status history preserves skipped, partial and failed outcomes", async () => {
+  const store = new InMemoryTaskStore();
+  await store.appendEvent({ taskId: "task-phases", type: "task_created", payload: {} });
+  await store.appendEvent({ taskId: "task-phases", type: "phase_status", payload: { phase: "peer_review", status: "skipped", attempted: 0, succeeded: 0, failed: 0 } });
+  await store.appendEvent({ taskId: "task-phases", type: "phase_status", payload: { phase: "generation", status: "partial", attempted: 2, succeeded: 1, failed: 1 } });
+  await store.appendEvent({ taskId: "task-phases", type: "phase_status", payload: { phase: "cross_improvement", status: "failed", attempted: 1, succeeded: 0, failed: 1 } });
+  const events = await store.getEvents("task-phases");
+  assert.deepEqual(events.slice(1).map(event => (event.payload as any).status), ["skipped", "partial", "failed"]);
+  assert.equal((await store.listTasks())[0].eventCount, 4);
+});
