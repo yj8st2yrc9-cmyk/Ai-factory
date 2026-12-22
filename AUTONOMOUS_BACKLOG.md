@@ -119,3 +119,12 @@ Each item must pass independent multi-agent generation, peer review, cross-impro
 - Remotion's official CLI installation command is documented but not executed; it belongs in the actual Remotion-capable agent workspace.
 - No npm/Python dependencies, submodules, vendored code, external API calls, paid usage, deployment or publication were added.
 - Remaining: install the selected libraries in a dedicated frontend/video workspace once that workspace exists; verify current licenses and versions at that point.
+
+
+## MB-17 — Distributed Motion Design architecture with zero mandatory spend (2026-12-22)
+- Added `docs/MOTION_DISTRIBUTED_ARCHITECTURE.md` defining the service split: static Studio, edge gateway, metadata ledger, Meta Brain coordinator, owner-controlled render workers, local-first artifacts, and CI.
+- Selected a local-first rendering model: Remotion, Motion Canvas, Manim and browser canvas render on owner-controlled hardware. Cloudflare Workers are limited to gateway/status/metadata tasks; they are not render servers.
+- Documented current Cloudflare Free limits for Workers, Pages Functions, D1 and R2, plus Vercel Hobby and GitHub Actions constraints, with official documentation links.
+- Zero-cost rules: no paid plan, GPU rental, API credit, automatic upgrade, paid fallback, or deployment; quota exhaustion stops/queues work. Model inference is not assumed free just because animation libraries are open source.
+- No cloud resource was created, no provider account was authorized, no deployment occurred, no dependency was installed, and no billing setting was changed.
+- Next implementation slice: local render-job contract + bounded local worker lifecycle and tests, without enabling remote persistence or cloud calls.
