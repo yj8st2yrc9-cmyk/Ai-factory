@@ -47,11 +47,14 @@ The Meta Brain is considered ready for its first dependable release only when it
 - Descriptors include capabilities, operations, transport, configuration, availability, cost evidence, data region, retention and policy notes.
 - Dynamic adapter registration is supported without editing the orchestrator's provider switch.
 - Model-agent participant selection now reads capabilities, operations, configuration, cost evidence and availability from the universal registry.
+- Tool requirement discovery recognizes image, 3D, video, audio, web-research and code-execution needs.
+- Relevant tool providers are scheduled in parallel with independent model generation, after capability/operation/cost checks and runtime preflight.
+- Successful tool outputs become shared context for peer review and cross-improvement; blocked or unavailable tools are reported explicitly.
 - Unsupported operations, unknown availability, paid/unknown cost, quota exhaustion and human-only resources have explicit states.
 - Existing model adapters are represented in the registry; Muse remains non-executable until a real adapter exists.
 - Added /api/registry for transparent inspection; chat accepts dynamically registered model profiles.
 
-**CI evidence:** typecheck, build and all 24 tests passed on commit 1dc210eb9627794951db9c3ebc6f2c8eb35a6761.\n\n**Current limitation:** tool/resource adapters can be catalogued, but domain-specific tool execution and tool-provider scheduling still need integration. Availability is unknown until an adapter preflight runs; an operator allowlist is an attestation, not provider-verified free pricing.
+**CI evidence:** typecheck, build and all 28 tests passed on commit b810784747ebd6284fe9c987ff965e6b95a095a3.\n\n**Current limitation:** tool/resource adapters can be catalogued, tool adapters still need real provider implementations and startup registration; no image/video/3D provider is enabled by default. Availability is unknown until an adapter preflight runs; an operator allowlist is an attestation, not provider-verified free pricing.
 
 - Normalize model agents, tool providers and human-facing resources as distinct types.
 - Provider adapters declare capabilities, supported operations, transport, availability, quotas, cost, policy, data region and retention.
