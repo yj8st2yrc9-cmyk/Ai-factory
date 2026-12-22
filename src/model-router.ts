@@ -11,6 +11,8 @@ export interface RoutingRequest {
   qualityScores?: Record<string, number>;
   /** Providers with known exhausted quota are excluded until their quota is reset. */
   excludeIds?: string[];
+  /** Optional hard allowlist used to preserve Meta Brain participant identity during fallback. */
+  allowedProviderIds?: string[];
 }
 export interface RoutedCandidate {
   id: string;
@@ -45,6 +47,7 @@ export function planProviderRoute(registry: UniversalRegistry, request: RoutingR
   if (request.budgetMode === "zero_cost" && request.maxSpend !== 0) throw new Error("zero_cost mode requires maxSpend=0");
   if (!request.currency.trim()) throw new Error("currency is required");
   const excluded = new Set(request.excludeIds ?? []);
+  const allowed = request.allowedProviderIds ? new Set(request.allowedProviderIds) : undefined;
   const budgetBlocked = request.budgetMode === "capped" && request.spent >= request.maxSpend;
   const rows = registry.list().map(descriptor => {
     const selection = registry.select({ capabilities: request.capabilities, operation: request.operation }).find(item => item.id === descriptor.id);
@@ -52,7 +55,8 @@ export function planProviderRoute(registry: UniversalRegistry, request: RoutingR
     const qualityScore = Math.max(0, Math.min(100, request.qualityScores?.[descriptor.id] ?? 0));
     let reason = selection?.reason ?? "No registry selection result.";
     let effectiveDecision = decision;
-    if (excluded.has(descriptor.id)) { effectiveDecision = "quota_exhausted"; reason = "Excluded by scheduler after a recorded quota or availability failure."; }
+    if (allowed && !allowed.has(descriptor.id)) { effectiveDecision = "not_relevant"; reason = "Excluded: provider is outside the task participant allowlist."; }
+    else if (excluded.has(descriptor.id)) { effectiveDecision = "quota_exhausted"; reason = "Excluded by scheduler after a recorded quota or availability failure."; }
     else if (budgetBlocked && decision === "selected") { effectiveDecision = "blocked_cost_policy"; reason = "Configured spend ceiling is exhausted; no provider will be invoked."; }
     return {
       id: descriptor.id, name: descriptor.name, capabilities: [...descriptor.capabilities],
