@@ -57,7 +57,7 @@ function successful(results: AgentResult[]): (AgentResult & { content: string })
 }
 
 
-function phaseOutcome(attempts: AgentResult[], attempted: number): "completed" | "partial" | "failed" | "skipped" {
+export function phaseOutcome(attempts: AgentResult[], attempted: number): "completed" | "partial" | "failed" | "skipped" {
   if (attempted === 0) return "skipped";
   const succeeded = successful(attempts).length;
   if (succeeded === 0) return "failed";
