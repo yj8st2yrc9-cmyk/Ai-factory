@@ -119,14 +119,25 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
     if (!dependencies.agentGateway) return runOne(id, prompt, phase, dependencies.resolveAgent?.(id));
     const operation = phase === "generation" ? "generate" : phase === "review" ? "review" : "improve";
     const started = Date.now();
+    const controller = new AbortController();
+    let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
     try {
-      const result = await dependencies.agentGateway.execute({
+      const timeout = new Promise<never>((_, reject) => {
+        timeoutHandle = setTimeout(() => {
+          controller.abort();
+          const error = new Error(`Provider timed out after ${config.timeoutMs}ms`);
+          error.name = "AgentTimeoutError";
+          reject(error);
+        }, config.timeoutMs);
+      });
+      const execution = dependencies.agentGateway.execute({
         taskId: canonicalBrief.taskId, prompt,
         capabilities: [...new Set(["reasoning", ...selection.requiredCapabilities])],
         operation, risk: canonicalBrief.risk, approvalGranted: false,
         budget: { budgetMode: "zero_cost", maxSpend: 0, spent: 0, currency: "EUR" },
-        allowedProviderIds: [id]
+        allowedProviderIds: [id], signal: controller.signal
       });
+      const result = await Promise.race([execution, timeout]);
       if (result.status === "success") return {
         agent: result.providerId, provider: result.providerId, status: "ok", phase,
         content: result.output.content, durationMs: Date.now() - started
@@ -136,8 +147,11 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
       return { agent: last?.providerId ?? id, provider: last?.providerId ?? id, status, phase,
         error: result.status + (last?.reason ? ": " + last.reason : ""), durationMs: Date.now() - started };
     } catch (error) {
-      return { agent: id, provider: id, status: "error", phase,
+      const timedOut = error instanceof Error && error.name === "AgentTimeoutError";
+      return { agent: id, provider: id, status: timedOut ? "timed_out" as const : "error" as const, phase,
         error: error instanceof Error ? error.message : "Gateway execution failed", durationMs: Date.now() - started };
+    } finally {
+      if (timeoutHandle) clearTimeout(timeoutHandle);
     }
   };
 
