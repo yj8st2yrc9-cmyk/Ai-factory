@@ -20,7 +20,7 @@ const baseOrder: MetaPaperOrder = {
   symbol: "AAPL",
   side: "buy",
   quantity: 1,
-  referencePrice: 100,
+  referencePrice: 40,
   feeBps: 10,
   timestamp: "2026-12-22T00:00:00.000Z"
 };
@@ -39,7 +39,7 @@ test("only Meta-authorized simulated orders are accepted and ledger is immutable
   const next = executeMetaPaperOrder(book, baseOrder);
   assert.equal(book.events.length, 0);
   assert.equal(next.events.length, 1);
-  assert.equal(next.sleeves[0].cash, 39.9);
+  assert.equal(next.sleeves[0].cash, 9.96);
   assert.equal(next.sleeves[0].positions[0].symbol, "AAPL");
   assert.equal(next.sleeves[0].positions[0].quantity, 1);
 });
@@ -57,10 +57,10 @@ test("records realized P&L and fees after a simulated round trip", () => {
     ...baseOrder,
     decisionId: "meta-decision-002",
     side: "sell",
-    referencePrice: 110
+    referencePrice: 45
   });
   assert.equal(sold.sleeves[0].positions.length, 0);
-  assert.equal(sold.events[1].realizedPnl, 9.79);
+  assert.equal(sold.events[1].realizedPnl, 4.95);
   assert.equal(getPaperBookSummary(sold).tradeCount, 2);
 });
 
