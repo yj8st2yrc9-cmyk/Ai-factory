@@ -1,6 +1,6 @@
-# Effectory 3D Motion workspace
+# Effectory 3D Asset workspace
 
-An isolated browser workspace built on Three.js 0.188.0 (MIT). It contains a parametric 3D hero object, physically based materials, lighting, orbit controls, touch/pinch navigation, reduced-motion handling and local PNG screenshot export.
+An isolated browser workspace using Three.js 0.188.0 (MIT). It supports local GLB/GLTF import, touch/orbit controls, automatic framing, live material editing and local PNG screenshot export.
 
 ## Start
 
@@ -11,7 +11,21 @@ npm run motion:3d:install
 npm run motion:3d:studio
 ```
 
-Open the loopback address printed by Vite (default `http://127.0.0.1:5173`). Drag to rotate, pinch/scroll to zoom, reset the camera, toggle auto-rotation or save a PNG locally.
+Open the loopback address printed by Vite (default `http://127.0.0.1:5173`). Choose one `.glb` or `.gltf` file. For a glTF with external resources, select its referenced local `.bin` and texture files in the same file picker. Only selected local companion files are mapped; remote, absolute and unselected external resource URLs are blocked.
+
+## Asset limits
+
+- Exactly one GLB/GLTF model per import.
+- Maximum 32 selected files and 50 MiB total.
+- Allowed companions: BIN, PNG, JPG/JPEG, WebP and KTX2.
+- Maximum 1,000 meshes and 2,000,000 vertices after parsing.
+- Duplicate filenames and unsupported extensions are rejected.
+
+These limits reduce accidental memory spikes; they do not make untrusted 3D files risk-free. Import only files you trust.
+
+## Material Studio
+
+The controls update color, metalness and roughness for all compatible MeshStandardMaterial/MeshPhysicalMaterial materials in the imported scene. This changes the in-memory preview only; it does not rewrite or save the original GLB/GLTF asset.
 
 ## Build
 
@@ -19,19 +33,14 @@ Open the loopback address printed by Vite (default `http://127.0.0.1:5173`). Dra
 npm run motion:3d:build
 ```
 
-## Performance and safety
+## Privacy and runtime
 
-- WebGL is required; the page does not silently fall back to a hosted renderer.
-- Device pixel ratio is capped at 1.5 and the animation loop is capped at 45 FPS.
-- Orbit controls constrain zoom and polar angle; pan is disabled.
+- Parsing and rendering happen locally in the browser.
+- No server upload, external model URL, remote texture, hosted API, cloud compute, GPU rental or paid service is configured.
+- The workspace uses Three.js GLTFLoader and OrbitControls; it does not advertise this UI as a background render worker.
+- WebGL is required. Device pixel ratio is capped at 1.5 and rendering at 45 FPS.
 - Reduced-motion preference disables automatic rotation.
-- Geometry/materials and renderer are disposed when the page unloads.
-- No model URLs, remote textures, external API calls, server upload, GPU rental or cloud rendering are configured.
 
 ## LUME evaluation
 
-The requested `lume/lume` repository describes a rich CSS3D/WebGL HTML-element toolkit and is MIT licensed. Its checked-in package manifest currently identifies `lume@0.3.0-alpha.7` and depends on an older Three.js line (`^0.124.0`). To avoid introducing a legacy alpha stack into the new workspace, this first 3D slice uses current Three.js directly. LUME remains a candidate for a separate compatibility spike after its package/runtime support is validated; it is not installed here.
-
-## Current limitations
-
-This is a local interactive 3D scene, not yet a product-model viewer or a background render worker. GLTF/GLB import, material configurator, asset pipeline, model optimization and worker transport remain future tasks.
+LUME's checked-in package manifest currently identifies `lume@0.3.0-alpha.7` and depends on Three.js `^0.124.0`. It remains deferred until a separate compatibility test can confirm support with the current Three.js workspace.
