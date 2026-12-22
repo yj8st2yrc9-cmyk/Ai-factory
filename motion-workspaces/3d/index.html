@@ -4,26 +4,37 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#080808" />
-    <title>Effectory 3D Motion Lab</title>
+    <title>Effectory 3D Asset Studio</title>
   </head>
   <body>
     <main class="studio">
       <header>
         <p class="eyebrow">EFFECTORY / SPATIAL LAB</p>
-        <h1>3D Motion Studio</h1>
-        <p class="sub">Touch, drag and rotate the object through a full 360° view.</p>
+        <h1>3D Asset Studio</h1>
+        <p class="sub">Import GLB or GLTF models. Inspect, rotate and tune materials locally.</p>
       </header>
       <section class="viewer-shell">
-        <div id="viewer" aria-label="Interactive 3D object viewer"></div>
+        <div id="viewer" aria-label="Interactive 3D asset viewer"></div>
         <div class="viewer-hint">DRAG TO ROTATE · PINCH TO ZOOM</div>
       </section>
+      <section class="asset-toolbar">
+        <label class="file-picker" for="model-files">Import 3D model</label>
+        <input id="model-files" type="file" accept=".glb,.gltf,.bin,.png,.jpg,.jpeg,.webp,.ktx2" multiple />
+        <span id="asset-name">Demo object · no model loaded</span>
+      </section>
+      <section class="material-panel" aria-label="Selected material controls">
+        <h2>Material Studio</h2>
+        <label>Color <input id="material-color" type="color" value="#171313" /></label>
+        <label>Metalness <input id="material-metalness" type="range" min="0" max="1" step="0.01" value="0.82" /><output id="metalness-value">0.82</output></label>
+        <label>Roughness <input id="material-roughness" type="range" min="0" max="1" step="0.01" value="0.23" /><output id="roughness-value">0.23</output></label>
+      </section>
       <section class="controls">
-        <button id="reset" type="button">Reset camera</button>
+        <button id="reset" type="button">Frame object</button>
         <button id="rotate" type="button" aria-pressed="true">Auto rotate: on</button>
         <button id="screenshot" type="button">Save image</button>
         <span id="status" role="status" aria-live="polite">Starting 3D scene…</span>
       </section>
-      <footer>Three.js · WebGL · local browser rendering · no upload</footer>
+      <footer>Three.js · GLTFLoader · local browser rendering · model files are never uploaded</footer>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
