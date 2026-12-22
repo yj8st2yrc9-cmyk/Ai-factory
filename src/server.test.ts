@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createApp } from "./app.js";
+import { planTask } from "./planner.js";
 import type { TaskEventRecord, TaskStore, TaskSummary } from "./task-store.js";
 
 function event(id: string): TaskEventRecord {
@@ -89,7 +90,7 @@ test("plan route validates the request and delegates valid messages", async () =
   let received = "";
   const app = createApp({
     apiToken: "test-token", logger: false,
-    plan: async message => { received = message; return { accepted: true }; }
+    plan: async message => { received = message; return planTask(message); }
   });
   try {
     const invalid = await app.inject({ method: "POST", url: "/api/plan", headers: auth, payload: { message: "  " } });
