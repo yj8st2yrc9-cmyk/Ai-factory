@@ -25,9 +25,14 @@ const signals: Array<{ capability: string; terms: string[] }> = [
   { capability: "analysis", terms: ["analisi", "analizza", "confronta", "verifica", "controlla", "valida", "audit", "valut"] }
 ];
 
+function matchesTerm(normalized: string, term: string): boolean {
+  if (term.length <= 3) return new RegExp("\\b" + term + "\\b", "i").test(normalized);
+  return normalized.includes(term);
+}
+
 function inferCapabilities(request: string): string[] {
   const normalized = request.toLocaleLowerCase("it-IT");
-  const inferred = signals.filter(signal => signal.terms.some(term => normalized.includes(term))).map(signal => signal.capability);
+  const inferred = signals.filter(signal => signal.terms.some(term => matchesTerm(normalized, term))).map(signal => signal.capability);
   return inferred.length ? [...new Set(["reasoning", ...inferred])] : ["reasoning", "analysis"];
 }
 
