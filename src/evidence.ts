@@ -46,9 +46,10 @@ function isPublicWebUrl(raw: string): URL | undefined {
       || host.endsWith(".local") || host.endsWith(".internal")
       || host.endsWith(".lan") || host.endsWith(".home")
       || host.endsWith(".test") || host.endsWith(".invalid")) return undefined;
-    // Reject IP literals entirely. This avoids private, loopback, link-local and
-    // ambiguous numeric-address forms before any future verifier can fetch them.
-    if (isIP(host)) return undefined;
+    // Reject IP literals entirely. A future network adapter must additionally resolve DNS,
+    // reject private/loopback/link-local answers, and re-check every redirect to prevent SSRF.
+    const ipHost = host.replace(/^\\[|\\]$/g, "");
+    if (isIP(ipHost)) return undefined;
     url.hash = "";
     return url;
   } catch {
