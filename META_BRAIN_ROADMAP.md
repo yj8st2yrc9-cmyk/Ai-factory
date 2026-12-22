@@ -42,7 +42,16 @@ The Meta Brain is considered ready for its first dependable release only when it
 
 **Exit gate for full Stage 2:** add independent source verification where supported, semantic acceptance-criterion evaluation, adversarial multilingual tests and calibration against false positives/negatives.
 
-### Stage 3 — Universal agent and tool registry
+### Stage 3 — Universal agent and tool registry (first executable slice added; CI pending)
+- Provider-neutral registry contracts distinguish model agents, tool providers and human-facing resources.
+- Descriptors include capabilities, operations, transport, configuration, availability, cost evidence, data region, retention and policy notes.
+- Dynamic adapter registration is supported without editing the orchestrator's provider switch.
+- Unsupported operations, unknown availability, paid/unknown cost, quota exhaustion and human-only resources have explicit states.
+- Existing model adapters are represented in the registry; Muse remains non-executable until a real adapter exists.
+- Added /api/registry for transparent inspection; chat accepts dynamically registered model profiles.
+
+**Current limitation:** tool/resource adapters can be catalogued, but domain-specific tool execution and full registry-driven participant selection still need integration. Availability is unknown until an adapter preflight runs; an operator allowlist is an attestation, not provider-verified free pricing.
+
 - Normalize model agents, tool providers and human-facing resources as distinct types.
 - Provider adapters declare capabilities, supported operations, transport, availability, quotas, cost, policy, data region and retention.
 - Preflight every candidate before invocation.
