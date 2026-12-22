@@ -102,3 +102,38 @@ These media workloads are GPU- and storage-intensive. A small free VPS is not su
 - No candidate repository has been cloned, installed, or connected to Effectory as part of this documentation task.
 - No API keys or provider accounts were supplied.
 - No deployment or main-branch change performed.
+
+
+## Additional owner-supplied Anthropic / MCP repositories — 2026-12-22
+
+The owner supplied a second collection described as “7 free repos from the team behind Claude”. Preserve the list as a research backlog; descriptions below reflect the owner's supplied summary and are not independently verified compatibility or maintenance claims.
+
+| Repository | Owner-supplied purpose | Integration assessment |
+|---|---|---|
+| `anthropics/claude-code` | Official Claude Code repository, including plugins and examples | Inspect official plugin/example structure; use only selected, reviewed components. Claude Code is a coding agent/product, not a universal model router. |
+| `anthropics/claude-agent-sdk-python` | Python SDK using the Claude Code agent harness | Candidate Python agent-runtime adapter; Anthropic-specific. |
+| `anthropics/claude-agent-sdk-typescript` | TypeScript/Node version of the agent SDK | Candidate native Node/TypeScript adapter; compare against current Effectory runtime and SDK support before choosing. |
+| `anthropics/claude-code-action` | GitHub Action that can respond to Claude mentions in PRs/issues | Optional repository workflow; requires narrow GitHub permissions, branch protections, review gates and explicit activation. |
+| `anthropics/claude-code-security-review` | GitHub Action for PR security review | Candidate supplementary PR security reviewer; not a replacement for local tests, SAST/dependency scanning or human review. |
+| `anthropics/claude-cookbooks` | Runnable notebooks/examples for tool use, agents, RAG and evaluation | Reference/tutorial corpus; selectively adapt examples, inspect licenses/dependencies and avoid copying secrets or notebook outputs. |
+| `modelcontextprotocol/servers` | Reference MCP servers such as files, git, fetch and memory | Candidate MCP server implementations/reference patterns; audit each server and tool permission independently. |
+
+### Relationship to the existing toolkit
+
+- Add these seven entries to the existing 20-tool / five-category catalog as a separate **Anthropic & MCP foundation** collection, not as seven more agents.
+- The Claude Agent SDK Python and TypeScript repositories are alternative language implementations of an Anthropic agent harness; do not assume both are needed. Given Effectory's Node.js >=22 core, evaluate TypeScript first, while keeping Python workers isolated and justified by a concrete need.
+- Claude Code Action and Claude Code Security Review are GitHub Actions integrations. They are not always-on Meta Brain services; keep disabled until repository permissions, billing/quota, workflow scope and branch protections are reviewed.
+- MCP reference servers are building blocks, not automatically trusted services. Enable only the specific server/tool required, with read-only defaults, filesystem/repository allowlists and explicit write approvals.
+- Claude Cookbooks are learning/reference material, not production dependencies.
+- No repository is installed, cloned, activated, or connected by this note. Verify canonical repo URL, current maintenance, license, release/version, security advisories, API/model requirements and pricing before adoption.
+
+### Updated adoption sequence
+
+1. Review official Claude Code repository and its plugins/examples for reusable patterns.
+2. Compare Claude Agent SDK TypeScript with the existing Effectory agent runtime; prototype one bounded adapter only if it adds value.
+3. Review MCP reference servers and implement only least-privilege, allowlisted servers.
+4. Evaluate Claude Code Security Review as a non-blocking PR reviewer in a test branch.
+5. Consider Claude Code Action only after its write permissions and human approval model are constrained.
+6. Use Cookbooks to inform tool-use, RAG and evaluation design; do not bulk-import notebooks.
+7. Keep Python SDK as an alternative for specialist Python workers, not a second default runtime.
+
