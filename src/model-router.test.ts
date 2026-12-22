@@ -7,7 +7,7 @@ function adapter(id: string, costStatus: "free_verified" | "operator_attested_ze
   return { descriptor: { id, name: id, kind: "model_agent", capabilities: ["reasoning", "coding"], transport: "http_api", costStatus, costEvidence: costStatus === "free_verified" ? "provider_documentation" : costStatus === "operator_attested_zero_cost" ? "operator_allowlist" : "unknown", configured: true, enabled: true, availability, operationGrants: ["generate"], sideEffectClass: "read_only", dataRegion: "unknown", retention: "unknown", policyNotes: [] }, generate: run };
 }
 test("zero-cost routing excludes paid and unknown providers and ranks verified free first", () => {
-  const registry = new UniversalRegistry(["attested"]);
+  const registry = new UniversalRegistry(["attested", "free"]);
   registry.register(adapter("paid", "paid"));
   registry.register(adapter("unknown", "unknown"));
   registry.register(adapter("attested", "operator_attested_zero_cost"));
