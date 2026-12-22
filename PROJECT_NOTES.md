@@ -329,3 +329,15 @@ Owner supplied a collection described as “7 free repos from the team behind Cl
 - Added authenticated `POST /api/brain-plan` (plan-only; does not execute agents/tools) and `GET /api/specialists?brain=<id>`; expanded `GET /api/brains` with definitions.
 - Added `src/brain-system.test.ts` to CI test command.
 - Important boundary: routing is deterministic keyword-based planning, not yet semantic decomposition or a distributed multi-agent DAG runtime. Candidate tool names remain references unless their adapters are configured, granted, contract-tested and available. No agent is fabricated as live.
+
+
+## Free AI capability & UI library catalog — 2026-12-22
+
+Owner's zero-cost ambition: maximize the capabilities normally associated with premium AI products by combining legitimate free tiers, open-source software, local inference and self-hosted workers. Do not promise premium paid features for free, bypass paywalls/quotas or infer API access from consumer plans. Zero recurring software spend is the target; compute, hardware, bandwidth, storage and other infrastructure may still cost money. No paid fallback.
+
+- Added `integrations/free-ai-capability-catalog.json`: 39 owner-supplied resources (29 AI services + 10 UI libraries/directories), routed to Research, Analyst, Creative, Code and Data brains. Every entry remains `discovered_unverified`, `executionState=disabled`, `pricingStatus=unverified`.
+- Added `docs/FREE_AI_CAPABILITY_AND_UI_CATALOG.md`: capability routing, UI quality workflow, free-tier strategy, commercial rights, privacy and consent requirements.
+- AI services list: Raphael, Krea, Magnific, Clipdrop, ElevenLabs, Suno, Runway, Kling, D-ID, SadTalker, Cursor, Bolt, v0, Replit, Napkin, Gamma, Notion AI, Uizard, Perplexity, Phind, Otter, Opus, Poe, Hugging Face Spaces, remove.bg, Cleanup.pictures, DeepSwap, Musiio, Jasper.
+- UI resources: HorizonX, affectUI, Libraries.dev, Bencho, BoardUI, BEUI, Transitions.dev, UIArc, Kobra Systems, EvilCharts.
+- The source list has 29 numbered AI services despite its heading claiming 30; no missing 30th service was invented.
+- Free claims in the source are not verified; quotas, trials, commercial rights, watermarks, region, API/export access and current pricing must be checked against official terms before routing. Voice/likeness/face workflows require consent; no non-consensual impersonation.
