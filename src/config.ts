@@ -1,17 +1,17 @@
 import "dotenv/config";
 import type { AgentId } from "./types.js";
 
-const knownAgentIds: AgentId[] = ["openai", "claude", "gemini", "grok", "muse"];
 const zeroCostAgentIds = (process.env.EFFECTORY_ZERO_COST_AGENT_IDS ?? "")
   .split(",")
   .map(value => value.trim().toLowerCase())
-  .filter((value): value is AgentId => knownAgentIds.includes(value as AgentId));
+  .filter((value): value is AgentId => value.length > 0);
 
 export const config = {
   host: process.env.HOST ?? "0.0.0.0",
   port: Number(process.env.PORT ?? 3000),
   timeoutMs: Number(process.env.AGENT_TIMEOUT_MS ?? 45_000),
   // Opt-in allowlist: a configured API key alone never authorizes a provider call.
+  // Entries are operator attestations, not proof that provider pricing is free.
   zeroCostAgentIds,
   openai: {
     key: process.env.OPENAI_API_KEY ?? "",
