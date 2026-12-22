@@ -46,6 +46,24 @@ export const universalRegistry = new UniversalRegistry(config.zeroCostAgentIds);
 // No production capability is marked verified until a source-controlled local contract runner is registered.
 const capabilityAttestations = new CapabilityAttestationRegistry([]);
 
+/** Run only source-controlled local contracts approved at registry construction. */
+export async function runCapabilityContractTest(agentId: string, capability: string, testId: string) {
+  return capabilityAttestations.runApprovedContractTest(agentId, capability, testId);
+}
+
+/** Operator revocation is auditable and immediately removes the capability from the verified view. */
+export function revokeCapabilityAttestation(agentId: string, capability: string, evidenceRef: string): boolean {
+  return capabilityAttestations.revoke(agentId, capability, evidenceRef);
+}
+
+export function listCapabilityAttestations(agentId?: string) {
+  return capabilityAttestations.list(agentId);
+}
+
+export function listCapabilityAttestationAudit() {
+  return capabilityAttestations.auditLog();
+}
+
 // Dynamic adapters cannot authorize themselves. Operation grants come from this
 // operator-controlled environment policy; missing entries fail closed.
 function trustedOperationGrants(id: string): RegistryOperation[] {
