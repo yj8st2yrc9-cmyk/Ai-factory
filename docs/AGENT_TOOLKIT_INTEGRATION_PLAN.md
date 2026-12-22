@@ -137,3 +137,17 @@ The owner supplied a second collection described as “7 free repos from the tea
 6. Use Cookbooks to inform tool-use, RAG and evaluation design; do not bulk-import notebooks.
 7. Keep Python SDK as an alternative for specialist Python workers, not a second default runtime.
 
+
+
+## Universal compatibility and symbiosis matrix — 2026-12-22
+
+- Full 27-component compatibility assessment: `docs/UNIVERSAL_TOOL_COMPATIBILITY_MATRIX.md`.
+- Machine-readable catalog and workflow topology: `integrations/tool-compatibility-matrix.json`.
+- The matrix includes the original 20-tool set and seven Anthropic/MCP repositories, and maps each to the Effectory Meta Brain, Universal Registry, Agent Gateway, Policy Broker, Scheduler, artifact store, peer review, validation and audit layers.
+- Collaboration is dependency-aware and parallel where safe: independent proposals/research/reviews/isolated modules can run concurrently; writes to the same file, branch, database migration, browser profile or external account are serialized or locked.
+- Workflow: PLAN -> PREFLIGHT -> PARALLEL_GENERATE -> SEAL_ARTIFACTS -> PEER_REVIEW -> CROSS_IMPROVE -> VALIDATE -> META_DECIDE -> REMEMBER -> SHIP_GATE.
+- Recommended first Anthropic runtime evaluation: Claude Agent SDK TypeScript. Python SDK is a specialist sidecar only if justified. PAL MCP remains optional and must not become a second orchestrator.
+- Choose one browser automation primary after a proof of concept; browser-use, Chrome MCP and Nanobrowser overlap. UI-TARS is reserved for visual desktop tasks.
+- InvokeAI is the preferred first self-hosted image candidate; Stable Diffusion WebUI is an alternative. Compare NarratoAI against existing Remotion/Motion Canvas before introducing a second video orchestrator.
+- Letta and Langfuse are optional candidates outside the 27 owner-supplied repositories. Screenpipe remains disabled by default due screen/audio capture risk.
+- No new third-party repositories were installed or connected by this matrix. Catalog state is not runtime state. No provider credentials, GPU worker, VPS, E2B, Letta or Langfuse service was provisioned.
