@@ -207,7 +207,7 @@ export function assessArtifact(artifact: ArtifactRecord, context: DecisionContex
   const hardGates = text.trim().length >= 180 && hasSection(text, ["Assumptions", "Assunzioni"])
     && hasSection(text, ["Risks", "Risk", "Rischi", "Limitations", "Limiti"])
     && hasSection(text, ["Validation", "Verification", "Test", "Validazione", "Verifica"])
-    && evidenceStatus !== "missing" && unsupportedClaimSignals <= 6 && !criteria.some(item => item.status === "not_met");
+    && evidenceTransparency >= 2 && unsupportedClaimSignals <= 6 && !criteria.some(item => item.status === "not_met");
   const accepted = hardGates && score >= minimumScore;
   let confidence = Math.max(0, Math.min(0.85, score / 18 * (accepted ? 1 : 0.65)));
   if (evidenceStatus === "referenced_unverified") confidence = Math.min(confidence, 0.65);
