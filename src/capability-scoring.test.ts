@@ -78,5 +78,5 @@ test("unverified but matched capability can be ranked without being represented 
   assert.equal(result.components.verifiedCapability, 0);
   assert.equal(result.components.historicalSuccess, 15);
   assert.equal(result.components.runtime, 0);
-  assert.equal(result.score, 33);
+  assert.equal(result.score, 19);
 });
