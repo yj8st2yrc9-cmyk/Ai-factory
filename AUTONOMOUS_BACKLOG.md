@@ -191,3 +191,16 @@ Each item must pass independent multi-agent generation, peer review, cross-impro
 - The current Effectory background worker does not claim Anime/Konva/GIF jobs. The 2D studio remains an isolated local browser tool; no fake remote render capability is advertised.
 - CI #489 (`51084550747`) passed Typecheck, Build and the complete standard test suite for commit `5f8156efd28233f2cb6269ccd7062ba48fda9f48`. This checks Effectory's core and workspace contract tests, not installation/build of the isolated 2D workspace or a real browser GIF export.
 - Remaining: CI verification, install/build in a real browser environment, inspect playback in multiple browsers/devices, and measure GIF memory/size behavior with real artwork before raising limits or adding server-side encoding.
+
+
+## MB-22 — Local interactive 3D workspace (2026-12-22)
+
+- Added `motion-workspaces/3d`, an isolated browser workspace using Three.js 0.188.0 (MIT); no 3D dependencies enter Effectory's orchestration core.
+- Added a procedural 3D hero object with PBR materials, lighting, fog, orbit controls, touch/pinch navigation, constrained camera, local PNG screenshot export, and reduced-motion handling.
+- Performance safeguards cap device pixel ratio at 1.5 and the animation loop at 45 FPS. Renderer, controls, geometry and materials are disposed on unload.
+- Added explicit root commands: `npm run motion:3d:install`, `npm run motion:3d:studio`, and `npm run motion:3d:build`.
+- Added standard-suite contract tests for dependency isolation, controls, performance bounds, local export and cleanup.
+- LUME was reviewed from its upstream repository: its package manifest currently identifies `lume@0.3.0-alpha.7` and depends on Three.js `^0.124.0`. It is MIT-licensed but is an older alpha stack; this first slice uses current Three.js directly and defers LUME integration to a compatibility spike rather than adding a legacy dependency blindly.
+- The 3D workspace is a local interactive browser studio, not yet a GLTF/GLB product viewer or a background render worker. The worker does not claim Three.js/LUME jobs.
+- No remote models/textures, hosted APIs, cloud rendering, GPU rental, paid service, upload or deployment configured.
+- Remaining: CI verification, real workspace install/build on a browser-capable machine, test touch and WebGL on target mobile devices, then add a GLTF/GLB import pipeline and assess LUME compatibility.
