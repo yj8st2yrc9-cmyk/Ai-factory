@@ -21,7 +21,7 @@ The TaskStore redacts secret-like fields and maintains its event hash chain. Out
 
 ## Current limitations
 - The Gateway is an explicit reusable execution API; it is not yet substituted for every direct `runOne` call in the orchestrator.
-- The router completes its fallback sequence before the Gateway appends the individual attempt events. Thus these are durable audit records, not a per-attempt pre-call checkpoint. A later iteration should add router lifecycle callbacks to persist before and after each provider call.
+- The router exposes lifecycle callbacks. The Gateway persists a started-attempt event before each provider call and a result event immediately after it, before considering fallback. If the audit store cannot persist the pre-call checkpoint, that provider call is not started.
 - Default TaskStore remains in-memory unless `EFFECTORY_TASK_STORE_PATH` points to persistent storage. JSONL persistence is single-process; do not run multiple replicas against one file.
 - Provider availability and quota reset times remain unknown unless an adapter supplies reliable runtime evidence.
 - No actual external provider call is implied by adapter registration alone. Configuration, operation grants, cost policy, and runtime availability remain separate gates.
