@@ -68,3 +68,53 @@ Status: foundation expanded; **not a complete or autonomous OSINT platform**.
 6. Evidence graph, timeline and report export after the underlying provenance controls are tested.
 
 The case/scope API performs permission preflight only; it does not collect data or invoke tools. Case state is currently in memory and resets on process restart. No tools in this catalog were installed by this change. No external API, credential, paid service, remote scan or deployment was activated.
+
+
+## Data Intelligence expansion — owner-supplied reference set
+
+The owner supplied a 100-tool landscape grouped into ten categories. It is registered in `src/osint/data-tools.ts` and surfaced through the universal registry as `human_resource` / `human_ui` entries. These are discovery references only, not active connectors.
+
+### data-analytics
+1. Google Analytics; 2. Mixpanel; 3. Amplitude; 4. PostHog; 5. Heap; 6. Pendo; 7. Matomo; 8. Plausible; 9. Fathom Analytics; 10. Microsoft Clarity
+
+### business-intelligence
+1. Tableau; 2. Power BI; 3. Looker; 4. Metabase; 5. Apache Superset; 6. Redash; 7. Qlik Sense; 8. Sigma Computing; 9. Mode; 10. ThoughtSpot
+
+### data-warehousing
+1. Snowflake; 2. BigQuery; 3. Amazon Redshift; 4. Databricks; 5. ClickHouse; 6. MotherDuck; 7. DuckDB; 8. Firebolt; 9. Teradata; 10. Vertica
+
+### data-engineering
+1. Apache Airflow; 2. Dagster; 3. Prefect; 4. dbt; 5. Airbyte; 6. Fivetran; 7. Meltano; 8. Estuary; 9. Estuary Flow; 10. Apache NiFi
+
+### data-processing
+1. Apache Spark; 2. Apache Flink; 3. Apache Kafka; 4. Apache Beam; 5. Polars; 6. Pandas; 7. Dask; 8. Ray; 9. Vaex; 10. DuckDB
+
+### data-visualization
+1. Observable; 2. Plotly; 3. Grafana; 4. Vega-Lite; 5. Apache ECharts; 6. D3.js; 7. Chart.js; 8. Datawrapper; 9. Flourish; 10. RAWGraphs
+
+### data-science-ml
+1. Jupyter; 2. Google Colab; 3. Kaggle; 4. MLflow; 5. Weights & Biases; 6. Comet; 7. H2O.ai; 8. Dataiku; 9. KNIME; 10. Orange
+
+### web-data-research
+1. Oxylabs; 2. Bright Data; 3. Apify; 4. Diffbot; 5. Firecrawl; 6. Exa; 7. Tavily; 8. SerpApi; 9. ScrapingBee; 10. DataForSEO
+
+### databases
+1. PostgreSQL; 2. MySQL; 3. MongoDB; 4. Redis; 5. Elasticsearch; 6. OpenSearch; 7. MariaDB; 8. CockroachDB; 9. Supabase; 10. Neon
+
+### data-quality-governance
+1. Great Expectations; 2. Soda; 3. Monte Carlo; 4. Elementary; 5. OpenMetadata; 6. DataHub; 7. Atlan; 8. Collibra; 9. Informatica; 10. Bigeye
+
+### Design research resources
+- [sceneai.art](https://sceneai.art) — AI prompt library.
+- [land-book.com](https://land-book.com) — landing-page inspiration.
+- [60fps.design](https://60fps.design) — UI animation references.
+- [recent.design](https://recent.design) — web design gallery.
+- [landdding.com](https://landdding.com) — landing-page inspiration.
+
+### Integration and evidence policy
+- Use Firecrawl as the existing connector candidate for public-web search/scraping, subject to configured credentials, explicit grants, cost policy and provider terms.
+- Exa, Tavily, Bright Data, Oxylabs, Apify and the other listed services remain unconnected until individually reviewed and implemented behind narrow adapters.
+- Analytics, BI and database products may process personal or sensitive data; only use data with a lawful basis, purpose limitation, minimization, retention controls and appropriate access rights.
+- Catalog registration never grants permission to crawl a domain, access an account, process personal data, or invoke a paid API.
+- Treat vendor pricing, quotas, availability, regions and retention as unknown until verified from current official documentation.
+- The image reference is documented as an owner-provided source asset; the binary image will be committed separately if the repository upload path supports it.

@@ -18,7 +18,10 @@
       "compatibility": "conditional",
       "integration": "future-read-only-assessment-adapter",
       "executionEnabled": false,
-      "notes": ["Python environment and separate dependencies required.", "Only test models and endpoints owned by the operator or explicitly authorized."]
+      "notes": [
+        "Python environment and separate dependencies required.",
+        "Only test models and endpoints owned by the operator or explicitly authorized."
+      ]
     },
     {
       "id": "nvidia-skillspector",
@@ -28,7 +31,10 @@
       "compatibility": "conditional",
       "integration": "priority-preinstall-security-gate",
       "executionEnabled": false,
-      "notes": ["Requires Python 3.12-3.15; Python 3.12 or 3.13 is the safer initial target for prebuilt YARA wheels.", "Static analysis is not a sandbox; scan before install and do not execute untrusted skills."]
+      "notes": [
+        "Requires Python 3.12-3.15; Python 3.12 or 3.13 is the safer initial target for prebuilt YARA wheels.",
+        "Static analysis is not a sandbox; scan before install and do not execute untrusted skills."
+      ]
     },
     {
       "id": "nvidia-cosmos",
@@ -38,7 +44,10 @@
       "compatibility": "not-in-current-runtime",
       "integration": "separate-research-workload",
       "executionEnabled": false,
-      "notes": ["Requires dedicated model-serving and compute infrastructure.", "Review the repository's OpenMDW model-materials license and each model's terms before use."]
+      "notes": [
+        "Requires dedicated model-serving and compute infrastructure.",
+        "Review the repository's OpenMDW model-materials license and each model's terms before use."
+      ]
     },
     {
       "id": "nvidia-nemoclaw",
@@ -48,7 +57,10 @@
       "compatibility": "conditional",
       "integration": "future-agent-sandbox-control-plane",
       "executionEnabled": false,
-      "notes": ["Use the Agent Configs v1 line; the repository main branch is a legacy installer branch.", "Requires NVIDIA OpenShell and supported host infrastructure; deployment is not performed by this repository."]
+      "notes": [
+        "Use the Agent Configs v1 line; the repository main branch is a legacy installer branch.",
+        "Requires NVIDIA OpenShell and supported host infrastructure; deployment is not performed by this repository."
+      ]
     },
     {
       "id": "nvidia-tensorrt-llm",
@@ -58,7 +70,10 @@
       "compatibility": "hardware-dependent",
       "integration": "optional-inference-backend",
       "executionEnabled": false,
-      "notes": ["Requires compatible NVIDIA GPU, CUDA, drivers and supported Python/PyTorch stack.", "Not a dependency of the TypeScript orchestration core."]
+      "notes": [
+        "Requires compatible NVIDIA GPU, CUDA, drivers and supported Python/PyTorch stack.",
+        "Not a dependency of the TypeScript orchestration core."
+      ]
     },
     {
       "id": "nvidia-cutlass",
@@ -68,7 +83,10 @@
       "compatibility": "hardware-dependent",
       "integration": "gpu-kernel-development-only",
       "executionEnabled": false,
-      "notes": ["Requires CUDA toolchain and compatible NVIDIA GPU architecture.", "Useful only if Effectory develops custom GPU kernels."]
+      "notes": [
+        "Requires CUDA toolchain and compatible NVIDIA GPU architecture.",
+        "Useful only if Effectory develops custom GPU kernels."
+      ]
     },
     {
       "id": "nvidia-open-gpu-kernel-modules",
@@ -78,7 +96,10 @@
       "compatibility": "host-dependent",
       "integration": "host-administration-only",
       "executionEnabled": false,
-      "notes": ["Not an application library; installing or replacing kernel modules changes the host driver stack.", "Must match the NVIDIA driver and GPU generation; never install from the Effectory app pipeline."]
+      "notes": [
+        "Not an application library; installing or replacing kernel modules changes the host driver stack.",
+        "Must match the NVIDIA driver and GPU generation; never install from the Effectory app pipeline."
+      ]
     },
     {
       "id": "hkuds-vibe-trading",
@@ -88,7 +109,10 @@
       "compatibility": "separate-service-only",
       "integration": "future-paper-trading-adapter",
       "executionEnabled": false,
-      "notes": ["Separate application with its own Python and frontend stack.", "Any future adapter must be read-only or paper-trading by default; live orders require separate explicit authorization."]
+      "notes": [
+        "Separate application with its own Python and frontend stack.",
+        "Any future adapter must be read-only or paper-trading by default; live orders require separate explicit authorization."
+      ]
     },
     {
       "id": "openhack",
@@ -98,7 +122,10 @@
       "compatibility": "separate-tool-only",
       "integration": "future-authorized-security-scan-adapter",
       "executionEnabled": false,
-      "notes": ["Pentests require Docker and an explicitly authorized target scope.", "Repository is AGPL-3.0; review obligations before redistribution or network deployment."]
+      "notes": [
+        "Pentests require Docker and an explicitly authorized target scope.",
+        "Repository is AGPL-3.0; review obligations before redistribution or network deployment."
+      ]
     },
     {
       "id": "openhack-pentestbench",
@@ -108,7 +135,10 @@
       "compatibility": "test-environment-only",
       "integration": "future-isolated-security-benchmark",
       "executionEnabled": false,
-      "notes": ["Treat benchmark applications as intentionally vulnerable.", "Never expose fixtures to public networks or use production data and credentials."]
+      "notes": [
+        "Treat benchmark applications as intentionally vulnerable.",
+        "Never expose fixtures to public networks or use production data and credentials."
+      ]
     },
     {
       "id": "mengto-skills",
@@ -118,7 +148,173 @@
       "compatibility": "conditional-after-scan",
       "integration": "skill-library-candidate",
       "executionEnabled": false,
-      "notes": ["Do not copy or activate the entire collection automatically.", "Select individual skills, inspect their files and licenses, scan with SkillSpector, then approve and pin a revision."]
+      "notes": [
+        "Do not copy or activate the entire collection automatically.",
+        "Select individual skills, inspect their files and licenses, scan with SkillSpector, then approve and pin a revision."
+      ]
     }
-  ]
+  ],
+  "dataIntelligenceCatalog": {
+    "description": "Owner-supplied catalog of 100 analytics, BI, warehousing, engineering, processing, visualization, ML, web research, database and data-governance tools. Catalog-only; no installation or execution.",
+    "categories": [
+      {
+        "category": "data-analytics",
+        "tools": [
+          "Google Analytics",
+          "Mixpanel",
+          "Amplitude",
+          "PostHog",
+          "Heap",
+          "Pendo",
+          "Matomo",
+          "Plausible",
+          "Fathom Analytics",
+          "Microsoft Clarity"
+        ]
+      },
+      {
+        "category": "business-intelligence",
+        "tools": [
+          "Tableau",
+          "Power BI",
+          "Looker",
+          "Metabase",
+          "Apache Superset",
+          "Redash",
+          "Qlik Sense",
+          "Sigma Computing",
+          "Mode",
+          "ThoughtSpot"
+        ]
+      },
+      {
+        "category": "data-warehousing",
+        "tools": [
+          "Snowflake",
+          "BigQuery",
+          "Amazon Redshift",
+          "Databricks",
+          "ClickHouse",
+          "MotherDuck",
+          "DuckDB",
+          "Firebolt",
+          "Teradata",
+          "Vertica"
+        ]
+      },
+      {
+        "category": "data-engineering",
+        "tools": [
+          "Apache Airflow",
+          "Dagster",
+          "Prefect",
+          "dbt",
+          "Airbyte",
+          "Fivetran",
+          "Meltano",
+          "Estuary",
+          "Estuary Flow",
+          "Apache NiFi"
+        ]
+      },
+      {
+        "category": "data-processing",
+        "tools": [
+          "Apache Spark",
+          "Apache Flink",
+          "Apache Kafka",
+          "Apache Beam",
+          "Polars",
+          "Pandas",
+          "Dask",
+          "Ray",
+          "Vaex",
+          "DuckDB"
+        ]
+      },
+      {
+        "category": "data-visualization",
+        "tools": [
+          "Observable",
+          "Plotly",
+          "Grafana",
+          "Vega-Lite",
+          "Apache ECharts",
+          "D3.js",
+          "Chart.js",
+          "Datawrapper",
+          "Flourish",
+          "RAWGraphs"
+        ]
+      },
+      {
+        "category": "data-science-ml",
+        "tools": [
+          "Jupyter",
+          "Google Colab",
+          "Kaggle",
+          "MLflow",
+          "Weights & Biases",
+          "Comet",
+          "H2O.ai",
+          "Dataiku",
+          "KNIME",
+          "Orange"
+        ]
+      },
+      {
+        "category": "web-data-research",
+        "tools": [
+          "Oxylabs",
+          "Bright Data",
+          "Apify",
+          "Diffbot",
+          "Firecrawl",
+          "Exa",
+          "Tavily",
+          "SerpApi",
+          "ScrapingBee",
+          "DataForSEO"
+        ]
+      },
+      {
+        "category": "databases",
+        "tools": [
+          "PostgreSQL",
+          "MySQL",
+          "MongoDB",
+          "Redis",
+          "Elasticsearch",
+          "OpenSearch",
+          "MariaDB",
+          "CockroachDB",
+          "Supabase",
+          "Neon"
+        ]
+      },
+      {
+        "category": "data-quality-governance",
+        "tools": [
+          "Great Expectations",
+          "Soda",
+          "Monte Carlo",
+          "Elementary",
+          "OpenMetadata",
+          "DataHub",
+          "Atlan",
+          "Collibra",
+          "Informatica",
+          "Bigeye"
+        ]
+      }
+    ],
+    "designResources": [
+      "https://sceneai.art",
+      "https://land-book.com",
+      "https://60fps.design",
+      "https://recent.design",
+      "https://landdding.com"
+    ],
+    "executionEnabled": false
+  }
 }

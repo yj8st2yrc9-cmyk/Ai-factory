@@ -177,3 +177,34 @@ This is the set of integration namespaces exposed to the current ChatGPT session
 - Added deterministic tests proving that discovery does not imply registration, runtime availability does not imply authorization, and grants/contract evidence are independent.
 - Added `listMetaBrainIntegrationStates()` in `src/registry.ts` to project catalog entries against actual registry evidence. Unregistered integrations remain catalog-only; Firecrawl can appear adapter-registered while still unconfigured, unauthorized, unverified and runtime-unknown.
 - This is a state/reporting boundary, not a new permission grant and not proof of provider identity or quality.
+
+
+## Data Intelligence & OSINT expansion — 2026-12-22
+
+The owner supplied the visual reference “100 Data & Analytics Tools Worth Exploring” and five design references. The reference image is intended to be stored at `docs/references/data-analytics-100-tools.webp` when the binary asset is committed.
+
+### 100-tool landscape (catalog only)
+- **data-analytics:** Google Analytics, Mixpanel, Amplitude, PostHog, Heap, Pendo, Matomo, Plausible, Fathom Analytics, Microsoft Clarity
+- **business-intelligence:** Tableau, Power BI, Looker, Metabase, Apache Superset, Redash, Qlik Sense, Sigma Computing, Mode, ThoughtSpot
+- **data-warehousing:** Snowflake, BigQuery, Amazon Redshift, Databricks, ClickHouse, MotherDuck, DuckDB, Firebolt, Teradata, Vertica
+- **data-engineering:** Apache Airflow, Dagster, Prefect, dbt, Airbyte, Fivetran, Meltano, Estuary, Estuary Flow, Apache NiFi
+- **data-processing:** Apache Spark, Apache Flink, Apache Kafka, Apache Beam, Polars, Pandas, Dask, Ray, Vaex, DuckDB
+- **data-visualization:** Observable, Plotly, Grafana, Vega-Lite, Apache ECharts, D3.js, Chart.js, Datawrapper, Flourish, RAWGraphs
+- **data-science-ml:** Jupyter, Google Colab, Kaggle, MLflow, Weights & Biases, Comet, H2O.ai, Dataiku, KNIME, Orange
+- **web-data-research:** Oxylabs, Bright Data, Apify, Diffbot, Firecrawl, Exa, Tavily, SerpApi, ScrapingBee, DataForSEO
+- **databases:** PostgreSQL, MySQL, MongoDB, Redis, Elasticsearch, OpenSearch, MariaDB, CockroachDB, Supabase, Neon
+- **data-quality-governance:** Great Expectations, Soda, Monte Carlo, Elementary, OpenMetadata, DataHub, Atlan, Collibra, Informatica, Bigeye
+
+### Design and interface research
+- https://sceneai.art — AI prompt library
+- https://land-book.com — landing-page inspiration
+- https://60fps.design — UI animation references
+- https://recent.design — web design gallery
+- https://landdding.com — landing-page inspiration
+
+### Integration rules
+- These are discovery references, not 100 active connectors. The TypeScript registry exposes them as human-facing, read-only catalog descriptors only.
+- Firecrawl remains the first existing web-data adapter in this repository; Exa and Tavily are research candidates, not connected services by virtue of this catalog.
+- Prioritize a small number of adapters based on a concrete use case, source quality, legal access, pricing, quotas, maintenance, licensing, data handling and test coverage.
+- No credentials, paid services, background crawlers, installs, API calls or external scans were enabled by this documentation/catalog update.
+- Preserve source provenance, retrieval timestamps, hashes, uncertainty, source independence checks and human review. A matching username, correlated domain, wallet cluster or data point is not identity proof.

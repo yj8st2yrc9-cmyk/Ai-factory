@@ -4,6 +4,7 @@ import { config } from "./config.js";
 import type { AgentId } from "./types.js";
 import { UniversalRegistry, type ProviderAdapter, type RegistryOperation } from "./universal-registry.js";
 import { OSINT_RESOURCE_CATALOG, toOsintRegistryDescriptor } from "./osint/catalog.js";
+import { DATA_INTELLIGENCE_CATALOG, toDataToolRegistryDescriptor } from "./osint/data-tools.js";
 import { CapabilityAttestationRegistry } from "./capability-attestation.js";
 import { listChatGptIntegrationCatalog, listIntegrationsForBrain } from "./chatgpt-integration-catalog.js";
 import type { ChatGptIntegrationCatalogEntry } from "./chatgpt-integration-catalog.js";
