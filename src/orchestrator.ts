@@ -86,7 +86,8 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
 
   const canonicalBrief = createCanonicalTaskBrief(message);
   const taskStore = getTaskStore();
-  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "task_created", payload: { brief: canonicalBrief } });
+  try {
+    await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "task_created", payload: { brief: canonicalBrief } });
   await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "participant_selection", payload: { requiredCapabilities: selection.requiredCapabilities, participants } });
   const taskBrief = [
     renderCanonicalTaskBrief(canonicalBrief),
@@ -280,5 +281,14 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
     artifactValidation,
     metaDecision,
     metaStatus: chosen ? "evidence_gated_recommendation" : "no_decision"
-  };
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown orchestration error";
+    await taskStore.appendEvent({
+      taskId: canonicalBrief.taskId,
+      type: "task_failed",
+      payload: { error: message.slice(0, 1000) }
+    }).catch(() => undefined);
+    throw error;
+  }
 }
