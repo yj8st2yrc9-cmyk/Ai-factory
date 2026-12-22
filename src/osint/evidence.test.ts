@@ -37,7 +37,7 @@ test("rejects private, local, non-HTTPS and credential-bearing source URLs", () 
 test("rejects malformed timestamps, oversized excerpts and non-public sensitivity", () => {
   assert.throws(() => createOsintEvidence({ ...base, observedAt: "yesterday" }));
   assert.throws(() => createOsintEvidence({ ...base, excerpt: "x".repeat(4_001) }));
-  assert.throws(() => createOsintEvidence({ ...base, sensitivity: "sensitive" as "public" }));
+  assert.throws(() => createOsintEvidence({ ...base, sensitivity: "sensitive" as unknown as "public" }));
 });
 
 test("one source never becomes corroborated and independent domains are required", () => {
