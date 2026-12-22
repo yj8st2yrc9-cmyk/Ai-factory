@@ -269,7 +269,7 @@ test("worker scheduler API authenticates, leases and completes work", async () =
       method: "POST", url: "/api/workers/lease", headers: auth,
       payload: {
         taskId: "api-worker-task", requiredCapabilities: ["text"], idempotencyKey: "api-key",
-        budgetMode: "zero_cost", maxSpend: 0, spent: 0
+        budgetMode: "zero_cost", maxSpend: 0, spent: 0, currency: "EUR"
       }
     });
     assert.equal(leased.statusCode, 201);
