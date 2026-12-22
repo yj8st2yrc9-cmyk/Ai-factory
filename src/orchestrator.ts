@@ -7,6 +7,7 @@ import { createCanonicalTaskBrief, renderCanonicalTaskBrief } from "./task-contr
 import { listUniversalRegistry, universalRegistry } from "./registry.js";
 import { discoverToolRequirements } from "./tool-discovery.js";
 import type { RegistryDecision } from "./universal-registry.js";
+import { getTaskStore } from "./task-store.js";
 
 async function runOne(id: AgentId, prompt: string, phase: AgentResult["phase"]): Promise<AgentResult> {
   const agent = getAgent(id);
@@ -68,6 +69,9 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
   const eligibleIds = participants.filter(item => item.decision === "selected").map(item => item.agentId);
 
   const canonicalBrief = createCanonicalTaskBrief(message);
+  const taskStore = getTaskStore();
+  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "task_created", payload: { brief: canonicalBrief } });
+  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "participant_selection", payload: { requiredCapabilities: selection.requiredCapabilities, participants } });
   const taskBrief = [
     renderCanonicalTaskBrief(canonicalBrief),
     "EXECUTION PHASE: INDEPENDENT GENERATION.",
@@ -81,6 +85,7 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
   // Phase 1: model agents and relevant tool providers work in parallel.
   const toolRequirements = discoverToolRequirements(message);
   const toolSelection = selectToolProviders(toolRequirements);
+  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "tool_selection", payload: { requirements: toolRequirements, selection: toolSelection } });
   const toolResultsPromise = Promise.all(toolSelection.map(async item => {
     if (item.decision !== "selected" && item.decision !== "availability_unknown") {
       return { id: item.id, name: item.name, matchedCapabilities: item.matchedCapabilities, status: "not_invoked" as const, reason: item.reason };
@@ -97,6 +102,7 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
     toolResultsPromise
   ]);
   const proposals = successful(results);
+  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "independent_generation_completed", payload: { results, toolResults } });
 
   // Phase 2: reciprocal peer review begins only after all independent proposals finish.
   const reviewResults = await Promise.all(proposals.map(reviewer => {
@@ -117,6 +123,7 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
     return runOne(reviewer.agent, reviewBrief, "review");
   }));
   const reviews = successful(reviewResults.filter((item): item is AgentResult => item !== null));
+  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "peer_reviews_completed", payload: { reviews } });
 
   // Phase 3: each author improves its own proposal using feedback from other agents.
   // Original proposals are never overwritten; improved artifacts point back to them.
@@ -148,6 +155,7 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
   const improvedArtifacts = improvements.map(result =>
     createArtifact(result, "improvement", parentByAgent.get(result.agent))
   );
+  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "cross_improvement_completed", payload: { improvements, artifacts: [...originalArtifacts, ...improvedArtifacts] } });
 
   const artifacts = [...originalArtifacts, ...improvedArtifacts];
   const metaDecision = decideMeta(artifacts, {
@@ -155,6 +163,7 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
     acceptanceCriteria: canonicalBrief.acceptanceCriteria
   });
   const chosen = artifacts.find(artifact => artifact.id === metaDecision.recommendedArtifactId);
+  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "meta_decision_completed", payload: { metaDecision, artifacts } });
   const alternatives = metaDecision.alternatives
     .map(id => artifacts.find(artifact => artifact.id === id))
     .filter((artifact): artifact is NonNullable<typeof artifact> => Boolean(artifact));
@@ -191,6 +200,7 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
   const finalAnswer = answer + "\n\n## Tool providers\n" + toolSummary;
 
   return {
+    taskId: canonicalBrief.taskId,
     answer: finalAnswer,
     requiredCapabilities: selection.requiredCapabilities,
     participants,
