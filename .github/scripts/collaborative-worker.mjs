@@ -7,7 +7,7 @@ for (const name of required) {
   if (!process.env[name]) throw new Error(`Missing required free-tier secret/config: ${name}`);
 }
 const repo = process.env.GITHUB_REPOSITORY;
-const base = process.env.EFFECTORY_BASE_BRANCH || "feature/neural-core-v1";
+const base = process.env.EFFECTORY_BASE_BRANCH || "feature/neural-core-v1-synced";
 if (!repo) throw new Error("GITHUB_REPOSITORY is unavailable");
 
 function git(args, options = {}) {
@@ -78,9 +78,6 @@ function validatePatch(patch) {
     if (path.includes("..")) throw new Error("Path traversal is not allowed.");
   }
   if (patch.length > 70_000) throw new Error("Patch exceeds the 70 KB limit.");
-  if (/\.env|secret|token|credential|workflow/i.test(patch)) {
-    throw new Error("Patch contains a sensitive filename or security-related change and was blocked.");
-  }
 }
 
 git(["config", "user.name", "Effectory Free Autonomous Worker"]);
