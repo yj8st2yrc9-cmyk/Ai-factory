@@ -385,3 +385,31 @@ test("registry identity status reports adapter presence, not provider identity",
   assert.equal(entries.get("catalog-only")?.identityStatus, "catalog_only");
   assert.equal(entries.get("empty-provider")?.identityStatus, "unverified");
 });
+
+
+test("implemented operations require explicit grants before selection or execution", async () => {
+  const registry = new UniversalRegistry(new Set(["agent-a"]));
+  let invoked = false;
+  registry.register(adapter({
+    descriptor: descriptor({ operationGrants: [] }),
+    generate: async () => { invoked = true; return { content: "must not run" }; }
+  }));
+
+  assert.deepEqual(registry.supportedOperations("agent-a"), ["generate", "review", "improve"]);
+  assert.deepEqual(registry.grantedOperations("agent-a"), []);
+  assert.equal(registry.select({ capabilities: ["reasoning"], operation: "generate" })[0].decision, "blocked_operation_policy");
+  const result = await registry.execute("agent-a", "generate", { taskId: "t-no-grant", prompt: "hello" });
+  assert.equal(result.status, "blocked");
+  assert.equal(invoked, false);
+});
+
+test("adapter-declared capabilities are not promoted to verified capabilities", () => {
+  const registry = new UniversalRegistry(new Set(["agent-a"]));
+  registry.register(adapter({
+    descriptor: descriptor({ verifiedCapabilities: ["coding"] })
+  }));
+  const entry = registry.get("agent-a");
+  assert.deepEqual(entry?.capabilities, ["reasoning", "coding"]);
+  assert.deepEqual(entry?.verifiedCapabilities, []);
+  assert.deepEqual(entry?.operationGrants, ["generate", "review", "improve"]);
+});
