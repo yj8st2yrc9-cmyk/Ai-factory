@@ -87,19 +87,23 @@ test("capability mismatch excludes the provider with a reason", () => {
 
 
 test("provider-neutral model adapters join orchestration while tools stay separate", async () => {
+  process.env.EFFECTORY_ZERO_COST_AGENT_IDS = (process.env.EFFECTORY_ZERO_COST_AGENT_IDS ?? "") + ",test-dynamic-model";
   const { registerUniversalAdapter, listAgentProfiles, listUniversalRegistry } = await import("./registry.js");
+  const { selectParticipants } = await import("./collaboration.js");
   const { getAgent } = await import("./providers.js");
   registerUniversalAdapter({
     descriptor: {
       id: "test-dynamic-model", name: "Test Dynamic Model", kind: "model_agent",
       capabilities: ["reasoning", "coding"], transport: "http_api",
-      costStatus: "unknown", costEvidence: "unknown", configured: true, enabled: true,
+      costStatus: "operator_attested_zero_cost", costEvidence: "operator_allowlist", configured: true, enabled: true,
       availability: "unknown", dataRegion: "test-only", retention: "test-only", policyNotes: []
     },
     generate: async input => ({ content: "dynamic:" + input.prompt })
   });
   assert.equal(listAgentProfiles().some(profile => profile.id === "test-dynamic-model"), true);
   assert.equal(getAgent("test-dynamic-model")?.label, "Test Dynamic Model");
+  const selection = selectParticipants("Build code", ["test-dynamic-model"]);
+  assert.equal(selection.participants[0].decision, "selected");
   const modelEntry = listUniversalRegistry().find(entry => entry.id === "test-dynamic-model");
   assert.deepEqual(modelEntry?.supportedOperations, ["generate"]);
 
