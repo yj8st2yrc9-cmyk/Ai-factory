@@ -124,3 +124,14 @@ test("capped mode admits paid workers only with a known estimate inside the ceil
   assert.equal(result.lease?.workerId, "paid-within");
   assert.deepEqual(result.rejectedWorkers.map(item => item.workerId).sort(), ["currency-mismatch", "paid-over", "paid-unknown"]);
 });
+
+
+test("terminal tasks cannot receive another worker lease", async () => {
+  const store = new InMemoryTaskStore();
+  await store.appendEvent({ taskId: "task-terminal", type: "task_created", payload: {} });
+  await store.appendEvent({ taskId: "task-terminal", type: "task_completed", payload: {} });
+  const scheduler = new WorkerScheduler(store, [worker()]);
+  const result = await scheduler.acquire(request("task-terminal"));
+  assert.equal(result.status, "task_terminal");
+  assert.equal((await store.getEvents("task-terminal")).filter(e => e.type === "worker_lease_created").length, 0);
+});
