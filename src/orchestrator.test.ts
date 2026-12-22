@@ -130,6 +130,8 @@ test("orchestrator keeps one-agent output while explicitly skipping collaboratio
   }));
   assert.equal(result.results.filter(item => item.status === "ok").length, 1);
   assert.equal(result.artifacts.some(item => item.agent === "agent-one" && item.phase === "generation"), true);
+  assert.equal(events.at(-1)?.type, "task_completed");
+  assert.equal((events.at(-1)?.payload as any).phaseStatuses.generation, "completed");
   assert.deepEqual(statuses, [
     { phase: "generation", status: "completed" },
     { phase: "peer_review", status: "skipped" },
