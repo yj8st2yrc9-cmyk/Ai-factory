@@ -13,6 +13,7 @@ import { selectValidArtifacts, validateArtifactSet } from "./validation.js";
 import { verifyEvidenceReferences } from "./evidence.js";
 import { collectAgentPerformanceHistory } from "./performance-history.js";
 import { saveTaskCheckpoint, type TaskCheckpoint } from "./task-continuity.js";
+import type { AgentGateway } from "./agent-gateway.js";
 
 export async function runOne(id: AgentId, prompt: string, phase: NonNullable<AgentResult["phase"]>, agentOverride?: Agent, timeoutMs = config.timeoutMs): Promise<AgentResult> {
   const agent = agentOverride ?? getAgent(id);
@@ -104,6 +105,7 @@ export interface OrchestratorDependencies {
   taskStore?: TaskStore;
   selectParticipants?: typeof selectParticipants;
   resolveAgent?: (id: AgentId) => Agent | undefined;
+  agentGateway?: AgentGateway;
 }
 
 export async function orchestrate(message: string, selected?: AgentId[], synthesize = true, dependencies: OrchestratorDependencies = {}) {
@@ -111,10 +113,33 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
   const taskStore = dependencies.taskStore ?? getTaskStore();
   const performanceHistory = await collectAgentPerformanceHistory(taskStore);
   const selection = select(message, selected, performanceHistory.byAgent);
-  const executeAgent = (id: AgentId, prompt: string, phase: NonNullable<AgentResult["phase"]>) =>
-    runOne(id, prompt, phase, dependencies.resolveAgent?.(id));
   const participants = selection.participants;
   const eligibleIds = participants.filter(item => item.decision === "selected").map(item => item.agentId);
+  const executeAgent = async (id: AgentId, prompt: string, phase: NonNullable<AgentResult["phase"]>): Promise<AgentResult> => {
+    if (!dependencies.agentGateway) return runOne(id, prompt, phase, dependencies.resolveAgent?.(id));
+    const operation = phase === "generation" ? "generate" : phase === "review" ? "review" : "improve";
+    const started = Date.now();
+    try {
+      const result = await dependencies.agentGateway.execute({
+        taskId: canonicalBrief.taskId, prompt,
+        capabilities: [...new Set(["reasoning", ...selection.requiredCapabilities])],
+        operation, risk: canonicalBrief.risk, approvalGranted: false,
+        budget: { budgetMode: "zero_cost", maxSpend: 0, spent: 0, currency: "EUR" },
+        allowedProviderIds: eligibleIds
+      });
+      if (result.status === "success") return {
+        agent: result.providerId, provider: result.providerId, status: "ok", phase,
+        content: result.output.content, durationMs: Date.now() - started
+      };
+      const last = result.attempts.at(-1);
+      const status = last?.status === "quota_exhausted" ? "quota_exhausted" as const : "error" as const;
+      return { agent: last?.providerId ?? id, provider: last?.providerId ?? id, status, phase,
+        error: result.status + (last?.reason ? ": " + last.reason : ""), durationMs: Date.now() - started };
+    } catch (error) {
+      return { agent: id, provider: id, status: "error", phase,
+        error: error instanceof Error ? error.message : "Gateway execution failed", durationMs: Date.now() - started };
+    }
+  };
 
   const canonicalBrief = createCanonicalTaskBrief(message);
   const persistenceErrors: string[] = [];
