@@ -161,7 +161,10 @@ export function assessArtifact(artifact: ArtifactRecord, context: DecisionContex
   const text = artifact.content;
   const lower = text.toLocaleLowerCase("en-US");
   const structure = Math.min(3, countMatches(text, [/^#{1,4}\s/m, /^\s*[-*]\s/m, /^\s*\d+[.)]\s/m]));
-  const actionability = Math.min(3, countMatches(lower, [/\b(step|passo|implement|create|crea|use|usa|run|esegui|build|costruisci)\b/, /\b(should|must|deve|bisogna|occorre|next|successiv)\b/, /\b(\d+\s*(day|giorni|hour|ore|€|%|ms))\b/]));
+  const actionabilitySignals = countMatches(lower, [/\b(step|passo|implement|create|crea|use|usa|run|esegui|build|costruisci)\b/, /\b(should|must|deve|bisogna|occorre|next|successiv)\b/, /\b(\d+\s*(day|giorni|hour|ore|€|%|ms))\b/]);
+  const hasNumberedActionPlan = /\b(?:step|passo)\s+\d+\b/i.test(lower)
+    && /\b(implement|create|crea|use|usa|run|esegui|build|costruisci|verify|verifica|configure|configura|test|testa)\b/i.test(lower);
+  const actionability = Math.min(3, actionabilitySignals + (hasNumberedActionPlan ? 1 : 0));
   const riskAwareness = Math.min(3, countMatches(lower, [/risk|rischi|limitation|limite|uncertain|incertezz/, /assumption|assunzion|trade-off|controindicaz/, /failure|failures|fallimento|errore|privacy|security|sicurezza/]));
   const validation = Math.min(3, countMatches(lower, [/test|verifica|validate|valida|build|typecheck|benchmark/, /acceptance criteria|criteri di accettazione|expected result|risultato atteso/, /reproduce|riproduc|checklist|controllo/]));
   const hasEvidenceReference = /https?:\/\/|\[\d{1,3}\]/.test(text);
