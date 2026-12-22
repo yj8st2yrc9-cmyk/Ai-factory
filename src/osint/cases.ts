@@ -139,7 +139,7 @@ export class InMemoryOsintCaseStore {
     return cloneCase(value);
   }
 
-  get(caseId: string): OsintCase | undefined {
+  list(): OsintCase[] {\n    return [...this.cases.values()].map(cloneCase);\n  }\n\n  get(caseId: string): OsintCase | undefined {
     const value = this.cases.get(caseId);
     return value ? cloneCase(value) : undefined;
   }
