@@ -6,6 +6,7 @@ import { brains, listAgentProfiles, listUniversalRegistry } from "./registry.js"
 import { planTask } from "./planner.js";
 import { getTaskStore, type TaskStore } from "./task-store.js";
 import type { ChatRequest } from "./types.js";
+import { InMemoryMotionJobStore, type MotionArtifact, type MotionEngine, type MotionJobRequest } from "./motion-jobs.js";
 
 export interface AppDependencies {
   apiToken?: string;
@@ -13,6 +14,7 @@ export interface AppDependencies {
   plan?: typeof planTask;
   runOrchestration?: typeof orchestrate;
   logger?: boolean;
+  motionJobStore?: InMemoryMotionJobStore;
 }
 
 /** Build an injectable Fastify app without binding a network port. */
@@ -22,6 +24,7 @@ export function createApp(dependencies: AppDependencies = {}) {
   const taskStore = dependencies.taskStore ?? getTaskStore();
   const runPlan = dependencies.plan ?? planTask;
   const runOrchestration = dependencies.runOrchestration ?? orchestrate;
+  const motionJobStore = dependencies.motionJobStore ?? new InMemoryMotionJobStore();
 
   async function requireApiToken(request: FastifyRequest, reply: FastifyReply) {
     const authorization = checkApiAuthorization(request.headers.authorization, apiToken);
@@ -34,6 +37,66 @@ export function createApp(dependencies: AppDependencies = {}) {
   }
 
   app.get("/health", async () => ({ status: "ok", service: "effectory-ai-factory" }));
+
+  app.post<{ Body: MotionJobRequest }>("/api/motion/jobs", { preHandler: requireApiToken }, async (request, reply) => {
+    try {
+      const job = motionJobStore.createJob(request.body);
+      reply.header("cache-control", "no-store");
+      return reply.code(201).send({ job });
+    } catch (error) {
+      return reply.code(400).send({ error: error instanceof Error ? error.message : "invalid motion job" });
+    }
+  });
+
+  app.get<{ Params: { jobId: string } }>("/api/motion/jobs/:jobId", { preHandler: requireApiToken }, async (request, reply) => {
+    const job = motionJobStore.getJob(request.params.jobId);
+    if (!job) return reply.code(404).send({ error: "motion job not found" });
+    reply.header("cache-control", "no-store");
+    return { job };
+  });
+
+  app.post<{ Body: { workerId: string; supportedEngines: MotionEngine[] } }>("/api/motion/claim", { preHandler: requireApiToken }, async (request, reply) => {
+    const body = request.body;
+    const engines = ["remotion", "motion-canvas", "manim", "browser-canvas"];
+    if (!body || typeof body.workerId !== "string" || !Array.isArray(body.supportedEngines) ||
+        body.supportedEngines.length === 0 || body.supportedEngines.some(engine => !engines.includes(engine))) {
+      return reply.code(400).send({ error: "workerId and supportedEngines are required" });
+    }
+    try {
+      const job = motionJobStore.claimNext(body.workerId, body.supportedEngines);
+      reply.header("cache-control", "no-store");
+      return { job: job ?? null };
+    } catch (error) {
+      return reply.code(400).send({ error: error instanceof Error ? error.message : "invalid worker claim" });
+    }
+  });
+
+  app.post<{ Params: { jobId: string }; Body: { workerId: string; leaseMs?: number } }>("/api/motion/jobs/:jobId/heartbeat", { preHandler: requireApiToken }, async (request, reply) => {
+    try {
+      const job = motionJobStore.heartbeat(request.params.jobId, request.body.workerId, undefined, request.body.leaseMs);
+      return { job };
+    } catch (error) {
+      return reply.code(409).send({ error: error instanceof Error ? error.message : "heartbeat rejected" });
+    }
+  });
+
+  app.post<{ Params: { jobId: string }; Body: { workerId: string; artifact: MotionArtifact } }>("/api/motion/jobs/:jobId/complete", { preHandler: requireApiToken }, async (request, reply) => {
+    try {
+      const job = motionJobStore.complete(request.params.jobId, request.body.workerId, request.body.artifact);
+      return { job };
+    } catch (error) {
+      return reply.code(409).send({ error: error instanceof Error ? error.message : "completion rejected" });
+    }
+  });
+
+  app.post<{ Params: { jobId: string }; Body: { workerId: string; errorCode: string } }>("/api/motion/jobs/:jobId/fail", { preHandler: requireApiToken }, async (request, reply) => {
+    try {
+      const job = motionJobStore.fail(request.params.jobId, request.body.workerId, request.body.errorCode);
+      return { job };
+    } catch (error) {
+      return reply.code(409).send({ error: error instanceof Error ? error.message : "failure report rejected" });
+    }
+  });
   app.get("/api/agents", async () => ({ agents: listAgentProfiles() }));
   app.get("/api/brains", async () => ({ brains }));
   app.get("/api/registry", async () => ({
