@@ -8,11 +8,16 @@ import { orchestrate } from "./orchestrator.js";
 
 const BRANCH = process.env.EFFECTORY_BASE_BRANCH || "feature/universal-collaboration-architecture";
 const BACKLOG = "AUTONOMOUS_BACKLOG.md";
-const MAX_RUNTIME_MINUTES = Math.min(55, Math.max(5, Number(process.env.EFFECTORY_AUTONOMY_MAX_MINUTES || 55)));
-const MAX_ITERATIONS = Math.min(12, Math.max(1, Number(process.env.EFFECTORY_AUTONOMY_MAX_ITERATIONS || 10)));
+function boundedNumber(value: string | undefined, fallback: number, min: number, max: number): number {
+  const parsed = Number(value ?? fallback);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.min(max, Math.max(min, Math.floor(parsed)));
+}
+const MAX_RUNTIME_MINUTES = boundedNumber(process.env.EFFECTORY_AUTONOMY_MAX_MINUTES, 55, 5, 55);
+const MAX_ITERATIONS = boundedNumber(process.env.EFFECTORY_AUTONOMY_MAX_ITERATIONS, 10, 1, 12);
 const deadline = Date.now() + MAX_RUNTIME_MINUTES * 60_000;
 
-function git(args, options = {}) {
+function git(args: string[], options: { input?: string } = {}) {
   return execFileSync("git", args, { encoding: "utf8", stdio: options.input === undefined ? ["ignore", "pipe", "pipe"] : ["pipe", "pipe", "pipe"], ...options });
 }
 function run(command, args) {
