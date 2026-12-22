@@ -18,7 +18,6 @@ export type AgentGatewayResult =
   | { status: "success"; providerId: string; output: AdapterOutput; attempts: Array<{ providerId: string; status: string; reason?: string }> }
   | { status: "no_eligible_provider" | "budget_blocked" | "all_candidates_failed"; attempts: Array<{ providerId: string; status: string; reason?: string }> };
 
-const terminalFailure = /401|403|unauthorized|forbidden|invalid.?api.?key|authentication|billing|payment|required|invalid.?request|400 bad request/i;
 
 /**
  * Durable provider-neutral execution boundary. Only adapters already registered,
@@ -61,7 +60,6 @@ export class AgentGateway {
           workerId: attempt.providerId, resetAt: null, fallbackMustRespectProviderLimits: true
         } });
       }
-      if ((attempt.status === "unavailable" || attempt.status === "blocked") && terminalFailure.test(attempt.reason ?? "")) break;
     }
 
     if (routed.status === "success" && routed.providerId && routed.output) {
