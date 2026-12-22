@@ -32,4 +32,5 @@ Each item must pass independent multi-agent generation, peer review, cross-impro
   - Verified subtask: participant selection now requires matching cost status/evidence pairs (`free_verified` + `provider_documentation`, or `operator_attested_zero_cost` + `operator_allowlist`) and the explicit zero-cost allowlist. Regression test rejects mismatched evidence.
   - Test correction: assertion now locates the tested participant by `agentId`, avoiding dependence on participant ordering.
   - Verified CI: run 50972701402 completed successfully for commit `64e500476d579b1a4124aa070148b6aa48702d08` (typecheck-and-build).
-  - Remaining: distinguish declared from verified capabilities; add explicit operation grants and honest adapter identity/registration status; model runtime availability without treating API-key presence as health.
+  - Progress: registry now derives `identityStatus` as `adapter_registered`, `catalog_only` or `unverified` from actual registered methods and resource kind. Caller-supplied identity labels are ignored; this is explicitly not provider-side or cryptographic identity verification. Regression coverage added.
+  - Remaining: distinguish declared from verified capabilities; define explicit operation grants; model runtime availability without treating API-key presence as health. CI for the identity-status change is pending.
