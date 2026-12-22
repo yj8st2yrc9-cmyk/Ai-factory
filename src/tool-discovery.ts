@@ -34,7 +34,11 @@ export function discoverToolRequirements(request: string): ToolRequirement[] {
 
 /** Builds only explicit, bounded Firecrawl request shapes from the user's request. */
 export function createToolInvocationContext(capabilities: string[], request: string): Record<string, unknown> | undefined {
-  if (capabilities.includes("osint-research") || capabilities.includes("surface-web-osint")) {\n    const query = request.trim();\n    return query ? { operation: "search", query: "Public-source OSINT research: " + query, limit: 5 } : undefined;\n  }\n  if (capabilities.includes("web-search")) {
+  if (capabilities.includes("osint-research") || capabilities.includes("surface-web-osint")) {
+    const query = request.trim();
+    return query ? { operation: "search", query: "Public-source OSINT research: " + query, limit: 5 } : undefined;
+  }
+  if (capabilities.includes("web-search")) {
     const query = request.trim();
     return query ? { operation: "search", query } : undefined;
   }
