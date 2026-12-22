@@ -228,3 +228,25 @@ The owner supplied the visual reference “100 Data & Analytics Tools Worth Expl
 - New detailed plan: `docs/INFRASTRUCTURE_AND_FREE_TIERS.md`. It includes the shortlist, compatibility/cost gates, recommended architecture, current repository facts and a concrete install sequence.
 - Next real step: owner must identify the provider/account they can access (or send a server IP/hostname and SSH access method through a secure channel). Never ask them to paste private keys, passwords or API tokens into chat or commit them to GitHub. Start with a non-production host, persistent disk, firewall and cost ceiling. No deploy unless separately authorized.
 
+## Unified Effectory master roadmap — 2026-12-22
+
+Owner clarified the operating model: owner supplies ideas, research leads, GitHub repositories, AI models and tool references; assistant owns technical research, architecture, implementation, integrations, tests, debugging and documentation within explicit authorization. Ask the owner only when external access, a missing source/reference or a decision requiring owner authority is genuinely needed.
+
+The project portfolio must include more than infrastructure, Meta Brain, OSINT and autonomous development:
+1. **Wall Street / AI Stock Manager / Business Intelligence:** market and business research, portfolio monitoring, scenario analysis, daily reports and paper trading first. Preserve existing context: Trading 212; intended €200/month contribution after employment; estimated salary €1,000–1,500/month; expenses €300–500/month; no emergency fund yet; very high risk preference; €100,000+ realized/withdrawable profit ambition. No live broker orders or money movement without a separate explicit authorization; do not assume broker API access or promise returns.
+2. **AI Developer Studio:** natural-language idea-to-software pipeline with planner, architect, frontend/backend, database, QA, security and documentation roles. Include Nano Banana 3 / Gemini creative workflows as optional providers, with version/provenance/licensing/cost controls.
+3. **Antigravity / Google AI Engineering Environment:** research and evaluate Google Antigravity with Gemini as a development environment/workflow. It is not yet installed or connected. Build a controlled adapter only after current official capabilities, APIs, authentication, licensing and automation permissions are verified.
+4. **3D & Game Studio / Streetize World:** Three.js, concept art, 3D assets, animations and eventual virtual fashion/game experiences. Keep this a separate later-stage module, not a blocker for core Effectory.
+5. **Data Intelligence & Analytics:** select from the 100-tool catalogue according to actual use cases; do not install everything.
+6. **Automation, memory and operations:** durable state, schedules, audit logs, owner controls, cost ceilings and stop switches.
+
+A new canonical roadmap has been created at `docs/MASTER_PROJECT_ROADMAP.md`. It includes the complete workstream portfolio, priorities, delivery sequence, owner/assistant operating contract and safety/approval boundaries. This roadmap supersedes any narrower list of only five Effectory objectives; future planning must account for Wall Street, Developer Studio, Antigravity and the 3D/Game Studio as first-class workstreams.
+
+### Delivery priorities
+- P0: core Meta Brain, permissions, infrastructure and reproducible development/testing.
+- P1: OSINT, Wall Street read-only/paper workflow, AI Developer Studio, Antigravity evaluation, durable automation/memory.
+- P2: data analytics expansion and 3D/Game Studio/Streetize World.
+
+### Important status distinction
+The roadmap is a plan and project note, not proof that external products have been installed or connected. Nano Banana, Gemini and Antigravity are integration targets until their current capabilities and authorized access are verified. No VPS exists yet. Do not claim cloud provisioning or remote installation.
+
