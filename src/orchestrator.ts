@@ -125,7 +125,7 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
         capabilities: [...new Set(["reasoning", ...selection.requiredCapabilities])],
         operation, risk: canonicalBrief.risk, approvalGranted: false,
         budget: { budgetMode: "zero_cost", maxSpend: 0, spent: 0, currency: "EUR" },
-        allowedProviderIds: eligibleIds
+        allowedProviderIds: [id]
       });
       if (result.status === "success") return {
         agent: result.providerId, provider: result.providerId, status: "ok", phase,
