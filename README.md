@@ -33,6 +33,7 @@ The server exposes:
 - `GET /api/agents`
 - `GET /api/brains`
 - `GET /api/registry`
+- `GET /api/tasks` and `GET /api/tasks/:taskId/events?limit=50` require the same bearer token and return private task history (maximum 200 events per request).
 - `POST /api/plan` and `POST /api/chat` require `Authorization: Bearer <EFFECTORY_API_TOKEN>`.
 - `POST /api/chat` accepts JSON body: `{ "message": "your task" }`.
 - If no server token is configured, both POST endpoints fail closed with HTTP 503.
@@ -58,7 +59,7 @@ These are separate presentation tools; they do not themselves connect LLM accoun
 
 ## Task history
 
-See [TASK_STORE.md](TASK_STORE.md) for opt-in append-only task history, hash-chain integrity, redaction and privacy limits. By default, history is memory-only. Set `EFFECTORY_TASK_STORE_PATH` only when a private persistent volume is configured.
+See [TASK_STORE.md](TASK_STORE.md) for append-only task history, hash-chain integrity, redaction and privacy limits. Authenticated endpoints expose task summaries and bounded event history. By default, history is memory-only. Set `EFFECTORY_TASK_STORE_PATH` only when a private persistent volume is configured. The JSONL store is single-process and is not a substitute for encrypted, multi-user production storage.
 
 ## Meta Brain roadmap
 

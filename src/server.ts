@@ -4,6 +4,7 @@ import { checkApiAuthorization } from "./auth.js";
 import { orchestrate } from "./orchestrator.js";
 import { brains, listAgentProfiles, listUniversalRegistry } from "./registry.js";
 import { planTask } from "./planner.js";
+import { getTaskStore } from "./task-store.js";
 import type { ChatRequest } from "./types.js";
 
 const app = Fastify({ logger: true, bodyLimit: 1_000_000 });
@@ -37,6 +38,28 @@ app.post<{ Body: { message: string } }>("/api/plan", { preHandler: requireApiTok
   }
   return planTask(body.message);
 });
+
+app.get("/api/tasks", { preHandler: requireApiToken }, async (_request, reply) => {
+  reply.header("cache-control", "no-store");
+  const tasks = await getTaskStore().listTasks();
+  return { tasks };
+});
+
+app.get<{ Params: { taskId: string }; Querystring: { limit?: string } }>(
+  "/api/tasks/:taskId/events",
+  { preHandler: requireApiToken },
+  async (request, reply) => {
+    reply.header("cache-control", "no-store");
+    const rawLimit = request.query.limit;
+    const limit = rawLimit === undefined ? 50 : Number(rawLimit);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 200) {
+      return reply.code(400).send({ error: "limit must be an integer between 1 and 200" });
+    }
+    const events = await getTaskStore().getEvents(request.params.taskId);
+    if (events.length === 0) return reply.code(404).send({ error: "task not found" });
+    return { taskId: request.params.taskId, total: events.length, events: events.slice(-limit) };
+  }
+);
 
 app.post<{ Body: ChatRequest }>("/api/chat", { preHandler: requireApiToken }, async (request, reply) => {
   const body = request.body;

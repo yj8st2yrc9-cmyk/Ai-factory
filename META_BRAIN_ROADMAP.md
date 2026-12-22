@@ -61,7 +61,7 @@ The first dependable Meta Brain release must:
 - In-memory default plus opt-in JSONL file persistence on a private volume.
 - SHA-256 hash chain detects accidental/partial tampering.
 - Secret-like fields are redacted; event size is capped at 1 MB; file permissions are owner-only.
-- No unauthenticated task-history HTTP endpoint is exposed.
+- Authenticated `GET /api/tasks` and bounded `GET /api/tasks/:taskId/events` expose task history; both require the server bearer token and set `Cache-Control: no-store`.
 
 **Known limitations:** no encryption-at-rest, retention/expiry policy, multi-process writer lock, authenticated history API or external blob store. File mode is single-process and opt-in; default history is memory-only.
 
@@ -99,4 +99,4 @@ The first dependable Meta Brain release must:
 
 ## Latest verification
 
-Last verified before the current branch head: commit 1f93c7794ae66d8070289d259c06ee3ed63a53a1 passed typecheck, build and 43 tests. The current head must be revalidated by CI; do not treat this older result as verification of newer commits.
+Commit 34489bcd86fda4502a81c9af7ec7993d19bbcdab passed typecheck, build and all CI tests. Newer commits must be revalidated by CI before being treated as verified.
