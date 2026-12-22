@@ -131,12 +131,14 @@ abstract class BaseTaskStore implements TaskStore {
 
   protected load(records: TaskEventRecord[]): void {
     let previousHash = EMPTY_HASH;
+    const verified: TaskEventRecord[] = [];
     for (let index = 0; index < records.length; index++) {
       const record = records[index];
       if (!verifyRecord(record, previousHash)) throw new Error("Task event hash-chain verification failed at line " + (index + 1));
-      this.events.push(record);
+      verified.push(record);
       previousHash = record.hash;
     }
+    this.events = verified;
     this.lastHash = previousHash;
   }
 }
@@ -150,6 +152,7 @@ export class InMemoryTaskStore extends BaseTaskStore {
 export class JsonlTaskStore extends BaseTaskStore {
   readonly filePath: string;
   private loaded = false;
+  private loading?: Promise<void>;
   constructor(filePath: string) {
     super();
     if (!filePath.trim()) throw new Error("A task-store file path is required");
@@ -158,19 +161,27 @@ export class JsonlTaskStore extends BaseTaskStore {
 
   private async ensureLoaded(): Promise<void> {
     if (this.loaded) return;
-    await mkdir(dirname(this.filePath), { recursive: true, mode: 0o700 });
+    if (this.loading) return this.loading;
+    this.loading = (async () => {
+      await mkdir(dirname(this.filePath), { recursive: true, mode: 0o700 });
+      try {
+        const raw = await readFile(this.filePath, "utf8");
+        const lines = raw.split(/\r?\n/).filter(Boolean);
+        const records = lines.map((line, index) => {
+          try { return JSON.parse(line) as TaskEventRecord; }
+          catch { throw new Error("Invalid task event JSON at line " + (index + 1)); }
+        });
+        this.load(records);
+      } catch (error) {
+        if (!(error && typeof error === "object" && "code" in error && error.code === "ENOENT")) throw error;
+      }
+      this.loaded = true;
+    })();
     try {
-      const raw = await readFile(this.filePath, "utf8");
-      const lines = raw.split(/\r?\n/).filter(Boolean);
-      const records = lines.map((line, index) => {
-        try { return JSON.parse(line) as TaskEventRecord; }
-        catch { throw new Error("Invalid task event JSON at line " + (index + 1)); }
-      });
-      this.load(records);
-    } catch (error) {
-      if (!(error && typeof error === "object" && "code" in error && error.code === "ENOENT")) throw error;
+      await this.loading;
+    } finally {
+      this.loading = undefined;
     }
-    this.loaded = true;
   }
 
   protected async persist(record: TaskEventRecord): Promise<void> {
