@@ -53,7 +53,7 @@ export const DATA_INTELLIGENCE_CATALOG: DataToolReference[] = [
   { id: "dask", name: "Dask", category: "data-processing", purpose: "Data data processing capability" },
   { id: "ray", name: "Ray", category: "data-processing", purpose: "Data data processing capability" },
   { id: "vaex", name: "Vaex", category: "data-processing", purpose: "Data data processing capability" },
-  { id: "duckdb", name: "DuckDB", category: "data-processing", purpose: "Data data processing capability" },
+  { id: "duckdb-data-processing", name: "DuckDB", category: "data-processing", purpose: "Data data processing capability" },
   { id: "observable", name: "Observable", category: "data-visualization", purpose: "Data data visualization capability" },
   { id: "plotly", name: "Plotly", category: "data-visualization", purpose: "Data data visualization capability" },
   { id: "grafana", name: "Grafana", category: "data-visualization", purpose: "Data data visualization capability" },

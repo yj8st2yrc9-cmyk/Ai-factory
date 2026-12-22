@@ -181,7 +181,7 @@ This is the set of integration namespaces exposed to the current ChatGPT session
 
 ## Data Intelligence & OSINT expansion — 2026-12-22
 
-The owner supplied the visual reference “100 Data & Analytics Tools Worth Exploring” and five design references. The reference image is intended to be stored at `docs/references/data-analytics-100-tools.webp` when the binary asset is committed.
+The owner supplied the visual reference “100 Data & Analytics Tools Worth Exploring” and five design references. Source image supplied in this conversation: `IMG_0347(1).webp` (WebP, 151,754 bytes). Its 100-tool contents are transcribed in the catalog and docs. The GitHub text/catalog changes do not themselves upload the binary image; the original binary remains a separate asset-upload step.
 
 ### 100-tool landscape (catalog only)
 - **data-analytics:** Google Analytics, Mixpanel, Amplitude, PostHog, Heap, Pendo, Matomo, Plausible, Fathom Analytics, Microsoft Clarity
