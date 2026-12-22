@@ -11,15 +11,23 @@ import type { RegistryDecision } from "./universal-registry.js";
 import { getTaskStore } from "./task-store.js";
 import { validateArtifactSet } from "./validation.js";
 
-async function runOne(id: AgentId, prompt: string, phase: AgentResult["phase"]): Promise<AgentResult> {
+async function runOne(id: AgentId, prompt: string, phase: NonNullable<AgentResult["phase"]>): Promise<AgentResult> {
   const agent = getAgent(id);
   if (!agent) return { agent: id, provider: id, status: "error", phase, error: "Unknown agent" };
+
+  const execute = phase === "generation" ? agent.run : phase === "review" ? agent.review : agent.improve;
+  if (!execute) {
+    return {
+      agent: id, provider: agent.label, status: "unsupported_operation", phase,
+      error: `Provider adapter does not implement ${phase}.`
+    };
+  }
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), config.timeoutMs);
   const started = Date.now();
   try {
-    const content = await agent.run(prompt, controller.signal);
+    const content = await execute.call(agent, prompt, controller.signal);
     return { agent: id, provider: agent.label, status: "ok", phase, content, durationMs: Date.now() - started };
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown provider error";

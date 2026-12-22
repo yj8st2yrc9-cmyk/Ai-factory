@@ -61,7 +61,7 @@ export function planTask(request: string): TaskPlan {
       brain: rule.brain,
       objective: rule.objective,
       agentIds: assigned.map(profile => profile.id),
-      configuredAgentIds: selectedIds,
+      configuredAgentIds: configuredIds,
       status
     };
   });

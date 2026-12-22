@@ -87,7 +87,7 @@ test("capability mismatch excludes the provider with a reason", () => {
 
 
 test("provider-neutral model adapters join orchestration while tools stay separate", async () => {
-  process.env.EFFECTORY_ZERO_COST_AGENT_IDS = (process.env.EFFECTORY_ZERO_COST_AGENT_IDS ?? "") + ",test-dynamic-model";
+  process.env.EFFECTORY_ZERO_COST_AGENT_IDS = (process.env.EFFECTORY_ZERO_COST_AGENT_IDS ?? "") + ",test-dynamic-model,test-dynamic-review-model";
   const { registerUniversalAdapter, listAgentProfiles, listUniversalRegistry } = await import("./registry.js");
   const { selectParticipants } = await import("./collaboration.js");
   const { getAgent } = await import("./providers.js");
@@ -108,6 +108,29 @@ test("provider-neutral model adapters join orchestration while tools stay separa
   assert.equal(shortKeywordSelection.participants.find(item => item.agentId === "test-dynamic-model")?.decision, "selected");
   const modelEntry = listUniversalRegistry().find(entry => entry.id === "test-dynamic-model");
   assert.deepEqual(modelEntry?.supportedOperations, ["generate"]);
+  assert.equal(getAgent("test-dynamic-model")?.review, undefined);
+  assert.equal(getAgent("test-dynamic-model")?.improve, undefined);
+
+  registerUniversalAdapter({
+    descriptor: {
+      id: "test-dynamic-review-model", name: "Test Dynamic Review Model", kind: "model_agent",
+      capabilities: ["reasoning", "research"], transport: "http_api",
+      costStatus: "operator_attested_zero_cost", costEvidence: "operator_allowlist", configured: true, enabled: true,
+      availability: "unknown", sideEffectClass: "read_only", dataRegion: "test-only", retention: "test-only", policyNotes: []
+    },
+    generate: async input => ({ content: "independent:" + input.prompt }),
+    review: async input => ({ content: "peer-review:" + input.prompt }),
+    improve: async input => ({ content: "cross-improved:" + input.prompt })
+  });
+  const reviewAgent = getAgent("test-dynamic-review-model");
+  assert.equal(await reviewAgent?.run("brief"), "independent:brief");
+  assert.equal(await reviewAgent?.review?.("proposal"), "peer-review:proposal");
+  assert.equal(await reviewAgent?.improve?.("feedback"), "cross-improved:feedback");
+  const mixedSelection = selectParticipants("Please research and implement TypeScript", ["test-dynamic-model", "test-dynamic-review-model"]);
+  assert.equal(mixedSelection.participants.find(item => item.agentId === "test-dynamic-model")?.decision, "selected");
+  assert.equal(mixedSelection.participants.find(item => item.agentId === "test-dynamic-review-model")?.decision, "selected");
+  assert.deepEqual(mixedSelection.participants.find(item => item.agentId === "test-dynamic-model")?.matchedCapabilities, ["coding"]);
+  assert.deepEqual(mixedSelection.participants.find(item => item.agentId === "test-dynamic-review-model")?.matchedCapabilities, ["research"]);
 
   registerUniversalAdapter({
     descriptor: {
@@ -120,6 +143,7 @@ test("provider-neutral model adapters join orchestration while tools stay separa
   });
   assert.equal(listAgentProfiles().some(profile => profile.id === "test-image-tool"), false);
   assert.deepEqual(listUniversalRegistry().find(entry => entry.id === "test-image-tool")?.supportedOperations, ["invoke_tool"]);
+  assert.deepEqual(listUniversalRegistry().find(entry => entry.id === "test-dynamic-review-model")?.supportedOperations, ["generate", "review", "improve"]);
 });
 
 

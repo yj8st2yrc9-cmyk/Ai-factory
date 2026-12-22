@@ -10,6 +10,7 @@ export interface ParticipantRecord {
   agentId: AgentId;
   provider: string;
   capabilities: string[];
+  matchedCapabilities: string[];
   decision: ParticipantDecision;
   reason: string;
 }
@@ -51,7 +52,7 @@ export function selectParticipants(request: string, requestedIds?: AgentId[]): {
   const registry = new Map(listUniversalRegistry().map(entry => [entry.id, entry]));
 
   const participants = profiles.map(profile => {
-    const base = { agentId: profile.id, provider: profile.provider, capabilities: profile.capabilities };
+    const base = { agentId: profile.id, provider: profile.provider, capabilities: profile.capabilities, matchedCapabilities: [] as string[] };
     if (requested && !requested.has(profile.id)) {
       return { ...base, decision: "not_requested" as const, reason: "Escluso perché non presente nella selezione esplicita." };
     }
@@ -62,9 +63,10 @@ export function selectParticipants(request: string, requestedIds?: AgentId[]): {
     if (!entry.supportedOperations.includes("generate")) {
       return { ...base, decision: "unsupported_operation" as const, reason: "L'adapter non implementa generate." };
     }
-    const missing = requiredCapabilities.filter(capability => !entry.capabilities.includes(capability));
-    if (missing.length) {
-      return { ...base, decision: "not_relevant" as const, reason: "Non dichiara le capacità richieste: " + missing.join(", ") + "." };
+    const taskCapabilities = requiredCapabilities.filter(capability => capability !== "reasoning");
+    const matchedCapabilities = taskCapabilities.filter(capability => entry.capabilities.includes(capability));
+    if (taskCapabilities.length > 0 && matchedCapabilities.length === 0) {
+      return { ...base, decision: "not_relevant" as const, reason: "Non dichiara nessuna delle competenze specialistiche richieste: " + taskCapabilities.join(", ") + "." };
     }
     if (!config.zeroCostAgentIds.includes(profile.id)
       || (entry.costStatus !== "free_verified" && entry.costStatus !== "operator_attested_zero_cost")) {
@@ -81,8 +83,9 @@ export function selectParticipants(request: string, requestedIds?: AgentId[]): {
       : "";
     return {
       ...base,
+      matchedCapabilities,
       decision: "selected" as const,
-      reason: "Configurato, autorizzato dalla policy zero-cost e compatibile con: " + requiredCapabilities.join(", ") + "." + availabilityNote
+      reason: "Contributo pertinente su: " + (matchedCapabilities.length ? matchedCapabilities.join(", ") : "reasoning") + ". Autorizzato dalla policy zero-cost." + availabilityNote
     };
   });
 
