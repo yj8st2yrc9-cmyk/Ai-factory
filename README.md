@@ -47,6 +47,12 @@ The server exposes:
 
 These are separate presentation tools; they do not themselves connect LLM accounts.
 
+## Financial markets module
+
+See [FINANCIAL_MARKETS_INTEGRATION.md](FINANCIAL_MARKETS_INTEGRATION.md) for the Effectory Wall Street architecture and assessment of the 20 proposed repositories.
+
+The financial module is planned as an isolated research/backtesting/paper-portfolio service. Meta Brain remains the sole portfolio decision-maker. Broker write access, wallet signing, live orders and real-money execution are disabled by design in the initial phases. Third-party repositories are not installed wholesale; each adapter must pass license, dependency, data-source, security and deterministic validation checks.
+
 ## Zero-cost autonomous development (free tiers only)
 
 The scheduled development worker uses:
