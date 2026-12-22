@@ -53,3 +53,6 @@ Each item must pass independent multi-agent generation, peer review, cross-impro
   - Registered the adapter through the universal registry. It remains fail-closed: requires `FIRECRAWL_API_KEY` or explicit `FIRECRAWL_KEYLESS_ENABLED=true`, operator `invoke_tool` grant, and cost-policy authorization. ChatGPT's connected Firecrawl session credentials are not reused.
   - Official docs were retrieved with Firecrawl: `https://docs.firecrawl.dev/api-reference/v2-introduction` and `https://docs.firecrawl.dev/authentication`; keyless access is limited to Search/Scrape/Parse endpoints and rate-limited.
   - CI for the latest commits is not yet visible through the GitHub connector; MB-13 remains open pending typecheck/build/test verification and the remaining integration-state/provenance work.
+
+  - Progress: added a pure lifecycle state projection and `listMetaBrainIntegrationStates()`; discovery provenance, adapter registration, operator grants, contract attestations and runtime availability are now represented independently. Local deterministic tests cover non-inheritance between states.
+  - Verification caveat: the GitHub connector currently returns no workflow run or combined status for the latest API-created commits. Do not mark MB-13 complete until CI has executed typecheck, build and the complete test suite.
