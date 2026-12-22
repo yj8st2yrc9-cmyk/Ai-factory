@@ -114,10 +114,13 @@ export class UniversalRegistry {
       return { status: "blocked", reason: selected?.reason ?? "Provider non selezionabile." };
     }
     const preflight = await this.preflight(id);
+    if (preflight.availability === "quota_exhausted") return { status: "quota_exhausted", reason: preflight.reason };
     if (preflight.availability !== "available") return { status: "unavailable", reason: preflight.reason };
     const method = operation === "generate" ? adapter.generate : operation === "review" ? adapter.review : operation === "improve" ? adapter.improve : adapter.invokeTool;
     if (!method) return { status: "unsupported", reason: "Operazione non implementata dall'adapter." };
     try { return { status: "success", output: await method(input) }; }
-    catch (error) { return { status: "unavailable", reason: error instanceof Error ? error.message : "Esecuzione fallita." }; }
+    catch (error) { const reason = error instanceof Error ? error.message : "Esecuzione fallita.";
+      if (/429|quota|rate.?limit|resource_exhausted|insufficient_quota/i.test(reason)) return { status: "quota_exhausted", reason };
+      return { status: "unavailable", reason }; }
   }
 }
