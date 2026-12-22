@@ -94,3 +94,11 @@ The 11 external repositories requested for review are tracked in `integrations/e
 - CI run 50971658740 for commit `3e17439a39e9df0a5d8ea001fd219a8e7763f5e3`: completed successfully.
 - Work remains on `feature/universal-collaboration-architecture`; do not modify `main`, merge or deploy without separate explicit approval.
 - A note or catalog entry never proves a provider/agent is connected or has executed.
+
+
+### MAHI 87 — dynamic operation authorization hardening
+- Dynamic adapters must not authorize themselves by placing operations in their descriptor.
+- Their grants are sourced from the operator-controlled `EFFECTORY_OPERATION_GRANTS` environment policy using `agent-id:generate,review;other-id:invoke_tool` syntax. Missing entries grant no operations.
+- Built-in provider grants remain explicit in source code. This is an application-level operator policy, not provider identity verification.
+- Regression coverage rejects a dynamic adapter that self-declares `generate` without an operator grant.
+- Keep the capability-attestation workflow (MB-12) separate: operation authorization does not prove capability quality.
