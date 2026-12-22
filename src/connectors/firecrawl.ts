@@ -5,7 +5,7 @@ export type FirecrawlRequest =
   | { operation: "scrape"; url: string };
 
 export interface FirecrawlAdapterOptions {
-  apiKey: string;
+  apiKey?: string;\n  /** Explicit opt-in to Firecrawl's rate-limited keyless Search/Scrape endpoints. */\n  allowKeyless?: boolean;
   /** Operator attestation only; this does not verify provider pricing. */
   zeroCostAttested?: boolean;
   fetcher?: typeof fetch;
@@ -71,7 +71,7 @@ function requestBody(request: FirecrawlRequest): Record<string, unknown> {
 export function createFirecrawlAdapter(options: FirecrawlAdapterOptions): ProviderAdapter {
   const apiKey = options.apiKey.trim();
   const fetcher = options.fetcher ?? fetch;
-  const configured = apiKey.length > 0;
+  const keylessEnabled = options.allowKeyless === true;\n  const configured = apiKey.length > 0 || keylessEnabled;
   const zeroCostAttested = options.zeroCostAttested === true;
 
   return {
@@ -98,7 +98,7 @@ export function createFirecrawlAdapter(options: FirecrawlAdapterOptions): Provid
       ]
     },
     invokeTool: async (input: AdapterInput) => {
-      if (!configured) throw new Error("FIRECRAWL_API_KEY is not configured.");
+      if (!configured) throw new Error("Configure FIRECRAWL_API_KEY or explicitly enable FIRECRAWL_KEYLESS_ENABLED.");
       const request = normalizeFirecrawlRequest(input.context);
       const endpoint = request.operation === "search" ? "/search" : "/scrape";
       const response = await fetcher(API_BASE + endpoint, {
