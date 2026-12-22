@@ -1,9 +1,10 @@
-export type AgentId = "openai" | "claude" | "gemini" | "grok" | "muse";
+export type AgentId = string;
 
 export interface AgentResult {
   agent: AgentId;
   provider: string;
-  status: "ok" | "inactive" | "error";
+  status: "ok" | "inactive" | "error" | "quota_exhausted";
+  phase?: "generation" | "review" | "improvement";
   content?: string;
   error?: string;
   durationMs?: number;

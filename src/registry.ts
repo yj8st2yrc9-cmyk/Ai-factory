@@ -1,55 +1,101 @@
-import { agents } from "./providers.js";
+import { randomUUID } from "node:crypto";
+import { agents, registerAgentAdapter } from "./providers.js";
+import { config } from "./config.js";
 import type { AgentId } from "./types.js";
+import { UniversalRegistry, type ProviderAdapter } from "./universal-registry.js";
 
-export type BrainId =
-  | "meta"
-  | "research"
-  | "code"
-  | "business"
-  | "creative"
-  | "data"
-  | "automation"
-  | "security"
-  | "analyst";
-
-export interface BrainProfile {
-  id: BrainId;
-  name: string;
-  mission: string;
-}
-
+export type BrainId = "meta" | "research" | "code" | "business" | "creative" | "data" | "automation" | "security" | "analyst";
+export interface BrainProfile { id: BrainId; name: string; mission: string; }
 export interface AgentProfile {
-  id: AgentId;
-  provider: string;
-  brain: Exclude<BrainId, "meta">;
-  role: string;
-  capabilities: string[];
-  status: "configured" | "not_configured";
+  id: AgentId; provider: string; brain: Exclude<BrainId, "meta">; role: string;
+  capabilities: string[]; status: "configured" | "not_configured";
 }
-
 export const brains: BrainProfile[] = [
   { id: "meta", name: "Meta Brain", mission: "Pianifica, coordina, assegna e sintetizza il lavoro degli altri cervelli." },
   { id: "research", name: "Research Brain", mission: "Ricerca web, social, documentazione, fonti e trend." },
   { id: "code", name: "Code Brain", mission: "Progetta, scrive, revisiona e corregge software." },
   { id: "business", name: "Business Brain", mission: "Strategia, modelli di business, operazioni e finanza." },
-  { id: "creative", name: "Creative Brain", mission: "Concept, UX/UI, branding, immagini e contenuti." },
+  { id: "creative", name: "Creative Brain", mission: "Concept, UX/UI, branding e contenuti creativi." },
   { id: "data", name: "Data Brain", mission: "Struttura dati, memoria, archivi, ricerca e deduplicazione." },
   { id: "automation", name: "Automation Brain", mission: "Workflow, browser, API e automazioni autorizzate." },
   { id: "security", name: "Security Brain", mission: "Permessi, segreti, protezione e valutazione dei rischi." },
   { id: "analyst", name: "Analyst Brain", mission: "Verifica, confronto delle risposte, test e controllo qualità." }
 ];
-
 const profiles: Omit<AgentProfile, "status">[] = [
-  { id: "openai", provider: "OpenAI", brain: "analyst", role: "General reasoning and synthesis", capabilities: ["reasoning", "planning", "synthesis", "analysis", "coding"] },
-  { id: "claude", provider: "Anthropic", brain: "code", role: "Long-form reasoning and software analysis", capabilities: ["reasoning", "coding", "review", "documentation"] },
-  { id: "gemini", provider: "Google", brain: "research", role: "Research and multimodal reasoning", capabilities: ["research", "reasoning", "multimodal", "analysis"] },
-  { id: "grok", provider: "xAI", brain: "research", role: "Research and alternative analysis", capabilities: ["research", "reasoning", "trend-analysis"] },
-  { id: "muse", provider: "Muse", brain: "creative", role: "Creative provider adapter (pending integration)", capabilities: ["creative", "design"] }
+  { id: "openai", provider: "OpenAI", brain: "analyst", role: "General-purpose reasoning model", capabilities: ["reasoning","analysis","coding","review","planning","synthesis","creative","business","data","automation","security"] },
+  { id: "claude", provider: "Anthropic", brain: "code", role: "General-purpose reasoning and software model", capabilities: ["reasoning","analysis","coding","review","documentation","creative","business","data","automation","security"] },
+  { id: "gemini", provider: "Google", brain: "research", role: "General-purpose and multimodal reasoning model", capabilities: ["reasoning","analysis","coding","review","research","multimodal","creative","business","data","automation","security"] },
+  { id: "grok", provider: "xAI", brain: "research", role: "General-purpose reasoning and research model", capabilities: ["reasoning","analysis","coding","review","research","trend-analysis","creative","business","data","automation","security"] },
+  { id: "muse", provider: "Muse", brain: "creative", role: "Creative provider adapter (pending integration)", capabilities: ["creative","design"] }
 ];
 
 export function listAgentProfiles(): AgentProfile[] {
   return profiles.map(profile => ({
     ...profile,
-    status: agents.find(agent => agent.id === profile.id)?.isConfigured() ? "configured" : "not_configured"
+    status: agents.find(agent => agent.id === profile.id)?.isConfigured() && profile.id !== "muse" ? "configured" : "not_configured"
+  }));
+}
+
+export const universalRegistry = new UniversalRegistry();
+for (const profile of profiles) {
+  const agent = agents.find(item => item.id === profile.id);
+  const executableAdapterExists = Boolean(agent && profile.id !== "muse");
+  const allowlisted = config.zeroCostAgentIds.includes(profile.id);
+  const configured = Boolean(agent?.isConfigured() && executableAdapterExists);
+  const invoke = executableAdapterExists && agent
+    ? async (input: { prompt: string; signal?: AbortSignal }) => ({ content: await agent.run(input.prompt, input.signal) })
+    : undefined;
+  const adapter: ProviderAdapter = {
+    descriptor: {
+      id: profile.id, name: profile.provider, kind: "model_agent",
+      capabilities: [...profile.capabilities],
+      transport: executableAdapterExists ? "http_api" : "none",
+      costStatus: allowlisted ? "operator_attested_zero_cost" : "unknown",
+      costEvidence: allowlisted ? "operator_allowlist" : "unknown",
+      configured, enabled: true, availability: "unknown", sideEffectClass: "read_only",
+      dataRegion: "Provider-dependent; not verified by Effectory.",
+      retention: "Provider-specific; not verified by Effectory.",
+      policyNotes: [
+        "API-key presence does not prove runtime availability or quota.",
+        allowlisted ? "Zero-cost status is an operator attestation, not provider-verified pricing." : "Blocked by default until explicitly allowlisted."
+      ]
+    },
+    ...(invoke ? { generate: invoke, review: invoke, improve: invoke } : {})
+  };
+  universalRegistry.register(adapter);
+}
+
+export function registerAgentProfile(profile: Omit<AgentProfile, "status">): void {
+  if (profiles.some(item => item.id === profile.id)) throw new Error("Duplicate agent profile: " + profile.id);
+  profiles.push({ ...profile, capabilities: [...profile.capabilities] });
+}
+
+/** Registers a provider/tool/resource in the universal catalog. Only model agents with a real generate adapter join chat orchestration. */
+export function registerUniversalAdapter(adapter: ProviderAdapter): void {
+  universalRegistry.register(adapter);
+  if (adapter.descriptor.kind !== "model_agent" || !adapter.generate) return;
+  const id = adapter.descriptor.id;
+  registerAgentAdapter({
+    id,
+    label: adapter.descriptor.name,
+    isConfigured: () => adapter.descriptor.configured && adapter.descriptor.enabled,
+    async run(prompt, signal) {
+      const result = await adapter.generate!({ taskId: randomUUID(), prompt, signal });
+      return result.content;
+    }
+  });
+  registerAgentProfile({
+    id,
+    provider: adapter.descriptor.name,
+    brain: "analyst",
+    role: "Dynamically registered provider-neutral model adapter",
+    capabilities: [...adapter.descriptor.capabilities]
+  });
+}
+
+export function listUniversalRegistry() {
+  return universalRegistry.list().map(entry => ({
+    ...entry,
+    supportedOperations: universalRegistry.supportedOperations(entry.id)
   }));
 }

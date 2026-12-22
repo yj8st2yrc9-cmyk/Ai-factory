@@ -1,28 +1,27 @@
-name: Effectory Zero-Cost Autonomous Worker
+name: Effectory Legacy Two-Provider Worker (manual opt-in only)
 
 on:
   workflow_dispatch:
-  schedule:
-    # Four bounded runs per day. Each run has a 10-minute hard ceiling.
-    - cron: "23 */6 * * *"
 
 permissions:
   contents: write
 
 concurrency:
-  group: effectory-zero-cost-worker
+  group: effectory-legacy-worker
   cancel-in-progress: false
 
 jobs:
   collaborate:
-    if: ${{ vars.EFFECTORY_AUTONOMY_ENABLED == 'true' }}
+    # This sequential Gemini/Cloudflare prototype is not the universal Meta Brain.
+    # It stays disabled unless explicitly opted into with a separate repository variable.
+    if: ${{ vars.EFFECTORY_LEGACY_WORKER_ENABLED == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Checkout private development branch
+      - name: Checkout private Meta Brain development branch
         uses: actions/checkout@v4
         with:
-          ref: feature/neural-core-v1-synced
+          ref: feature/universal-collaboration-architecture
           fetch-depth: 0
       - name: Set up Node
         uses: actions/setup-node@v4
@@ -30,7 +29,7 @@ jobs:
           node-version: 22
       - name: Validate autonomous worker syntax
         run: node --check .github/scripts/collaborative-worker.mjs
-      - name: Run Gemini + Workers AI collaborative developer
+      - name: Run legacy two-provider developer
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
@@ -39,5 +38,5 @@ jobs:
           CLOUDFLARE_REVIEW_MODEL: ${{ vars.CLOUDFLARE_REVIEW_MODEL }}
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-          EFFECTORY_BASE_BRANCH: feature/neural-core-v1-synced
+          EFFECTORY_BASE_BRANCH: feature/universal-collaboration-architecture
         run: node .github/scripts/collaborative-worker.mjs
