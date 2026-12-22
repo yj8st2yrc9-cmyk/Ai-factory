@@ -25,4 +25,7 @@ Each item must pass independent multi-agent generation, peer review, cross-impro
   - Verified: orchestrator records task_completed; server startup marks unfinished histories task_interrupted; recovery is idempotent and never replays provider calls. JSONL restart and in-memory lifecycle tests pass.
   - Verified CI #50968820989: typecheck, build and all tests passed.
 
-- [ ] MB-10 :: Harden the universal registry against post-registration mutation. Snapshot provider descriptors, nested policy arrays and adapter methods at registration; return defensive descriptor copies; add regression tests proving caller-owned objects and returned descriptors cannot alter execution, cost gates or capabilities. Do not mark complete until CI typecheck, build and all tests pass.
+- [x] MB-10 :: Harden the universal registry against post-registration mutation. Snapshot provider descriptors, nested policy arrays and adapter methods at registration; return defensive descriptor copies; add regression tests proving caller-owned objects and returned descriptors cannot alter execution, cost gates or capabilities.
+  - Verified: registration snapshots descriptor fields, nested arrays and adapter methods; get/list return defensive copies. Regression test covers mutation attempts.
+  - Verified CI: runs 50972115688, 50972128899 and 50972139323 all completed successfully (typecheck, build and tests).
+- [ ] MB-11 :: Make participant eligibility use the same zero-cost evidence rules as the universal registry; reject mismatched evidence even when an ID is allowlisted and the cost status appears free. Extend the audit to explicit identity attestation, operation grants and runtime availability without treating configured credentials as proof of provider health.
