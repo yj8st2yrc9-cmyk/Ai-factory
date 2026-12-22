@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -24,7 +25,7 @@ export function buildRemotionCommand(job: MotionRenderJob, options: Pick<Remotio
   if (job.outputFormat !== "mp4" && job.outputFormat !== "webm") throw new Error("REMOTION_OUTPUT_FORMAT_UNSUPPORTED");
   const workspace = resolve(options.workspaceDirectory);
   const outputDirectory = resolve(options.outputDirectory);
-  const artifactId = `remotion-${job.jobId.replace(/[^a-zA-Z0-9-]/g, "")}`;
+  const artifactId = `remotion-${randomUUID()}`;
   const extension = job.outputFormat === "mp4" ? "mp4" : "webm";
   const outputPath = join(outputDirectory, `${artifactId}.${extension}`);
   const propsPath = join(outputDirectory, `${artifactId}.props.json`);
