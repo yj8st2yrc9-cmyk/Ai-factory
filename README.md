@@ -29,6 +29,7 @@ npm run dev
 The server exposes:
 - `GET /health`
 - `GET /api/agents`
+- `GET /api/registry`
 - `POST /api/chat` with JSON body: `{ "message": "your task" }`
 
 ## Safety and architecture
@@ -37,7 +38,8 @@ The server exposes:
 - Missing provider keys are reported as inactive; they are not silently simulated.
 - Agent calls run concurrently with a timeout.
 - The Meta Brain synthesizes the collected responses when OpenAI is configured; otherwise it returns a structured comparison of agent outputs.
-- This is an initial backend foundation, not yet a complete production deployment or persistent-memory system.
+- This is an initial backend foundation, not yet a complete production deployment or general-purpose persistent-memory system.
+- Model and specialist-tool adapters are described in the universal registry; unsupported operations and unverified availability are explicit.
 
 ## Planned integrations
 
@@ -46,6 +48,10 @@ The server exposes:
 - Motion Canvas: programmatic video/visual explainers
 
 These are separate presentation tools; they do not themselves connect LLM accounts.
+
+## Task history
+
+See [TASK_STORE.md](TASK_STORE.md) for opt-in append-only task history, hash-chain integrity, redaction and privacy limits. By default, history is memory-only. Set `EFFECTORY_TASK_STORE_PATH` only when a private persistent volume is configured.
 
 ## Meta Brain roadmap
 
