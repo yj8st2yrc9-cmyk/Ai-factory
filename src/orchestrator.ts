@@ -1,14 +1,14 @@
-import { agents, getAgent } from "./providers.js";
+import { getAgent } from "./providers.js";
 import { config } from "./config.js";
+import { selectParticipants } from "./collaboration.js";
 import type { AgentId, AgentResult } from "./types.js";
 
-const META_BRAIN_PROMPT = `You are Effectory's Meta Brain. You receive a user request and independent answers from specialist AI agents.
-Produce one coherent answer: resolve contradictions where evidence allows, preserve useful disagreements, identify uncertainty, and never claim an agent ran if it did not. Do not invent sources or facts. Answer in the same language as the user's request.`;
+const META_BRAIN_PROMPT = `You are Effectory's Meta Brain. You receive a user request and independent answers from participating AI agents.
+Return BOTH: one recommended result and the strongest alternatives. Evaluate evidence, correctness, task fit, feasibility, safety and validation. Do not decide by majority vote or verbosity. Preserve disagreements and uncertainty. Never invent sources or claim an agent ran if it did not. Answer in the same language as the user's request.`;
 
 async function runOne(id: AgentId, prompt: string): Promise<AgentResult> {
   const agent = getAgent(id);
   if (!agent) return { agent: id, provider: id, status: "error", error: "Unknown agent" };
-  if (!agent.isConfigured()) return { agent: id, provider: agent.label, status: "inactive", error: "API key/configuration missing" };
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), config.timeoutMs);
@@ -25,16 +25,36 @@ async function runOne(id: AgentId, prompt: string): Promise<AgentResult> {
 }
 
 export async function orchestrate(message: string, selected?: AgentId[], synthesize = true) {
-  const ids = selected?.length ? selected : agents.map(agent => agent.id).filter(id => id !== "muse");
-  const results = await Promise.all(ids.map(id => runOne(id, message)));
+  const selection = selectParticipants(message, selected);
+  const participants = selection.participants;
+  const eligibleIds = participants.filter(item => item.decision === "selected").map(item => item.agentId);
+
+  const taskBrief = [
+    "EFFECTORY TASK BRIEF",
+    "Work independently. Do not assume other agents' answers exist.",
+    "Provide a proposed solution, reasoning, assumptions, risks, and alternatives.",
+    "Do not claim external actions or tests that you did not perform.",
+    `REQUIRED CAPABILITIES: ${selection.requiredCapabilities.join(", ")}`,
+    `USER REQUEST:\n${message}`
+  ].join("\n\n");
+
+  // All eligible providers receive the same brief concurrently.
+  const results = await Promise.all(eligibleIds.map(id => runOne(id, taskBrief)));
   const successful = results.filter((r): r is AgentResult & { content: string } => r.status === "ok" && Boolean(r.content));
 
   if (!synthesize || successful.length === 0) {
-    return { answer: successful.map(r => `## ${r.provider}\n${r.content}`).join("\n\n") || "Nessun agente configurato ha risposto.", results };
+    return {
+      answer: successful.map(r => `## ${r.provider}\n${r.content}`).join("\n\n") || "Nessun agente autorizzato dalla policy gratuita ha risposto.",
+      requiredCapabilities: selection.requiredCapabilities,
+      participants,
+      results
+    };
   }
 
-  const brain = getAgent("openai");
-  if (brain?.isConfigured()) {
+  // Meta synthesis is itself a provider call and must pass the same zero-cost gate.
+  const metaAllowed = eligibleIds.includes("openai");
+  const brain = metaAllowed ? getAgent("openai") : undefined;
+  if (brain) {
     const synthesisInput = [
       `USER REQUEST:\n${message}`,
       ...successful.map(r => `AGENT: ${r.provider}\nANSWER:\n${r.content}`)
@@ -43,16 +63,19 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
     const timer = setTimeout(() => controller.abort(), config.timeoutMs);
     try {
       const answer = await brain.run(`${META_BRAIN_PROMPT}\n\n${synthesisInput}`, controller.signal);
-      return { answer, results };
+      return { answer, requiredCapabilities: selection.requiredCapabilities, participants, results };
     } catch {
-      // If the Meta Brain provider fails, preserve all successful specialist answers.
+      // Preserve every successful independent proposal if Meta synthesis fails.
     } finally {
       clearTimeout(timer);
     }
   }
 
   return {
-    answer: "Meta Brain non configurato: ecco le risposte separate degli agenti disponibili. Configura OPENAI_API_KEY per attivare la sintesi automatica.",
-    results
+    answer: successful.map(r => `## ${r.provider}\n${r.content}`).join("\n\n"),
+    requiredCapabilities: selection.requiredCapabilities,
+    participants,
+    results,
+    metaStatus: "not_run_cost_policy_or_provider_unavailable"
   };
 }
