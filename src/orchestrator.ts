@@ -1,29 +1,33 @@
 import { getAgent } from "./providers.js";
 import { config } from "./config.js";
 import { selectParticipants } from "./collaboration.js";
+import { createArtifact, decideMeta } from "./meta-decision.js";
 import type { AgentId, AgentResult } from "./types.js";
 
-const META_BRAIN_PROMPT = `You are Effectory's Meta Brain. You receive independent proposals and peer reviews from participating AI agents.
-Return BOTH: one recommended result and the strongest alternatives. Evaluate evidence, correctness, task fit, feasibility, safety and validation. Do not decide by majority vote or verbosity. Preserve disagreements and minority views. Never invent sources or claim an agent ran if it did not. Answer in the same language as the user's request.`;
-
-async function runOne(id: AgentId, prompt: string): Promise<AgentResult> {
+async function runOne(id: AgentId, prompt: string, phase: AgentResult["phase"]): Promise<AgentResult> {
   const agent = getAgent(id);
-  if (!agent) return { agent: id, provider: id, status: "error", error: "Unknown agent" };
+  if (!agent) return { agent: id, provider: id, status: "error", phase, error: "Unknown agent" };
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), config.timeoutMs);
   const started = Date.now();
   try {
     const content = await agent.run(prompt, controller.signal);
-    return { agent: id, provider: agent.label, status: "ok", content, durationMs: Date.now() - started };
+    return { agent: id, provider: agent.label, status: "ok", phase, content, durationMs: Date.now() - started };
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown provider error";
     const status = /429|quota|rate.?limit|resource_exhausted|insufficient_quota/i.test(message)
       ? "quota_exhausted" as const : "error" as const;
-    return { agent: id, provider: agent.label, status, error: message, durationMs: Date.now() - started };
+    return { agent: id, provider: agent.label, status, phase, error: message, durationMs: Date.now() - started };
   } finally {
     clearTimeout(timer);
   }
+}
+
+function successful(results: AgentResult[]): (AgentResult & { content: string })[] {
+  return results.filter((result): result is AgentResult & { content: string } =>
+    result.status === "ok" && typeof result.content === "string" && result.content.trim().length > 0
+  );
 }
 
 export async function orchestrate(message: string, selected?: AgentId[], synthesize = true) {
@@ -40,14 +44,13 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
     `USER REQUEST:\n${message}`
   ].join("\n\n");
 
-  // Phase 1: every eligible provider receives the same brief concurrently.
-  const results = await Promise.all(eligibleIds.map(id => runOne(id, taskBrief)));
-  const successful = results.filter((r): r is AgentResult & { content: string } => r.status === "ok" && Boolean(r.content));
+  // Phase 1: independent generation. Every eligible provider gets the same brief.
+  const results = await Promise.all(eligibleIds.map(id => runOne(id, taskBrief, "generation")));
+  const proposals = successful(results);
 
-  // Phase 2: proposals are shared only after independent generation has finished.
-  const reviewTargets = successful;
-  const reviewResults = await Promise.all(successful.map(reviewer => {
-    const others = reviewTargets.filter(proposal => proposal.agent !== reviewer.agent);
+  // Phase 2: reciprocal peer review begins only after all independent proposals finish.
+  const reviewResults = await Promise.all(proposals.map(reviewer => {
+    const others = proposals.filter(proposal => proposal.agent !== reviewer.agent);
     if (!others.length) return Promise.resolve(null);
     const reviewBrief = [
       "EFFECTORY PEER REVIEW",
@@ -57,46 +60,68 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
       `ORIGINAL USER REQUEST:\n${message}`,
       ...others.map(proposal => `PROPOSAL FROM ${proposal.provider}:\n${proposal.content}`)
     ].join("\n\n---\n\n");
-    return runOne(reviewer.agent, reviewBrief);
+    return runOne(reviewer.agent, reviewBrief, "review");
   }));
-  const reviews = reviewResults.filter((item): item is AgentResult => item !== null);
+  const reviews = successful(reviewResults.filter((item): item is AgentResult => item !== null));
 
-  if (!synthesize || successful.length === 0) {
-    return {
-      answer: successful.map(r => `## ${r.provider}\n${r.content}`).join("\n\n") || "Nessun agente autorizzato dalla policy gratuita ha risposto.",
-      requiredCapabilities: selection.requiredCapabilities,
-      participants,
-      results,
-      reviews
-    };
-  }
-
-  // Meta synthesis is another provider call and must pass the same zero-cost gate.
-  const brain = eligibleIds.includes("openai") ? getAgent("openai") : undefined;
-  if (brain) {
-    const synthesisInput = [
-      `USER REQUEST:\n${message}`,
-      ...successful.map(r => `AGENT PROPOSAL: ${r.provider}\n${r.content}`),
-      ...reviews.filter(r => r.status === "ok").map(r => `PEER REVIEW: ${r.provider}\n${r.content}`)
+  // Phase 3: each author improves its own proposal using feedback from other agents.
+  // Original proposals are never overwritten; improved artifacts point back to them.
+  const originalArtifacts = proposals.map(proposal => createArtifact(proposal, "generation"));
+  const originalByAgent = new Map(originalArtifacts.map(artifact => [artifact.agent, artifact]));
+  const improvementResults = await Promise.all(proposals.map(proposal => {
+    const peerFeedback = reviews.filter(review => review.agent !== proposal.agent);
+    if (!peerFeedback.length) return Promise.resolve(null);
+    const ownArtifact = originalByAgent.get(proposal.agent);
+    const improvementBrief = [
+      "EFFECTORY CROSS-IMPROVEMENT",
+      "You are revising your own original proposal after independent peer review.",
+      "Preserve correct material, fix substantiated weaknesses, and explicitly reject feedback you consider incorrect with reasons.",
+      "Do not claim tests, research, or actions that were not performed. Return the complete improved proposal.",
+      `ORIGINAL USER REQUEST:\n${message}`,
+      `YOUR ORIGINAL PROPOSAL:\n${proposal.content}`,
+      ...peerFeedback.map(review => `PEER REVIEW FROM ${review.provider}:\n${review.content}`)
     ].join("\n\n---\n\n");
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), config.timeoutMs);
-    try {
-      const answer = await brain.run(`${META_BRAIN_PROMPT}\n\n${synthesisInput}`, controller.signal);
-      return { answer, requiredCapabilities: selection.requiredCapabilities, participants, results, reviews };
-    } catch {
-      // Preserve all successful proposals and reviews if Meta synthesis fails.
-    } finally {
-      clearTimeout(timer);
-    }
-  }
+    return runOne(proposal.agent, improvementBrief, "improvement").then(result => ({ result, parentId: ownArtifact?.id }));
+  }));
+  const improvementsWithParents = improvementResults.filter(
+    (item): item is { result: AgentResult; parentId?: string } => item !== null
+  );
+  const improvements = successful(improvementsWithParents.map(item => item.result));
+  const parentByAgent = new Map(improvementsWithParents.map(item => [item.result.agent, item.parentId]));
+  const improvedArtifacts = improvements.map(result =>
+    createArtifact(result, "improvement", parentByAgent.get(result.agent))
+  );
+
+  const artifacts = [...originalArtifacts, ...improvedArtifacts];
+  const metaDecision = decideMeta(artifacts);
+  const chosen = artifacts.find(artifact => artifact.id === metaDecision.recommendedArtifactId);
+  const alternatives = metaDecision.alternatives
+    .map(id => artifacts.find(artifact => artifact.id === id))
+    .filter((artifact): artifact is NonNullable<typeof artifact> => Boolean(artifact));
+
+  const answer = !chosen
+    ? "Nessun agente autorizzato dalla policy gratuita ha prodotto una proposta valida."
+    : synthesize
+      ? [
+          "## Soluzione raccomandata da Meta",
+          chosen.content,
+          "",
+          "## Alternative e dissensi",
+          alternatives.length
+            ? alternatives.map(item => `### ${item.agent} — ${item.phase}\n${item.content}`).join("\n\n")
+            : "Non sono disponibili alternative distinte."
+        ].join("\n")
+      : artifacts.map(item => `## ${item.agent} — ${item.phase}\n${item.content}`).join("\n\n");
 
   return {
-    answer: successful.map(r => `## ${r.provider}\n${r.content}`).join("\n\n"),
+    answer,
     requiredCapabilities: selection.requiredCapabilities,
     participants,
     results,
-    reviews,
-    metaStatus: "not_run_cost_policy_or_provider_unavailable"
+    reviews: reviewResults.filter((item): item is AgentResult => item !== null),
+    improvements: improvementResults.filter((item): item is { result: AgentResult; parentId?: string } => item !== null).map(item => item.result),
+    artifacts,
+    metaDecision,
+    metaStatus: chosen ? "deterministic_provider_independent_decision" : "no_candidate"
   };
 }
