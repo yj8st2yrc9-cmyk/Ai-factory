@@ -42,6 +42,12 @@ export interface ProviderAdapter {
 }
 export type RegistryDecision = "selected" | "not_configured" | "disabled" | "not_relevant" | "unsupported_operation" | "blocked_cost_policy" | "not_executable_resource" | "availability_unknown" | "unavailable" | "quota_exhausted" | "approval_required" | "blocked_operation_policy";
 export interface RegistrySelection { id: string; kind: RegistryKind; decision: RegistryDecision; reason: string; }
+export interface RuntimeAvailabilityRecord {
+  availability: Availability;
+  checkedAt: string | null;
+  source: "adapter_check" | "adapter_check_error" | "missing_check";
+  error?: string;
+}
 
 const ZERO_COST = new Set<CostStatus>(["free_verified", "operator_attested_zero_cost"]);
 const SUPPORTED_TRANSPORTS = new Set<RegistryTransport>(["http_api", "mcp", "local"]);
@@ -66,6 +72,7 @@ function operationAvailable(adapter: ProviderAdapter, operation: RegistryOperati
 export class UniversalRegistry {
   private readonly adapters = new Map<string, ProviderAdapter>();
   private readonly zeroCostAllowlist: Set<string>;
+  private readonly runtimeAvailability = new Map<string, RuntimeAvailabilityRecord>();
 
   constructor(allowedZeroCostIds: Iterable<string> = []) {
     this.zeroCostAllowlist = new Set([...allowedZeroCostIds].map(id => id.trim().toLowerCase()).filter(Boolean));
@@ -105,13 +112,20 @@ export class UniversalRegistry {
     this.adapters.set(storedDescriptor.id, storedAdapter);
   }
 
-  unregister(id: string): boolean { return this.adapters.delete(id); }
+  unregister(id: string): boolean {
+    this.runtimeAvailability.delete(id);
+    return this.adapters.delete(id);
+  }
   get(id: string): RegistryDescriptor | undefined {
     const descriptor = this.adapters.get(id)?.descriptor;
     return descriptor ? cloneDescriptor(descriptor) : undefined;
   }
   list(): RegistryDescriptor[] {
     return [...this.adapters.values()].map(adapter => cloneDescriptor(adapter.descriptor));
+  }
+  runtimeStatus(id: string): RuntimeAvailabilityRecord {
+    const record = this.runtimeAvailability.get(id);
+    return record ? { ...record } : { availability: "unknown", checkedAt: null, source: "missing_check" };
   }
   grantedOperations(id: string): RegistryOperation[] {
     return [...(this.adapters.get(id)?.descriptor.operationGrants ?? [])];
@@ -122,21 +136,29 @@ export class UniversalRegistry {
     return (["generate", "review", "improve", "invoke_tool"] as RegistryOperation[]).filter(op => operationAvailable(adapter, op));
   }
 
-  async preflight(id: string): Promise<{ id: string; status: "checked" | "blocked_cost_policy"; availability?: Availability; reason: string }> {
+  async preflight(id: string): Promise<{ id: string; status: "checked" | "blocked_cost_policy"; availability?: Availability; reason: string; checkedAt: string | null }> {
     const adapter = this.adapters.get(id);
-    if (!adapter) return { id, status: "checked", availability: "unavailable", reason: "Provider non registrato." };
+    if (!adapter) return { id, status: "checked", availability: "unavailable", reason: "Provider non registrato.", checkedAt: null };
     const d = adapter.descriptor;
-    if (!d.configured) return { id, status: "checked", availability: "unavailable", reason: "Provider non configurato." };
-    if (!d.enabled) return { id, status: "checked", availability: "unavailable", reason: "Provider disabilitato." };
-    if (!SUPPORTED_TRANSPORTS.has(d.transport)) return { id, status: "checked", availability: "unavailable", reason: "Trasporto non eseguibile." };
+    if (!d.configured) return { id, status: "checked", availability: "unavailable", reason: "Provider non configurato.", checkedAt: null };
+    if (!d.enabled) return { id, status: "checked", availability: "unavailable", reason: "Provider disabilitato.", checkedAt: null };
+    if (!SUPPORTED_TRANSPORTS.has(d.transport)) return { id, status: "checked", availability: "unavailable", reason: "Trasporto non eseguibile.", checkedAt: null };
     if (!this.isZeroCostAuthorized(d)) {
-      return { id, status: "blocked_cost_policy", reason: "Provider bloccato dalla policy zero-cost; il controllo di disponibilità non è stato invocato." };
+      return { id, status: "blocked_cost_policy", reason: "Provider bloccato dalla policy zero-cost; il controllo di disponibilità non è stato invocato.", checkedAt: null };
     }
-    if (!adapter.checkAvailability) return { id, status: "checked", availability: "unknown", reason: "Adapter senza controllo runtime della disponibilità." };
+    const checkedAt = new Date().toISOString();
+    if (!adapter.checkAvailability) {
+      this.runtimeAvailability.set(id, { availability: "unknown", checkedAt, source: "missing_check" });
+      return { id, status: "checked", availability: "unknown", reason: "Adapter senza controllo runtime della disponibilità.", checkedAt };
+    }
     try {
-      return { id, status: "checked", availability: await adapter.checkAvailability(), reason: "Stato restituito dal controllo dell adapter." };
+      const availability = await adapter.checkAvailability();
+      this.runtimeAvailability.set(id, { availability, checkedAt, source: "adapter_check" });
+      return { id, status: "checked", availability, reason: "Stato restituito dal controllo dell adapter.", checkedAt };
     } catch (error) {
-      return { id, status: "checked", availability: "unknown", reason: error instanceof Error ? error.message : "Preflight fallito." };
+      const reason = error instanceof Error ? error.message : "Preflight fallito.";
+      this.runtimeAvailability.set(id, { availability: "unknown", checkedAt, source: "adapter_check_error", error: reason });
+      return { id, status: "checked", availability: "unknown", reason, checkedAt };
     }
   }
 
