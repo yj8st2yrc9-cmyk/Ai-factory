@@ -17,7 +17,7 @@ The Meta Brain is considered ready for its first dependable release only when it
 
 ## Stages
 
-### Stage 1 — Canonical task contract (in progress / first implementation added)
+### Stage 1 — Canonical task contract (implemented; CI verification pending)
 - Versioned task ID and timestamp.
 - Objective and verbatim user request.
 - Explicit context, constraints, deliverables and acceptance criteria.
@@ -27,15 +27,16 @@ The Meta Brain is considered ready for its first dependable release only when it
 
 **Exit gate:** CI typecheck, build and task-contract tests pass.
 
-### Stage 2 — Evidence-aware Meta decision
+### Stage 2 — Evidence-aware Meta decision (first implementation added; CI verification pending)
 - Replace keyword-only quality ranking with structured candidate assessments.
-- Evaluate each candidate against the task's acceptance criteria.
-- Separate factual claims, evidence, assumptions, uncertainty, risks and proposed actions.
-- Penalize unsupported claims and fabricated tool/test assertions.
-- Preserve dissent and valid alternatives.
-- Add a minimum acceptance threshold and an explicit NO_DECISION outcome.
+- Evaluate candidates against the canonical task acceptance criteria.
+- Separate request relevance, references, assumptions, risks, validation and unsupported-claim signals.
+- Treat URLs as unverified references, never as proof of correctness.
+- Preserve dissent and alternatives; no majority voting.
+- Apply minimum quality gates and return explicit NO_DECISION if no candidate qualifies.
+- Keep confidence capped and clearly heuristic; this is not a truth detector.
 
-**Exit gate:** adversarial tests prove that a polished but unsupported answer cannot automatically outrank a verifiable answer.
+**Exit gate:** adversarial tests prove that polished unsupported prose cannot automatically win and that a candidate missing minimum evidence/quality gates is rejected.
 
 ### Stage 3 — Universal agent and tool registry
 - Normalize model agents, tool providers and human-facing resources as distinct types.
@@ -80,8 +81,8 @@ The Meta Brain is considered ready for its first dependable release only when it
 
 ## Current development boundary
 
-- Work on `feature/universal-collaboration-architecture` only.
-- No merge to `main`, production deployment, or changes to Streetize without separate explicit approval.
+- Work only on feature/universal-collaboration-architecture.
+- No merge to main, production deployment, or changes to Streetize without separate explicit approval.
 - No paid APIs or hidden fallback.
 - Do not implement the Wall Street product until the Meta Brain core has passed its relevant exit gates.
 - Existing financial files are isolated design/paper-ledger scaffolding; they do not enable real trading.
