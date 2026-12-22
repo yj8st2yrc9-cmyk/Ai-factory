@@ -72,7 +72,7 @@ function latestLease(events: Array<{ type: string; payload: unknown }>): WorkerL
 export class WorkerScheduler {
   private acquireQueue: Promise<void> = Promise.resolve();
   private exclusive<T>(work: () => Promise<T>): Promise<T> {
-    let result: T;
+    let result: T | undefined;
     const operation = this.acquireQueue.then(async () => { result = await work(); });
     this.acquireQueue = operation.then(() => undefined, () => undefined);
     return operation.then(() => result!);
