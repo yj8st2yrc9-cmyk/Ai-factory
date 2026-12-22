@@ -14,5 +14,7 @@ Each item must pass independent multi-agent generation, peer review, cross-impro
   - Progress: timeout, quota exhaustion, unsupported review/improve, phase classification (zero, one, partial, all-failed) and persistence atomicity tests added. Event history now records explicit skipped/partial/failed phase status and keeps individual generation/review/improvement outcomes distinct from phase completion.
   - CI: latest test commits passed typecheck, build and tests (runs 50967356463 and 50967360292). Remaining: integration-level zero/one-agent and partial-output assertions; explicit recovery/return behavior when persistence fails.
 
-- [ ] MB-07 :: Review artifact-validation edge cases, add regression tests for duplicate IDs, broken improvement lineage and tampered content, and ensure invalid artifacts cannot enter Meta selection.
+- [x] MB-07 :: Review artifact-validation edge cases, add regression tests for duplicate IDs, broken improvement lineage and tampered content, and ensure invalid artifacts cannot enter Meta selection.
+  - Verified: malformed runtime shapes, blank content, duplicate IDs, duplicate/tampered parents and invalid lineage are rejected; Meta candidate selection now uses positional validation results and excludes every invalid artifact.
+  - Verified CI #50968053150: typecheck, build and all tests passed.
 - [ ] MB-08 :: Audit zero-cost policy enforcement across registry selection and execution; add tests for unknown pricing, disabled providers, quota exhaustion and the absence of paid fallback.
