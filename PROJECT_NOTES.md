@@ -156,3 +156,16 @@ This is the set of integration namespaces exposed to the current ChatGPT session
 - Automation/memory: Automations and Engram; require explicit data and schedule permissions.
 
 **Current status:** catalog recorded; no claim that these integrations have been installed into Effectory, connected to its runtime, granted permissions, or passed contract verification.
+
+
+### Firecrawl connector scaffold — 2026-12-22
+
+- Official Firecrawl v2 docs verified through Firecrawl itself: API base `https://api.firecrawl.dev`; Bearer authentication; `/v2/search` and `/v2/scrape` support limited keyless access. See https://docs.firecrawl.dev/api-reference/v2-introduction and https://docs.firecrawl.dev/authentication.
+- Added `src/connectors/firecrawl.ts` with a provider-neutral, read-only `tool_provider` adapter. It supports only Search and Scrape; no crawl, browser interaction, write, purchase or deployment actions.
+- Adapter construction, registry registration and contract tests do not contact Firecrawl. A live call is possible only through `invoke_tool` after registry policy permits it.
+- Configuration: `FIRECRAWL_API_KEY` for authenticated use, or `FIRECRAWL_KEYLESS_ENABLED=true` to explicitly opt into the provider's limited keyless Search/Scrape endpoints. Keyless mode omits the Authorization header entirely.
+- Additional gates remain mandatory: `EFFECTORY_OPERATION_GRANTS=firecrawl:invoke_tool` and explicit cost-policy authorization. Do not add Firecrawl to the zero-cost allowlist unless the operator has independently established that the intended usage is within a genuinely no-charge allowance. No paid fallback.
+- Input contract validates search query/limit and accepts only public HTTPS scrape URLs; rejects credentials, localhost, local domains and IP literals. Responses are capped at 1 MB; API keys are never included in output metadata.
+- Local tests cover request normalization, URL restrictions, inert construction, auth header handling, response validation and keyless opt-in. No live provider request was made by tests.
+- Status: adapter code registered in the universal registry; runtime remains unavailable unless configured, granted and cost-authorized. This is separate from the ChatGPT Firecrawl connector used by the assistant in this session.
+- CI for the latest branch commits has not yet returned a run/status through the GitHub connector. Do not mark the adapter complete until typecheck, build and tests pass in CI.
