@@ -56,6 +56,14 @@ function successful(results: AgentResult[]): (AgentResult & { content: string })
   );
 }
 
+
+function phaseOutcome(attempts: AgentResult[], attempted: number): "completed" | "partial" | "failed" | "skipped" {
+  if (attempted === 0) return "skipped";
+  const succeeded = successful(attempts).length;
+  if (succeeded === 0) return "failed";
+  return succeeded === attempted ? "completed" : "partial";
+}
+
 function untrustedBlock(label: string, value: string, maxChars = 20_000): string {
   const truncated = value.length > maxChars;
   const serialized = JSON.stringify(value.slice(0, maxChars));
@@ -132,6 +140,7 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
     toolResultsPromise
   ]);
   const proposals = successful(results);
+  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "phase_status", payload: { phase: "generation", status: phaseOutcome(results, eligibleIds.length), attempted: eligibleIds.length, succeeded: proposals.length, failed: results.length - proposals.length, note: eligibleIds.length === 0 ? "No eligible agents were selected; generation was skipped." : undefined } });
   const originalArtifacts = proposals.map(proposal => createArtifact(proposal, "generation"));
   const originalByAgent = new Map(originalArtifacts.map(artifact => [artifact.agent, artifact]));
   await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "independent_generation_completed", payload: { results, toolResults, originalArtifacts } });
@@ -159,7 +168,9 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
     ].join("\n\n---\n\n");
     return runOne(reviewer.agent, reviewBrief, "review");
   }));
-  const reviews = successful(reviewResults.filter((item): item is AgentResult => item !== null));
+  const reviewAttempts = reviewResults.filter((item): item is AgentResult => item !== null);
+  const reviews = successful(reviewAttempts);
+  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "phase_status", payload: { phase: "peer_review", status: phaseOutcome(reviewAttempts, proposals.length > 1 ? proposals.length : 0), attempted: reviewAttempts.length, succeeded: reviews.length, failed: reviewAttempts.length - reviews.length, note: proposals.length <= 1 ? "Peer review requires at least two successful independent proposals; phase skipped." : undefined } });
   const structuredPeerReviews = reviews.flatMap(review => parsePeerReviewResult(review.agent, review.content, originalArtifacts.map(item => item.id)));
   await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "peer_reviews_completed", payload: { reviewAttempts: reviewResults.filter((item): item is AgentResult => item !== null), reviews, structuredPeerReviews } });
 
@@ -189,7 +200,9 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
   const improvementsWithParents = improvementResults.filter(
     (item): item is { result: AgentResult; parentId: string | undefined } => item !== null
   );
-  const improvements = successful(improvementsWithParents.map(item => item.result));
+  const improvementAttempts = improvementsWithParents.map(item => item.result);
+  const improvements = successful(improvementAttempts);
+  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "phase_status", payload: { phase: "cross_improvement", status: phaseOutcome(improvementAttempts, improvementResults.filter(item => item !== null).length), attempted: improvementAttempts.length, succeeded: improvements.length, failed: improvementAttempts.length - improvements.length, note: improvementResults.every(item => item === null) ? "No peer feedback was available to drive an improvement; phase skipped." : undefined } });
   const parentByAgent = new Map(improvementsWithParents.map(item => [item.result.agent, item.parentId]));
   const improvedArtifacts = improvements.map(result =>
     createArtifact(result, "improvement", parentByAgent.get(result.agent))
@@ -212,7 +225,9 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
     ].join("\n\n---\n\n");
     return runOne(reviewer.agent, finalReviewBrief, "review");
   }));
-  const finalReviews = successful(finalReviewResults.filter((item): item is AgentResult => item !== null));
+  const finalReviewAttempts = finalReviewResults.filter((item): item is AgentResult => item !== null);
+  const finalReviews = successful(finalReviewAttempts);
+  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "phase_status", payload: { phase: "post_improvement_review", status: phaseOutcome(finalReviewAttempts, improvedArtifacts.length > 1 ? proposals.length : 0), attempted: finalReviewAttempts.length, succeeded: finalReviews.length, failed: finalReviewAttempts.length - finalReviews.length, note: improvedArtifacts.length <= 1 ? "Post-improvement review requires at least two improved artifacts; phase skipped." : undefined } });
   const finalStructuredPeerReviews = finalReviews.flatMap(review =>
     parsePeerReviewResult(review.agent, review.content, improvedArtifacts.map(item => item.id))
   );
