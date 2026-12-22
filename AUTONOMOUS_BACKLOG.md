@@ -47,3 +47,9 @@ Each item must pass independent multi-agent generation, peer review, cross-impro
   - Remaining: implement a trusted, auditable capability-attestation workflow; provider-specific health checks should remain opt-in and must not consume paid quota without explicit authorization.
 
 - [ ] MB-13 :: Build the Meta Brain ChatGPT integration catalog and routing boundary. Import the 2026-12-22 discovered integration inventory as catalog-only metadata; distinguish ChatGPT-visible namespaces from Effectory adapters; model discovery, registration, operator authorization, contract verification and runtime availability as separate states; add least-privilege/read-only defaults, explicit write/paid-action gates, provenance and deterministic local tests. Do not copy credentials or assume ChatGPT connections are reusable by Effectory.
+
+
+  - Progress (2026-12-22): added `src/connectors/firecrawl.ts` and deterministic contract tests. Firecrawl adapter is a read-only tool provider with Search/Scrape only, strict public-HTTPS URL validation, bounded responses, optional explicit keyless mode, and no outbound call during construction or tests.
+  - Registered the adapter through the universal registry. It remains fail-closed: requires `FIRECRAWL_API_KEY` or explicit `FIRECRAWL_KEYLESS_ENABLED=true`, operator `invoke_tool` grant, and cost-policy authorization. ChatGPT's connected Firecrawl session credentials are not reused.
+  - Official docs were retrieved with Firecrawl: `https://docs.firecrawl.dev/api-reference/v2-introduction` and `https://docs.firecrawl.dev/authentication`; keyless access is limited to Search/Scrape/Parse endpoints and rate-limited.
+  - CI for the latest commits is not yet visible through the GitHub connector; MB-13 remains open pending typecheck/build/test verification and the remaining integration-state/provenance work.
