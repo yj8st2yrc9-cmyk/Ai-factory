@@ -239,4 +239,4 @@ Each item must pass independent multi-agent generation, peer review, cross-impro
 - Local metadata/device forensics cannot be authorized by a public-interest basis alone; ownership or explicit permission is required.
 - Added create/approve/revoke audit events and defensive copies. Added tests for expiry, scope escape, method denial, consent boundaries and revocation.
 - This is currently an in-memory prototype only: no authenticated HTTP endpoints, durable storage, scheduler or live collection adapters. It does not execute scans or contact sources.
-- Remaining: typecheck/build/tests; then durable case history and authenticated API, followed by one passive source adapter behind existing permission and cost gates.
+- Verified CI #533 (`51096711828`) for commit `370ed9d5f26063f74463b74e9090b4012f2cb5b4`: Typecheck, Build and complete standard Tests passed, including case/scope approval and revocation tests. This is a local in-memory prototype; it does not verify live OSINT collection.\n- Remaining: typecheck/build/tests; then durable case history and authenticated API, followed by one passive source adapter behind existing permission and cost gates.
