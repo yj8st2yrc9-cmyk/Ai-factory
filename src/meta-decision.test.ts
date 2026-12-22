@@ -138,3 +138,28 @@ test("peer-review dissent is surfaced and lowers confidence without majority vot
   assert.equal(reviewed.assessments[0].peerCriticalFindings.length, 1);
   assert.match(reviewed.assessments[0].limitations.join(" "), /Peer review/);
 });
+
+
+test("unknown acceptance criteria block recommendation instead of silently passing", () => {
+  const candidate = createArtifact(result("gemini", evidenceRich), "generation");
+  const decision = decideMeta([candidate], {
+    originalRequest: request,
+    acceptanceCriteria: [...criteria, "The answer complies with the proprietary internal standard."]
+  });
+  assert.equal(decision.status, "no_valid_candidate");
+  assert.equal(decision.assessments[0].accepted, false);
+  assert.equal(decision.assessments[0].criteria.at(-1)?.status, "not_assessable");
+  assert.match(decision.assessments[0].limitations.join(" "), /not assessable|non sono valutabili/i);
+});
+
+test("explicit claims of completed external execution fail the acceptance gate", () => {
+  const claimedExecution = evidenceRich.replace(
+    "Test the restore process monthly, verify checksums, and record the expected result. No test has been executed by this proposal.",
+    "I ran the tests and all passed."
+  );
+  const candidate = createArtifact(result("gemini", claimedExecution), "generation");
+  const decision = decideMeta([candidate], { originalRequest: request, acceptanceCriteria: criteria });
+  assert.equal(decision.status, "no_valid_candidate");
+  assert.equal(decision.assessments[0].accepted, false);
+  assert.equal(decision.assessments[0].criteria.at(-1)?.status, "not_met");
+});
