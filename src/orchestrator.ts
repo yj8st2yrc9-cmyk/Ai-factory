@@ -129,11 +129,6 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
     await recordEvent({ taskId: canonicalBrief.taskId, type: "task_created", payload: { brief: canonicalBrief } });
   await recordEvent({ taskId: canonicalBrief.taskId, type: "participant_selection", payload: {
     requiredCapabilities: selection.requiredCapabilities,
-    performanceHistory: {
-      source: performanceHistory.source,
-      tasksAnalyzed: performanceHistory.tasksAnalyzed,
-      agentsMeasured: Object.keys(performanceHistory.byAgent).length
-    },
     participants,
     performanceHistory: {
       source: performanceHistory.source,
@@ -360,6 +355,11 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
     taskId: canonicalBrief.taskId,
     answer: finalAnswer,
     requiredCapabilities: selection.requiredCapabilities,
+    performanceHistory: {
+      source: performanceHistory.source,
+      tasksAnalyzed: performanceHistory.tasksAnalyzed,
+      agentsMeasured: Object.keys(performanceHistory.byAgent).length
+    },
     participants,
     toolRequirements,
     toolSelection,
