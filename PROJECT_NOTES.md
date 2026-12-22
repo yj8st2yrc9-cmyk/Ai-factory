@@ -423,3 +423,11 @@ Important limits:
 - Added `docs/AGENT_GATEWAY.md`.
 - Important: the Gateway is not yet wired into every orchestrator `runOne` call. Router attempt events are persisted after the fallback helper returns, not before each individual call; a router lifecycle callback is still needed for true per-call checkpoints. The default task store is in-memory unless persistent storage is configured; JSONL remains single-process.
 - No provider credentials were created and no paid calls were authorized.
+
+
+## Agent Gateway type narrowing repair — 2026-12-22
+
+- CI run #630 (51148517241) exposed a TypeScript discriminated-union narrowing error in src/agent-gateway.ts: the combined success condition left routed.status typed as a union that still included success in the failure return branch.
+- Fixed by handling routed.status !== success first, returning the narrowed non-success status, then validating that a success result includes both providerId and output before recording and returning it.
+- Commit: a1f8bfd45eb8f9f0a7a200ff4d017eab6b987d49.
+- CI run #631 was queued at the time of this note; typecheck/build/tests are not yet verified for this fix.
