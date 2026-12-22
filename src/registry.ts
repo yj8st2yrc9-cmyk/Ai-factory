@@ -4,6 +4,7 @@ import { config } from "./config.js";
 import type { AgentId } from "./types.js";
 import { UniversalRegistry, type ProviderAdapter, type RegistryOperation } from "./universal-registry.js";
 import { OSINT_RESOURCE_CATALOG, toOsintRegistryDescriptor } from "./osint/catalog.js";
+import { CapabilityAttestationRegistry } from "./capability-attestation.js";
 
 export type BrainId = "meta" | "research" | "code" | "business" | "creative" | "data" | "automation" | "security" | "analyst";
 export interface BrainProfile { id: BrainId; name: string; mission: string; }
@@ -38,6 +39,8 @@ export function listAgentProfiles(): AgentProfile[] {
 }
 
 export const universalRegistry = new UniversalRegistry(config.zeroCostAgentIds);
+// No production capability is marked verified until a source-controlled local contract runner is registered.
+const capabilityAttestations = new CapabilityAttestationRegistry([]);
 
 // Dynamic adapters cannot authorize themselves. Operation grants come from this
 // operator-controlled environment policy; missing entries fail closed.
@@ -132,7 +135,7 @@ export function listUniversalRegistry() {
   return universalRegistry.list().map(entry => ({
     ...entry,
     declaredCapabilities: [...entry.capabilities],
-    verifiedCapabilities: [...(entry.verifiedCapabilities ?? [])],
+    verifiedCapabilities: capabilityAttestations.getVerifiedCapabilities(entry.id),
     grantedOperations: universalRegistry.grantedOperations(entry.id),
     supportedOperations: universalRegistry.supportedOperations(entry.id),
     runtimeStatus: universalRegistry.runtimeStatus(entry.id)
