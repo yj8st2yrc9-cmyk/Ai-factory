@@ -48,3 +48,13 @@ Build Effectory into a cloud-hosted, provider-neutral collaborative intelligence
 
 ## Definition of progress
 A valid collaborative run records the canonical brief, actual participants, excluded providers and reasons, independent outputs, peer reviews, cross-improvements, deterministic validation, Meta's recommendation or NO_DECISION, and provider usage/quota status. No stage may be reported as completed unless its underlying operation actually ran.
+
+
+## Bounded autonomous development runner
+- `npm run autonomous` runs the universal orchestrator in bounded development iterations using the real provider adapters already registered in the application.
+- Every iteration requires at least two configured, relevant model adapters explicitly listed in `EFFECTORY_ZERO_COST_AGENT_IDS`; all selected agents must complete generation, peer review, cross-improvement and post-improvement review before a patch is eligible.
+- Meta must recommend a validated artifact. A NO_DECISION, incomplete collaboration, quota failure or missing provider stops the run without applying a patch.
+- The runner accepts only small patches to approved source, test and documentation paths; it runs tests, typecheck and build before committing.
+- Commits are pushed only to `feature/universal-collaboration-architecture`; there is no merge, deployment, paid fallback or change to Streetize.
+- The GitHub Actions workflow is manual-dispatch only and has a 60-minute hard timeout with a configurable run budget up to 55 minutes. It may stop earlier when the backlog is empty, providers are unavailable, free quota is exhausted, validation fails or Meta returns NO_DECISION. It does not promise a minimum runtime.
+- GitHub Actions workflow dispatch requires the workflow to be available from the repository's default branch. This feature-branch implementation must be reviewed and explicitly merged before it can be launched through the Actions UI. Do not merge it automatically.

@@ -1,0 +1,75 @@
+name: Effectory Meta Brain — bounded autonomous collaboration
+
+on:
+  workflow_dispatch:
+    inputs:
+      max_minutes:
+        description: "Maximum run window (the worker may stop earlier if work or free quota is exhausted)"
+        required: true
+        default: "55"
+        type: choice
+        options:
+          - "15"
+          - "30"
+          - "45"
+          - "55"
+      max_iterations:
+        description: "Maximum validated backlog items"
+        required: true
+        default: "8"
+        type: choice
+        options:
+          - "2"
+          - "4"
+          - "6"
+          - "8"
+          - "10"
+          - "12"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: effectory-meta-brain-autonomous
+  cancel-in-progress: false
+
+jobs:
+  autonomous-collaboration:
+    if: ${{ github.ref == 'refs/heads/feature/universal-collaboration-architecture' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout authorized development branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/universal-collaboration-architecture
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build autonomous Meta Brain runner
+        run: npm run build
+
+      - name: Run bounded multi-agent development loop
+        env:
+          EFFECTORY_BASE_BRANCH: feature/universal-collaboration-architecture
+          EFFECTORY_AUTONOMY_MAX_MINUTES: ${{ inputs.max_minutes }}
+          EFFECTORY_AUTONOMY_MAX_ITERATIONS: ${{ inputs.max_iterations }}
+          EFFECTORY_ZERO_COST_AGENT_IDS: ${{ vars.EFFECTORY_ZERO_COST_AGENT_IDS }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL }}
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+          GROK_MODEL: ${{ vars.GROK_MODEL }}
+          XAI_BASE_URL: ${{ vars.XAI_BASE_URL }}
+        run: npm run autonomous

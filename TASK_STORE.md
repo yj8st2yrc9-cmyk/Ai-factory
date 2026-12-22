@@ -1,12 +1,18 @@
 # Effectory task history storage
 
-Effectory records a task event trail: canonical task brief, participant/tool selection, independent model outputs, tool outputs, peer reviews, cross-improvements and the final Meta decision.
+Effectory records a tamper-evident event trail for each task: canonical brief, participant/tool selection, independent model outputs, peer reviews, cross-improvements, validation and the Meta decision.
 
 ## Modes
 
 - Default: in-memory history. It is lost when the process restarts.
-- Opt-in file mode: set EFFECTORY_TASK_STORE_PATH to an absolute path on a private persistent volume. Events are appended as JSONL.
-- No task-history HTTP endpoint is exposed by this slice. The store is an internal service until authentication and access controls are implemented.
+- Opt-in file mode: set `EFFECTORY_TASK_STORE_PATH` to an absolute path on a private persistent volume. Events are appended as JSONL.
+- Authenticated HTTP access is available through the server's bearer-token-protected endpoints:
+  - `GET /api/tasks` returns task summaries.
+  - `GET /api/tasks/:taskId/events?limit=50` returns the most recent events for one task.
+  - The optional `limit` must be an integer from 1 to 200; the default is 50.
+  - Unknown task IDs return HTTP 404.
+  - Both endpoints set `Cache-Control: no-store`.
+  - If `EFFECTORY_API_TOKEN` is missing, protected endpoints fail closed with HTTP 503; an incorrect or missing bearer token receives HTTP 401.
 
 ## Integrity and privacy
 
@@ -14,9 +20,9 @@ Effectory records a task event trail: canonical task brief, participant/tool sel
 - This is tamper-evident, not a digital signature or protection against an attacker who can rewrite the entire file.
 - Secret-like field names and common API-key/Bearer patterns are redacted before persistence.
 - Files are created with owner-only permissions (0600); newly created directories request 0700.
-- The file is not encrypted. Protect the volume, backups and host access.
+- The JSONL file is not encrypted. Protect the volume, backups and host access.
 - Events are limited to 1 MB each.
-- The current JSONL adapter is intended for a single application writer. Multi-process coordination, retention/expiry, encryption-at-rest and authenticated history access are not implemented yet.
+- The JSONL adapter is intended for a single application writer. Multi-process coordination, retention/expiry, encryption-at-rest and external blob storage are not implemented.
 
 ## Configuration
 
