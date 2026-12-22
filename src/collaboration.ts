@@ -1,6 +1,8 @@
 import { config } from "./config.js";
 import { listAgentProfiles, listUniversalRegistry } from "./registry.js";
 import type { AgentId } from "./types.js";
+import { scoreCapabilityCandidate } from "./capability-scoring.js";
+import type { AgentPerformanceSummary } from "./performance-history.js";
 
 export type ParticipantDecision =
   | "selected" | "not_configured" | "blocked_cost_policy" | "not_relevant" | "not_requested"
@@ -17,6 +19,8 @@ export interface ParticipantRecord {
   verifiedMatchedCapabilities?: string[];
   declaredOnlyMatchedCapabilities?: string[];
   capabilityEvidence?: "verified" | "declared_only" | "reasoning_only" | "none";
+  performance?: AgentPerformanceSummary;
+  capabilityScore?: number | null;
   decision: ParticipantDecision;
   reason: string;
 }
@@ -46,11 +50,25 @@ function inferCapabilities(request: string): string[] {
 }
 
 /**
+ * Stable ordering: eligible participants first, then scored candidates by evidence score.
+ * Null scores remain eligible but never outrank a candidate with measured evidence.
+ */
+export function rankParticipantsByCapabilityScore(participants: ParticipantRecord[]): ParticipantRecord[] {
+  return [...participants].sort((a, b) => {
+    const aSelected = a.decision === "selected";
+    const bSelected = b.decision === "selected";
+    if (aSelected !== bSelected) return aSelected ? -1 : 1;
+    if (!aSelected) return 0;
+    return (b.capabilityScore ?? -1) - (a.capabilityScore ?? -1);
+  });
+}
+
+/**
  * Selects all configured and relevant model adapters using the universal registry
  * as the capability/operation/cost source of truth. Unknown availability is visible,
  * not misreported as confirmed healthy.
  */
-export function selectParticipants(request: string, requestedIds?: AgentId[]): {
+export function selectParticipants(request: string, requestedIds?: AgentId[], performanceByAgent: Record<string, AgentPerformanceSummary> = {}): {
   requiredCapabilities: string[];
   participants: ParticipantRecord[];
 } {
@@ -95,33 +113,54 @@ export function selectParticipants(request: string, requestedIds?: AgentId[]): {
       || !costEvidenceValid) {
       return { ...base, decision: "blocked_cost_policy" as const, reason: "Costo non verificato o evidenza non coerente con la policy zero-cost." };
     }
-    if (entry.availability === "unavailable") {
-      return { ...base, decision: "unavailable" as const, reason: "Il registry segnala il provider come non disponibile." };
+    const runtimeAvailability = entry.runtimeStatus?.availability ?? entry.availability;
+    if (runtimeAvailability === "unavailable") {
+      return { ...base, decision: "unavailable" as const, reason: "L'ultima evidenza runtime segnala il provider come non disponibile." };
     }
-    if (entry.availability === "quota_exhausted") {
-      return { ...base, decision: "quota_exhausted" as const, reason: "Il registry segnala la quota esaurita." };
+    if (runtimeAvailability === "quota_exhausted") {
+      return { ...base, decision: "quota_exhausted" as const, reason: "L'ultima evidenza runtime segnala la quota esaurita." };
     }
     const verifiedMatchedCapabilities = matchedCapabilities.filter(capability => entry.verifiedCapabilities.includes(capability));
     const declaredOnlyMatchedCapabilities = matchedCapabilities.filter(capability => !verifiedMatchedCapabilities.includes(capability));
     const capabilityEvidence = verifiedMatchedCapabilities.length > 0
       ? "verified" as const
       : matchedCapabilities.length > 0 ? "declared_only" as const : "reasoning_only" as const;
-    const availabilityNote = entry.availability === "unknown"
+    const availabilityNote = runtimeAvailability === "unknown"
       ? " Disponibilità runtime non verificata: sarà confermata soltanto dall'adapter durante il preflight o l'invocazione."
       : "";
+    const performance = performanceByAgent[profile.id];
+    const score = scoreCapabilityCandidate({
+      capabilityMatched: matchedCapabilities.length > 0,
+      capabilityVerified: verifiedMatchedCapabilities.length > 0,
+      ...(performance ? {
+        successRate: performance.successRate,
+        ...(performance.meanLatencyMs !== undefined ? { meanLatencyMs: performance.meanLatencyMs } : {})
+      } : {}),
+      ...(runtimeAvailability === "unknown" ? {} : { runtimeAvailable: runtimeAvailability === "available" }),
+      operatorGranted: entry.grantedOperations.includes("generate"),
+      costPolicyEligible: config.zeroCostAgentIds.includes(profile.id) && costEvidenceValid,
+      quotaAvailable: runtimeAvailability !== "quota_exhausted",
+      configured: profile.status === "configured" && entry.configured,
+      operationSupported: entry.supportedOperations.includes("generate")
+    });
+    const scoreNote = score.score === null ? "Punteggio non disponibile: evidenza insufficiente."
+      : " Punteggio evidenziale: " + score.score + "/100.";
     return {
       ...base,
       matchedCapabilities,
       verifiedMatchedCapabilities,
       declaredOnlyMatchedCapabilities,
       capabilityEvidence,
+      ...(performance ? { performance } : {}),
+      capabilityScore: score.score,
       decision: "selected" as const,
       reason: "Candidato per competenze dichiarate: " + (matchedCapabilities.length ? matchedCapabilities.join(", ") : "reasoning")
         + ". Evidenza capability: " + capabilityEvidence + "."
         + (declaredOnlyMatchedCapabilities.length ? " Da verificare: " + declaredOnlyMatchedCapabilities.join(", ") + "." : "")
+        + scoreNote
         + " Operazione generate autorizzata dal grant esplicito e dalla policy zero-cost." + availabilityNote
     };
   });
 
-  return { requiredCapabilities, participants };
+  return { requiredCapabilities, participants: rankParticipantsByCapabilityScore(participants) };
 }
