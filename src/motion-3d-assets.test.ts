@@ -17,6 +17,8 @@ test("3D asset workspace includes local GLTF loader and explicit file bounds", a
   assert.match(loader, /MAX_ASSET_MESHES = 1_000/);
   assert.match(loader, /MAX_ASSET_VERTICES = 2_000_000/);
   assert.match(loader, /ASSET_DUPLICATE_FILENAME/);
+  assert.match(loader, /"png", "jpg", "jpeg", "webp"/);
+  assert.doesNotMatch(loader, /"ktx2"/);
 });
 
 test("GLTF resource resolver blocks remote and unselected external resources", async () => {
