@@ -84,6 +84,7 @@ function orchestrationHarness(ids: string[], agents: Map<string, Agent>) {
       requiredCapabilities: ["reasoning", "coding"],
       participants: ids.map(agentId => ({
         agentId, provider: agentId, capabilities: ["reasoning", "coding"],
+        declaredCapabilities: ["reasoning", "coding"], verifiedCapabilities: [],
         matchedCapabilities: ["coding"], decision: "selected" as const,
         reason: "Test-only selected participant"
       }))
@@ -178,6 +179,7 @@ test("orchestrator returns generated outputs and reports event persistence failu
       requiredCapabilities: ["reasoning", "coding"],
       participants: [{
         agentId: "agent-one", provider: "agent-one", capabilities: ["reasoning", "coding"],
+        declaredCapabilities: ["reasoning", "coding"], verifiedCapabilities: [],
         matchedCapabilities: ["coding"], decision: "selected" as const,
         reason: "Test-only selected participant"
       }]
