@@ -27,7 +27,7 @@ Before writing motion code, read `docs/MOTION_DESIGN_TOOLKIT.md`. It maps the 14
 - Interactive 2D canvas, design surfaces and drag/transform: Konva from the isolated `motion-workspaces/2d` workspace.
 - Lightweight flat/vector GIF export: gifenc from `motion-workspaces/2d`; enforce the workspace frame, dimension and output-size limits. Prefer another encoder for photographic/video GIFs.
 - Interactive 2D canvas/editor: Konva; use Two.js when renderer portability matters.
-- Rich 3D browser scene: Three.js from the isolated `motion-workspaces/3d` workspace; evaluate LUME separately before adding its current alpha package to the runtime.
+- Rich 3D browser scene and local GLB/GLTF product preview: Three.js from `motion-workspaces/3d`. Import one model plus explicitly selected local companion assets only; respect file/mesh/vertex bounds. Material controls edit the preview, not the source file. LUME remains deferred pending compatibility validation.
 - TypeScript vector explainers and timeline-based motion graphics: Motion Canvas workspace at `motion-workspaces/motion-canvas`; render through its editor Video Settings until a tested headless bridge exists.
 - React-based programmatic video: Remotion + Remotion skills.
 - Mathematical/scientific animation: Manim.
