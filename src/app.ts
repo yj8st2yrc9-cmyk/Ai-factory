@@ -3,6 +3,7 @@ import { config } from "./config.js";
 import { checkApiAuthorization } from "./auth.js";
 import { orchestrate } from "./orchestrator.js";
 import { brains, listAgentProfiles, listUniversalRegistry } from "./registry.js";
+import { listBrainDefinitions, listSpecialistRoles, planBrainAssignments } from "./brain-system.js";
 import { planTask } from "./planner.js";
 import { getTaskStore, type TaskStore } from "./task-store.js";
 import type { ChatRequest } from "./types.js";
@@ -167,7 +168,19 @@ export function createApp(dependencies: AppDependencies = {}) {
   });
 
   app.get("/api/agents", async () => ({ agents: listAgentProfiles() }));
-  app.get("/api/brains", async () => ({ brains }));
+  app.get("/api/brains", async () => ({ brains, definitions: listBrainDefinitions() }));
+  app.get("/api/specialists", async (request, reply) => {
+    const brain = typeof (request.query as { brain?: unknown }).brain === "string" ? (request.query as { brain: string }).brain : undefined;
+    if (brain && !["research","code","business","creative","data","automation","security","analyst"].includes(brain)) {
+      return reply.code(400).send({ error: "unknown brain id" });
+    }
+    return { total: listSpecialistRoles(brain as import("./registry.js").BrainId | undefined).length, roles: listSpecialistRoles(brain as import("./registry.js").BrainId | undefined) };
+  });
+  app.post<{ Body: { message: string } }>("/api/brain-plan", { preHandler: requireApiToken }, async (request, reply) => {
+    if (!request.body || typeof request.body.message !== "string" || !request.body.message.trim()) return reply.code(400).send({ error: "message is required" });
+    if (request.body.message.length > 30000) return reply.code(413).send({ error: "message is too long (max 30000 characters)" });
+    return { mode: "plan_only", note: "Piano di instradamento; non avvia agenti o strumenti catalog-only.", assignments: planBrainAssignments(request.body.message) };
+  });
   app.get("/api/registry", async () => ({
     policy: "zero_cost_only_no_paid_fallback",
     note: "Configured status does not prove availability, remaining quota, provider pricing, data region or retention. Unknown values remain explicit.",
