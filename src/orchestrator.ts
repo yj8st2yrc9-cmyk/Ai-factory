@@ -277,7 +277,7 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
     ...item.peerUnsupportedClaims.map(signal => "- " + item.agent + " / " + signal.reviewer + " flagged an unsupported claim: " + signal.claim),
     ...item.peerCriticalFindings.map(signal => "- " + item.agent + " / " + signal.reviewer + " critical finding: " + signal.finding)
   ]).join("\n") || "Nessun rilievo strutturato ricevuto; gli output grezzi delle review restano nella cronologia del task.";
-  const finalAnswer = answer + "\n\n## Fonti e riferimenti\\n" + evidenceSummary + "\n\n## Peer review e dissensi\\n" + peerReviewSummary + "\n\n## Integrità degli artefatti\\n" + validationSummary + "\n\n## Tool providers\\n" + toolSummary;
+  const finalAnswer = answer + "\n\n## Fonti e riferimenti\n" + evidenceSummary + "\n\n## Peer review e dissensi\\n" + peerReviewSummary + "\n\n## Integrità degli artefatti\\n" + validationSummary + "\n\n## Tool providers\\n" + toolSummary;
 
   return {
     taskId: canonicalBrief.taskId,
@@ -293,6 +293,7 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
     finalReviews: finalReviewResults.filter((item): item is AgentResult => item !== null),
     improvements: improvementResults.filter((item): item is { result: AgentResult; parentId: string | undefined } => item !== null).map(item => item.result),
     artifacts,
+    artifactEvidence,
     artifactValidation,
     metaDecision,
     metaStatus: chosen ? "evidence_gated_recommendation" : "no_decision"
