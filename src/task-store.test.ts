@@ -26,8 +26,8 @@ test("JSONL store survives restart and verifies its append-only hash chain", asy
   const path = join(directory, "history.jsonl");
   try {
     const first = new JsonlTaskStore(path);
-    await first.appendEvent({ taskId: "task-b", type: "task_created", payload: { objective: "Build a dashboard" } });
     await Promise.all([
+      first.appendEvent({ taskId: "task-b", type: "task_created", payload: { objective: "Build a dashboard" } }),
       first.appendEvent({ taskId: "task-b", type: "participant_selection", payload: { agents: ["gemini"] } }),
       first.appendEvent({ taskId: "task-b", type: "tool_selection", payload: { tools: [] } })
     ]);
