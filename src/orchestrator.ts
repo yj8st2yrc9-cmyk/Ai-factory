@@ -12,6 +12,7 @@ import { getTaskStore, type TaskEventInput, type TaskStore } from "./task-store.
 import { selectValidArtifacts, validateArtifactSet } from "./validation.js";
 import { verifyEvidenceReferences } from "./evidence.js";
 import { collectAgentPerformanceHistory } from "./performance-history.js";
+import { saveTaskCheckpoint, type TaskCheckpoint } from "./task-continuity.js";
 
 export async function runOne(id: AgentId, prompt: string, phase: NonNullable<AgentResult["phase"]>, agentOverride?: Agent, timeoutMs = config.timeoutMs): Promise<AgentResult> {
   const agent = agentOverride ?? getAgent(id);
@@ -117,6 +118,22 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
 
   const canonicalBrief = createCanonicalTaskBrief(message);
   const persistenceErrors: string[] = [];
+  let checkpointRevision = 0;
+  const checkpoint = async (input: Pick<TaskCheckpoint, "currentStep" | "completedSteps" | "pendingSteps" | "nextAction" | "status"> & Partial<TaskCheckpoint>): Promise<void> => {
+    const next: TaskCheckpoint = {
+      schemaVersion: 1, taskId: canonicalBrief.taskId, revision: ++checkpointRevision,
+      objective: canonicalBrief.objective, acceptanceCriteria: [...canonicalBrief.acceptanceCriteria],
+      currentStep: input.currentStep, completedSteps: [...input.completedSteps], pendingSteps: [...input.pendingSteps],
+      decisions: input.decisions ?? [], assumptions: input.assumptions ?? [], artifacts: input.artifacts ?? [],
+      changedFiles: input.changedFiles ?? [], tests: input.tests ?? [], openRisks: input.openRisks ?? [],
+      permissions: ["orchestrator-selected providers only", "zero-cost policy required", "no automatic spend"],
+      budget: { mode: "zero_cost", maxSpend: 0, currency: "EUR", spent: 0 },
+      providerState: { workerId: "effectory-meta", provider: "Effectory", model: "multi-agent-orchestrator", status: "available" },
+      status: input.status, nextAction: input.nextAction, updatedAt: new Date().toISOString()
+    };
+    try { await saveTaskCheckpoint(taskStore, next); }
+    catch (error) { persistenceErrors.push("checkpoint_saved: " + (error instanceof Error ? error.message : "Unknown checkpoint error").slice(0, 500)); }
+  };
   const recordEvent = async (event: TaskEventInput): Promise<void> => {
     try {
       await taskStore.appendEvent(event);
@@ -127,6 +144,9 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
   };
   try {
     await recordEvent({ taskId: canonicalBrief.taskId, type: "task_created", payload: { brief: canonicalBrief } });
+    await checkpoint({ currentStep: "generation", completedSteps: [],
+      pendingSteps: ["generation", "peer_review", "cross_improvement", "post_improvement_review", "meta_decision"],
+      nextAction: "Start independent generation with eligible providers.", status: "in_progress" });
   await recordEvent({ taskId: canonicalBrief.taskId, type: "participant_selection", payload: {
     requiredCapabilities: selection.requiredCapabilities,
     participants,
@@ -176,6 +196,14 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
   const originalArtifacts = proposals.map(proposal => createArtifact(proposal, "generation"));
   const originalByAgent = new Map(originalArtifacts.map(artifact => [artifact.agent, artifact]));
   await recordEvent({ taskId: canonicalBrief.taskId, type: "generation_results_recorded", payload: { results, toolResults, originalArtifacts } });
+  await checkpoint({ currentStep: "peer_review", completedSteps: ["generation"],
+    pendingSteps: ["peer_review", "cross_improvement", "post_improvement_review", "meta_decision"],
+    artifacts: originalArtifacts.map(item => ({ name: item.id, uri: "effectory://artifact/" + item.id })),
+    decisions: results.filter(item => item.status !== "ok").map(item => ({
+      decision: "Provider attempt did not produce an artifact: " + item.agent,
+      rationale: item.error ?? item.status, evidence: [item.status]
+    })),
+    nextAction: "Review independent generation artifacts and preserve all provider outputs.", status: "in_progress" });
 
   // Phase 2: reciprocal peer review begins only after all independent proposals finish.
   const reviewResults = await Promise.all(proposals.map(reviewer => {
@@ -335,6 +363,10 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
     ...item.peerCriticalFindings.map(signal => "- " + item.agent + " / " + signal.reviewer + " critical finding: " + signal.finding)
   ]).join("\n") || "Nessun rilievo strutturato ricevuto; gli output grezzi delle review restano nella cronologia del task.";
   const finalAnswer = answer + "\n\n## Fonti e riferimenti\n" + evidenceSummary + "\n\n## Peer review e dissensi\n" + peerReviewSummary + "\n\n## Integrità degli artefatti\n" + validationSummary + "\n\n## Tool providers\n" + toolSummary;
+  await checkpoint({ currentStep: "completed",
+    completedSteps: ["generation", "peer_review", "cross_improvement", "post_improvement_review", "meta_decision"],
+    pendingSteps: [], artifacts: artifacts.map(item => ({ name: item.id, uri: "effectory://artifact/" + item.id })),
+    nextAction: "Task completed; inspect final artifacts and evidence.", status: "completed" });
   await recordEvent({
     taskId: canonicalBrief.taskId,
     type: "task_completed",
