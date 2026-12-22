@@ -18,6 +18,7 @@ export interface RemotionCommand {
   cwd: string;
   outputPath: string;
   propsPath: string;
+  artifactId: string;
 }
 
 export function buildRemotionCommand(job: MotionRenderJob, options: Pick<RemotionRenderOptions, "workspaceDirectory" | "outputDirectory">): RemotionCommand {
@@ -46,7 +47,8 @@ export function buildRemotionCommand(job: MotionRenderJob, options: Pick<Remotio
     args,
     cwd: workspace,
     outputPath,
-    propsPath
+    propsPath,
+    artifactId
   };
 }
 
@@ -114,7 +116,7 @@ export async function renderRemotionJob(job: MotionRenderJob, options: RemotionR
     throw new Error("REMOTION_OUTPUT_SIZE_INVALID");
   }
   return {
-    artifactId: `remotion-${job.jobId.replace(/[^a-zA-Z0-9-]/g, "")}`,
+    artifactId: command.artifactId,
     outputFormat: job.outputFormat,
     bytes: file.size,
     mimeType: job.outputFormat === "mp4" ? "video/mp4" : "video/webm",
