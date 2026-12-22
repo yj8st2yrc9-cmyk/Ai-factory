@@ -171,4 +171,5 @@ test("a candidate cannot be recommended when no acceptance criteria were supplie
   assert.equal(decision.status, "no_valid_candidate");
   assert.equal(decision.recommendedArtifactId, undefined);
   assert.equal(decision.assessments[0].accepted, false);
+  assert.match(decision.assessments[0].limitations.join(" "), /No explicit acceptance criteria|Nessun criterio di accettazione/i);
 });
