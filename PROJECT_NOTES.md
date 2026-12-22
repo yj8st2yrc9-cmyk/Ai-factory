@@ -304,3 +304,19 @@ Owner supplied a collection described as “7 free repos from the team behind Cl
 - No installation, clone, runtime connection, GitHub Action activation, API call, paid spend or deployment is implied by these notes.
 - Detailed decision matrix and phased sequence: `docs/AGENT_TOOLKIT_INTEGRATION_PLAN.md`.
 
+
+
+## Universal toolkit symbiosis matrix — 2026-12-22
+
+- Saved the full compatibility and collaboration architecture in `docs/UNIVERSAL_TOOL_COMPATIBILITY_MATRIX.md`.
+- Saved the machine-readable 27-component catalog, integration lanes, collaboration protocol and concurrency policy in `integrations/tool-compatibility-matrix.json`.
+- The 27 entries are the original 20-tool collection plus the 7 Anthropic/MCP references. They are catalog entries, not 27 live agents.
+- The system design uses Meta Brain + Universal Registry + Agent Gateway + Policy Broker + dependency-aware Scheduler + immutable Artifact Store + Event Bus + Peer Review/Cross-Improvement + Validation + Audit.
+- All relevant eligible participants may work concurrently on independent tasks. They first produce independent artifacts, then review each other, then improve within bounded rounds. Shared mutable resources are locked or serialized.
+- Browser tools are alternatives, not a simultaneous bundle: choose browser-use, Chrome MCP or Nanobrowser after testing. UI-TARS is a specialist desktop agent.
+- Claude Agent SDK TypeScript is the first Anthropic runtime candidate for the Node.js core; Python SDK is a specialist sidecar if needed. PAL MCP is optional, not the Meta Brain itself.
+- InvokeAI is the initial image candidate; Stable Diffusion WebUI is an alternative. Krita is desktop-only. NarratoAI must be compared with the existing Remotion/Motion Canvas pipeline before selection.
+- Screenpipe is excluded by default. Letta and Langfuse remain optional services pending privacy, retention, cost and deployment review.
+- Parallel work: independent research, model proposals, reviews, isolated code modules, CI jobs and bounded GPU jobs. Serialize same-file/branch edits, DB migrations, same-account writes, shared browser sessions and release/deploy operations.
+- Workflow: PLAN -> PREFLIGHT -> PARALLEL_GENERATE -> SEAL_ARTIFACTS -> PEER_REVIEW -> CROSS_IMPROVE -> VALIDATE -> META_DECIDE -> REMEMBER -> SHIP_GATE.
+- Current status: architecture and machine-readable matrix saved; no new third-party tool installed, connected, credentialed or deployed. No VPS/GPU worker/E2B/Letta/Langfuse instance provisioned.
