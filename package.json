@@ -15,7 +15,10 @@
     "motion:remotion:install": "npm install --prefix motion-workspaces/remotion",
     "motion:canvas:install": "npm install --prefix motion-workspaces/motion-canvas",
     "motion:canvas:studio": "npm run studio --prefix motion-workspaces/motion-canvas",
-    "motion:canvas:build": "npm run build --prefix motion-workspaces/motion-canvas"
+    "motion:canvas:build": "npm run build --prefix motion-workspaces/motion-canvas",
+    "motion:2d:install": "npm install --prefix motion-workspaces/2d",
+    "motion:2d:studio": "npm run dev --prefix motion-workspaces/2d",
+    "motion:2d:build": "npm run build --prefix motion-workspaces/2d"
   },
   "engines": {
     "node": ">=22"
