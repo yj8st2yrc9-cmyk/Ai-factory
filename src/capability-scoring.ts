@@ -51,13 +51,17 @@ export function scoreCapabilityCandidate(evidence: CapabilityScoreEvidence): Cap
 
   const values = [verifiedCapability, historicalSuccess, latency, runtime]
     .filter((value): value is number => value !== null);
-  const maxAvailable = (evidence.capabilityVerified ? 40 : 0)
+  const hasOperationalEvidence = historicalSuccess !== null || latency !== null || runtime !== null;
+  // When operational evidence exists, keep the verification weight in the
+  // denominator even for an unverified match: declared capability is not
+  // equivalent to a verified contract. Missing history/runtime stays omitted.
+  const maxAvailable = (evidence.capabilityVerified || hasOperationalEvidence ? 40 : 0)
     + (historicalSuccess === null ? 0 : 30)
     + (latency === null ? 0 : 15)
     + (runtime === null ? 0 : 10);
   const rawScore = values.reduce((sum, value) => sum + value, 0);
-  // Normalize only over evidence that exists. A new adapter is not penalized
-  // merely because it has no task history or latency measurements.
+  // A verified new adapter can rank on its contract alone. An unverified
+  // adapter with no operational evidence remains unscored (null).
   const score = maxAvailable > 0 ? Math.round(rawScore / maxAvailable * 100) : null;
 
   const evidenceUsed = [
