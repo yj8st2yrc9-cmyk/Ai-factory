@@ -209,7 +209,7 @@ export function createApp(dependencies: AppDependencies = {}) {
   app.post<{ Params: { taskId: string }; Body: { toWorker: string; reason: HandoffResult["reason"] } }>(
     "/api/tasks/:taskId/handoff", { preHandler: requireApiToken }, async (request, reply) => {
       const allowedReasons = ["quota_exhausted", "rate_limited", "context_limit", "unavailable", "manual"];
-      if (!request.body || typeof request.body.toWorker !== "string" ||
+      if (!request.body || typeof request.body.toWorker !== "string" || !request.body.toWorker.trim() ||
           !allowedReasons.includes(request.body.reason)) {
         return reply.code(400).send({ error: "toWorker and a supported handoff reason are required" });
       }
