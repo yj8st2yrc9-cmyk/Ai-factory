@@ -8,6 +8,7 @@ export type TaskEventType =
   | "tool_selection"
   | "independent_generation_completed"
   | "peer_reviews_completed"
+  | "post_improvement_reviews_completed"
   | "cross_improvement_completed"
   | "meta_decision_completed"
   | "validation_completed"
