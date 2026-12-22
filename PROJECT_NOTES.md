@@ -102,3 +102,11 @@ The 11 external repositories requested for review are tracked in `integrations/e
 - Built-in provider grants remain explicit in source code. This is an application-level operator policy, not provider identity verification.
 - Regression coverage rejects a dynamic adapter that self-declares `generate` without an operator grant.
 - Keep the capability-attestation workflow (MB-12) separate: operation authorization does not prove capability quality.
+
+
+### MB-12 — capability attestation boundary
+- Capability declarations remain claims supplied by adapters; they are not verified capabilities.
+- The attestation store accepts only source-approved local contract-test identifiers for each capability. Provider self-reports, arbitrary test IDs and unknown capabilities are rejected.
+- Passing local contract tests create time-bounded system attestations. Failed tests invalidate current evidence; explicit operator revocation is recorded in an audit log.
+- This verifies a bounded local adapter contract only. It does not prove provider identity, model quality, factual reliability, or external service availability.
+- No external provider calls, paid APIs, credentials or quota are used by the tests.
