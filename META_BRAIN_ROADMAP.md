@@ -1,0 +1,87 @@
+# Effectory Meta Brain — staged completion roadmap
+
+This roadmap prioritizes completing the universal Meta Brain before implementing domain products such as Wall Street. Financial-market code currently present is isolated scaffolding and is not the active development priority.
+
+## Definition of done
+
+The Meta Brain is considered ready for its first dependable release only when it can:
+- Turn a user request into a structured, versioned task brief.
+- Discover every registered agent/tool and accurately describe actual capabilities, availability, cost, quota, policy and transport.
+- Select all relevant eligible participants and log every inclusion/exclusion reason.
+- Run independent generation concurrently, then peer review, then cross-improvement.
+- Preserve immutable artifacts, provenance, disagreements and task history.
+- Make an evidence-aware decision against explicit acceptance criteria; choose NO DECISION when evidence is insufficient.
+- Run deterministic validation and expose its results.
+- Enforce zero-cost/no-paid-fallback policy, least privilege and human approval for sensitive actions.
+- Explain exactly which agents/tools really participated and which did not.
+
+## Stages
+
+### Stage 1 — Canonical task contract (in progress / first implementation added)
+- Versioned task ID and timestamp.
+- Objective and verbatim user request.
+- Explicit context, constraints, deliverables and acceptance criteria.
+- Risk classification, zero-cost policy, BOTH output mode and META decision mode.
+- Identical canonical brief delivered to each agent during independent generation.
+- Tests for deterministic construction, risk classification, preservation and input limits.
+
+**Exit gate:** CI typecheck, build and task-contract tests pass.
+
+### Stage 2 — Evidence-aware Meta decision
+- Replace keyword-only quality ranking with structured candidate assessments.
+- Evaluate each candidate against the task's acceptance criteria.
+- Separate factual claims, evidence, assumptions, uncertainty, risks and proposed actions.
+- Penalize unsupported claims and fabricated tool/test assertions.
+- Preserve dissent and valid alternatives.
+- Add a minimum acceptance threshold and an explicit NO_DECISION outcome.
+
+**Exit gate:** adversarial tests prove that a polished but unsupported answer cannot automatically outrank a verifiable answer.
+
+### Stage 3 — Universal agent and tool registry
+- Normalize model agents, tool providers and human-facing resources as distinct types.
+- Provider adapters declare capabilities, supported operations, transport, availability, quotas, cost, policy, data region and retention.
+- Preflight every candidate before invocation.
+- Never treat a UI label, API key, or website as proof of executable capability.
+- Support registry growth without hard-coded provider-specific orchestration.
+
+**Exit gate:** contract tests for configured, unavailable, quota-exhausted, unsupported, policy-blocked and zero-cost-ineligible providers.
+
+### Stage 4 — Durable shared workspace and task history
+- Persist task briefs, agent participation, outputs, reviews, revisions and decisions.
+- Immutable artifacts with hashes, parent lineage, timestamps and provenance.
+- Safe retention controls and local/private-by-default storage.
+- Resume interrupted tasks without duplicating paid or quota-consuming calls.
+
+**Exit gate:** restart/recovery, integrity, access-control and retention tests pass.
+
+### Stage 5 — Validation and risk control
+- Deterministic validation adapters for tests, builds, schemas, sources and policy.
+- Risk classification and approval gates for irreversible, financial, privacy-sensitive or external actions.
+- Least privilege, isolated execution, bounded timeouts and payload limits.
+- Full audit trail, kill switch and explicit failure states.
+
+**Exit gate:** unsafe or unvalidated actions are blocked by tests, not merely discouraged in prompts.
+
+### Stage 6 — Multi-modal and specialist tool hub
+- Add image, video, audio, web research, coding, data and domain-specific tools through the same provider-neutral contract.
+- Verify tool access and supported operations at runtime.
+- Keep provider-specific SDKs behind adapters; do not make the Meta Brain dependent on one vendor.
+
+**Exit gate:** tool adapters pass the same contract, provenance and safety tests as model agents.
+
+### Stage 7 — Operational readiness
+- Observability, metrics, tracing, usage accounting and cost/quota reporting.
+- Load tests with 10, 20, 50+ agents.
+- Failure injection, retry budgets and concurrency limits.
+- Documentation, setup validation and reproducible deployment.
+- Human review before any production deployment.
+
+**Exit gate:** full CI, security review, quota/cost checks and documented operational runbook.
+
+## Current development boundary
+
+- Work on `feature/universal-collaboration-architecture` only.
+- No merge to `main`, production deployment, or changes to Streetize without separate explicit approval.
+- No paid APIs or hidden fallback.
+- Do not implement the Wall Street product until the Meta Brain core has passed its relevant exit gates.
+- Existing financial files are isolated design/paper-ledger scaffolding; they do not enable real trading.
