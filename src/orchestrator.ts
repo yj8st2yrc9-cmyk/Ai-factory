@@ -164,7 +164,31 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
   const improvedArtifacts = improvements.map(result =>
     createArtifact(result, "improvement", parentByAgent.get(result.agent))
   );
+
+  // Phase 4: independent verification of improved proposals by other agents.
+  const finalReviewResults = await Promise.all(proposals.map(reviewer => {
+    const others = improvedArtifacts.filter(artifact => artifact.agent !== reviewer.agent);
+    if (!others.length) return Promise.resolve(null);
+    const finalReviewBrief = [
+      "EFFECTORY POST-IMPROVEMENT VERIFICATION",
+      "Review only the improved artifacts listed below. Do not review your own work.",
+      "Check whether prior weaknesses were resolved, whether new regressions appeared, and whether acceptance criteria are met.",
+      "Do not use majority voting. Distinguish evidence from opinion and flag unresolved factual claims.",
+      "Return ONLY valid JSON with this shape: {\"reviews\":[{\"targetArtifactId\":\"exact ID supplied below\",\"criterionAssessments\":[{\"criterion\":\"criterion text\",\"status\":\"met|partial|not_met\",\"reason\":\"brief reason\"}],\"unsupportedClaims\":[\"specific claim\"],\"criticalFindings\":[\"specific issue\"],\"confidence\":0.0}]}. Do not invent artifact IDs.",
+      "ACCEPTANCE CRITERIA:\n" + canonicalBrief.acceptanceCriteria.map((item, index) => (index + 1) + ". " + item).join("\n"),
+      "ORIGINAL USER REQUEST:\n" + message,
+      ...others.map(artifact => "TARGET ARTIFACT ID: " + artifact.id + "\nIMPROVED PROPOSAL FROM " + artifact.agent + ":\n" + artifact.content)
+    ].join("\n\n---\n\n");
+    return runOne(reviewer.agent, finalReviewBrief, "review");
+  }));
+  const finalReviews = successful(finalReviewResults.filter((item): item is AgentResult => item !== null));
+  const finalStructuredPeerReviews = finalReviews.flatMap(review =>
+    parsePeerReviewResult(review.agent, review.content, improvedArtifacts.map(item => item.id))
+  );
+  const allStructuredPeerReviews = [...structuredPeerReviews, ...finalStructuredPeerReviews];
+
   await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "cross_improvement_completed", payload: { improvements, artifacts: [...originalArtifacts, ...improvedArtifacts] } });
+  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "post_improvement_reviews_completed", payload: { finalReviews, finalStructuredPeerReviews } });
 
   const artifacts = [...originalArtifacts, ...improvedArtifacts];
   const artifactValidation = validateArtifactSet(artifacts);
@@ -173,7 +197,7 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
   const metaDecision = decideMeta(validArtifacts, {
     originalRequest: canonicalBrief.originalRequest,
     acceptanceCriteria: canonicalBrief.acceptanceCriteria,
-    peerReviews: structuredPeerReviews
+    peerReviews: allStructuredPeerReviews
   });
   const chosen = validArtifacts.find(artifact => artifact.id === metaDecision.recommendedArtifactId);
   await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "meta_decision_completed", payload: { metaDecision, artifacts, artifactValidation } });
@@ -225,7 +249,8 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
     toolResults,
     results,
     reviews: reviewResults.filter((item): item is AgentResult => item !== null),
-    structuredPeerReviews,
+    structuredPeerReviews: allStructuredPeerReviews,
+    finalReviews: finalReviewResults.filter((item): item is AgentResult => item !== null),
     improvements: improvementResults.filter((item): item is { result: AgentResult; parentId: string | undefined } => item !== null).map(item => item.result),
     artifacts,
     artifactValidation,
