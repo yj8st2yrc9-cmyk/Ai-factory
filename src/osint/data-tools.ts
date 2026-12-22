@@ -110,7 +110,7 @@ export function toDataToolRegistryDescriptor(tool: DataToolReference): RegistryD
   return {
     id: "data-" + tool.id, name: tool.name, kind: "human_resource",
     capabilities: ["osint-research", "data-intelligence", tool.category], transport: "human_ui",
-    costStatus: "unknown", costEvidence: "unknown", configured: true, enabled: true,
+    costStatus: "unknown", costEvidence: "unknown", configured: false, enabled: false,
     availability: "unknown", sideEffectClass: "read_only",
     dataRegion: "Provider-dependent; not verified.", retention: "Provider-dependent; not verified.",
     policyNotes: [
