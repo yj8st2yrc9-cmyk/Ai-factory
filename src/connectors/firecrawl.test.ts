@@ -82,3 +82,22 @@ test("missing credentials and provider failures fail closed", async () => {
     taskId: "contract-test", prompt: "search", context: { operation: "search", query: "test" }
   }), /unsuccessful response/);
 });
+\n\ntest("keyless mode is opt-in and omits the Authorization header", async () => {
+  let headers: Headers | undefined;
+  const adapter = createFirecrawlAdapter({
+    allowKeyless: true,
+    zeroCostAttested: true,
+    fetcher: async (_input, init) => {
+      headers = new Headers(init?.headers);
+      return new Response(JSON.stringify({ success: true, data: [] }), { status: 200 });
+    }
+  });
+  assert.equal(adapter.descriptor.configured, true);
+  assert.equal(adapter.descriptor.costStatus, "operator_attested_zero_cost");
+  await adapter.invokeTool!({
+    taskId: "keyless-contract",
+    prompt: "search",
+    context: { operation: "search", query: "keyless docs" }
+  });
+  assert.equal(headers?.has("authorization"), false);
+});
