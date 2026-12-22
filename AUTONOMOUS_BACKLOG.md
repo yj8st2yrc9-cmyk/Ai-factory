@@ -89,3 +89,9 @@ Each item must pass independent multi-agent generation, peer review, cross-impro
 - Updated Firecrawl's search/scrape local contracts to bind specifically to `firecrawl`; added unit and production-registry regression coverage for cross-adapter borrowing.
 - This closes an identity-scope weakness in the earlier generic contract map. No network calls, provider credentials, or paid API usage were introduced.
 - CI has not yet returned a workflow run for the latest code revisions queried; this change remains unverified by CI until a run is observed.
+
+## MB-14 — Capability evidence-aware participant routing (2026-12-22)
+- Participant selection now returns explicit capability evidence tiers: `verified`, `declared_only`, `reasoning_only`, or `none`.
+- It separately reports verified matches and declared-only matches. A participant may remain a candidate based on declared capabilities for model-agent orchestration, but the result and reason no longer blur that into verified competence.
+- This is a transparency/routing-evidence improvement, not a claim that local contracts prove model quality or task success. Existing zero-cost, configured, operation-grant and runtime gates remain in force.
+- CI for this exact revision has not yet been observed; do not mark the item verified until typecheck, build and the complete test suite run.
