@@ -122,3 +122,12 @@ export function validateArtifactSet(artifacts: ArtifactRecord[]): ArtifactSetVal
   const valid = results.filter(result => result.passed).length;
   return { passed: valid === artifacts.length, total: artifacts.length, valid, invalid: artifacts.length - valid, results };
 }
+
+
+/** Selects only artifacts whose matching positional validation result passed. */
+export function selectValidArtifacts<T extends ArtifactRecord>(
+  artifacts: T[],
+  validation: ArtifactSetValidation
+): T[] {
+  return artifacts.filter((_artifact, index) => validation.results[index]?.passed === true);
+}
