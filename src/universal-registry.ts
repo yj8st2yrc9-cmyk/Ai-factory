@@ -13,6 +13,10 @@ export interface RegistryDescriptor {
   configured: boolean; enabled: boolean; availability: Availability;
   /** Registry-derived adapter presence; never a claim of provider-side or cryptographic identity. */
   identityStatus?: AdapterIdentityStatus;
+  /** Capabilities declared by the adapter; not independently verified. */
+  verifiedCapabilities?: string[];
+  /** Operator-granted operations. Missing grants fail closed. */
+  operationGrants?: RegistryOperation[];
   sideEffectClass: "read_only" | "creative_generation" | "reversible_write" | "irreversible_write" | "financial" | "unknown";
   dataRegion: string; retention: string; policyNotes: string[];
 }
@@ -36,7 +40,7 @@ export interface ProviderAdapter {
   invokeTool?: (input: AdapterInput) => Promise<AdapterOutput>;
   reportUsage?: () => Promise<UsageReport>;
 }
-export type RegistryDecision = "selected" | "not_configured" | "disabled" | "not_relevant" | "unsupported_operation" | "blocked_cost_policy" | "not_executable_resource" | "availability_unknown" | "unavailable" | "quota_exhausted" | "approval_required";
+export type RegistryDecision = "selected" | "not_configured" | "disabled" | "not_relevant" | "unsupported_operation" | "blocked_cost_policy" | "not_executable_resource" | "availability_unknown" | "unavailable" | "quota_exhausted" | "approval_required" | "blocked_operation_policy";
 export interface RegistrySelection { id: string; kind: RegistryKind; decision: RegistryDecision; reason: string; }
 
 const ZERO_COST = new Set<CostStatus>(["free_verified", "operator_attested_zero_cost"]);
@@ -45,6 +49,8 @@ function cloneDescriptor(descriptor: RegistryDescriptor): RegistryDescriptor {
   return {
     ...descriptor,
     capabilities: [...descriptor.capabilities],
+    verifiedCapabilities: [...(descriptor.verifiedCapabilities ?? [])],
+    operationGrants: [...(descriptor.operationGrants ?? [])],
     policyNotes: [...descriptor.policyNotes]
   };
 }
@@ -76,6 +82,10 @@ export class UniversalRegistry {
     if (d.kind !== "human_resource" && d.transport === "human_ui") throw new Error("Human UI resources cannot be registered as executable providers");
     // Snapshot the descriptor and adapter methods at registration time. Callers may
     // retain and mutate their input objects; that must never rewrite registry policy.
+    const operationGrants = [...new Set(d.operationGrants ?? [])];
+    if (operationGrants.some(operation => !operationAvailable(adapter, operation))) {
+      throw new Error("Operation grants must match implemented adapter methods");
+    }
     const identityStatus: AdapterIdentityStatus = d.kind === "human_resource"
       ? "catalog_only"
       : (adapter.generate || adapter.review || adapter.improve || adapter.invokeTool)
@@ -84,6 +94,10 @@ export class UniversalRegistry {
     const storedDescriptor = Object.freeze({
       ...d,
       identityStatus,
+      // Capability verification is intentionally empty until a separate,
+      // trusted attestation workflow exists. Adapter claims remain declared only.
+      verifiedCapabilities: Object.freeze([]),
+      operationGrants: Object.freeze(operationGrants),
       capabilities: Object.freeze([...d.capabilities]),
       policyNotes: Object.freeze([...d.policyNotes])
     }) as unknown as RegistryDescriptor;
@@ -98,6 +112,9 @@ export class UniversalRegistry {
   }
   list(): RegistryDescriptor[] {
     return [...this.adapters.values()].map(adapter => cloneDescriptor(adapter.descriptor));
+  }
+  grantedOperations(id: string): RegistryOperation[] {
+    return [...(this.adapters.get(id)?.descriptor.operationGrants ?? [])];
   }
   supportedOperations(id: string): RegistryOperation[] {
     const adapter = this.adapters.get(id);
@@ -141,6 +158,9 @@ export class UniversalRegistry {
       if (!SUPPORTED_TRANSPORTS.has(d.transport)) return { ...base, decision: "unsupported_operation", reason: "Trasporto non supportato per esecuzione." };
       if (input.capabilities.some(cap => !d.capabilities.includes(cap))) return { ...base, decision: "not_relevant", reason: "Manca almeno una capability richiesta." };
       if (!operationAvailable(adapter, input.operation)) return { ...base, decision: "unsupported_operation", reason: "L'adapter non implementa l'operazione richiesta." };
+      if (!(d.operationGrants ?? []).includes(input.operation)) {
+        return { ...base, decision: "blocked_operation_policy", reason: "Operazione implementata ma non autorizzata da un grant esplicito." };
+      }
       if (!this.isZeroCostAuthorized(d)) {
         return { ...base, decision: "blocked_cost_policy", reason: "Provider non presente nella allowlist zero-cost oppure evidenza del costo non valida." };
       }
