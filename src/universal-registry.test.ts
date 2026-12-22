@@ -103,7 +103,7 @@ test("provider-neutral model adapters join orchestration while tools stay separa
   assert.equal(listAgentProfiles().some(profile => profile.id === "test-dynamic-model"), true);
   assert.equal(getAgent("test-dynamic-model")?.label, "Test Dynamic Model");
   const selection = selectParticipants("Build code", ["test-dynamic-model"]);
-  assert.equal(selection.participants[0].decision, "selected");
+  assert.equal(selection.participants.find(item => item.agentId === "test-dynamic-model")?.decision, "selected");
   const modelEntry = listUniversalRegistry().find(entry => entry.id === "test-dynamic-model");
   assert.deepEqual(modelEntry?.supportedOperations, ["generate"]);
 
