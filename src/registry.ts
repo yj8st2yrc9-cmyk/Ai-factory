@@ -6,7 +6,7 @@ import { UniversalRegistry, type ProviderAdapter, type RegistryOperation } from 
 import { OSINT_RESOURCE_CATALOG, toOsintRegistryDescriptor } from "./osint/catalog.js";
 import { CapabilityAttestationRegistry } from "./capability-attestation.js";
 import { listChatGptIntegrationCatalog, listIntegrationsForBrain } from "./chatgpt-integration-catalog.js";
-import type { ChatGptIntegrationCatalogEntry } from "./chatgpt-integration-catalog.js";\nimport { createFirecrawlAdapter } from "./connectors/firecrawl.js";
+import type { ChatGptIntegrationCatalogEntry } from "./chatgpt-integration-catalog.js";\nimport { createFirecrawlAdapter } from "./connectors/firecrawl.js";\nimport { deriveIntegrationLifecycleState } from "./integration-lifecycle.js";
 
 export type BrainId = "meta" | "research" | "code" | "business" | "creative" | "data" | "automation" | "security" | "analyst";
 export interface BrainProfile { id: BrainId; name: string; mission: string; }
@@ -153,4 +153,20 @@ export function listMetaBrainIntegrations(): ChatGptIntegrationCatalogEntry[] {
 /** Suggested integrations for a brain; results remain catalog-only until separately adapted and authorized. */
 export function listMetaBrainIntegrationsFor(brain: BrainId): ChatGptIntegrationCatalogEntry[] {
   return listIntegrationsForBrain(brain);
+}
+\n\n/** Full lifecycle view; no single field implies that a connector is safe or ready to execute. */
+export function listMetaBrainIntegrationStates() {
+  const runtimeEntries = listUniversalRegistry();
+  return listChatGptIntegrationCatalog().map(item => {
+    const runtime = runtimeEntries.find(entry => entry.id === item.id);
+    return deriveIntegrationLifecycleState({
+      id: item.id,
+      discoverySource: item.discoverySource,
+      discoveryStatus: item.discoveryStatus,
+      adapterIdentityStatus: runtime?.identityStatus,
+      grantedOperations: runtime?.grantedOperations,
+      verifiedCapabilities: runtime?.verifiedCapabilities,
+      runtimeAvailability: runtime?.runtimeStatus.availability
+    });
+  });
 }
