@@ -9,6 +9,7 @@ import { listUniversalRegistry, universalRegistry } from "./registry.js";
 import { discoverToolRequirements } from "./tool-discovery.js";
 import type { RegistryDecision } from "./universal-registry.js";
 import { getTaskStore } from "./task-store.js";
+import { validateArtifactSet } from "./validation.js";
 
 async function runOne(id: AgentId, prompt: string, phase: AgentResult["phase"]): Promise<AgentResult> {
   const agent = getAgent(id);
@@ -161,12 +162,15 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
   await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "cross_improvement_completed", payload: { improvements, artifacts: [...originalArtifacts, ...improvedArtifacts] } });
 
   const artifacts = [...originalArtifacts, ...improvedArtifacts];
-  const metaDecision = decideMeta(artifacts, {
+  const artifactValidation = validateArtifactSet(artifacts);
+  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "validation_completed", payload: artifactValidation });
+  const validArtifacts = artifacts.filter(artifact => artifactValidation.results.find(result => result.artifactId === artifact.id)?.passed);
+  const metaDecision = decideMeta(validArtifacts, {
     originalRequest: canonicalBrief.originalRequest,
     acceptanceCriteria: canonicalBrief.acceptanceCriteria
   });
-  const chosen = artifacts.find(artifact => artifact.id === metaDecision.recommendedArtifactId);
-  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "meta_decision_completed", payload: { metaDecision, artifacts } });
+  const chosen = validArtifacts.find(artifact => artifact.id === metaDecision.recommendedArtifactId);
+  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "meta_decision_completed", payload: { metaDecision, artifacts, artifactValidation } });
   const alternatives = metaDecision.alternatives
     .map(id => artifacts.find(artifact => artifact.id === id))
     .filter((artifact): artifact is NonNullable<typeof artifact> => Boolean(artifact));
@@ -214,6 +218,7 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
     reviews: reviewResults.filter((item): item is AgentResult => item !== null),
     improvements: improvementResults.filter((item): item is { result: AgentResult; parentId: string | undefined } => item !== null).map(item => item.result),
     artifacts,
+    artifactValidation,
     metaDecision,
     metaStatus: chosen ? "evidence_gated_recommendation" : "no_decision"
   };
