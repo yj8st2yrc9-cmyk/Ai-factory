@@ -103,8 +103,9 @@ Each item must pass independent multi-agent generation, peer review, cross-impro
 - Added `src/performance-history.ts`: derives per-agent attempts, success rate, and mean latency from recorded generation outcomes only. Participant selection events, peer reviews and improvement results are not counted as generation performance.
 - History inspection is bounded to the latest 100 task summaries per selection. Each task contributes at most one result per agent; only successful generation durations contribute to mean latency.
 - The orchestrator now loads history before participant selection and passes it into the capability scorer. Selected participants are stably ranked by evidence score; candidates with no score remain eligible under existing authorization/cost gates but rank below candidates with measured evidence.
-- Participant records expose the measured sample, score and evidence tier. Latest runtime preflight availability is used for runtime gating and scoring.
-- History source is identified as durable JSONL only when the configured store is a `JsonlTaskStore`; in-memory/custom stores are not represented as durable.
+- Participant records expose the measured sample, score and evidence tier. Latest timestamped runtime preflight availability is used for runtime gating and scoring; without a timestamp, descriptor availability is the fallback.
+- Historical success/latency affects ranking only after at least three observed generation attempts for that agent. Smaller samples remain visible but are excluded from performance scoring.
+- The orchestrator reports whether history came from durable JSONL or process-memory/custom storage, plus the number of tasks and agents analyzed. No storage is silently made durable: JSONL remains opt-in.
 - No provider API calls, network calls to model providers, new credentials, paid usage, deployment or publication were introduced.
-- CI #407 passed Typecheck, Build and complete Tests for the scoring-normalization correction before this integration. The historical-routing integration is a new revision and still requires its own CI run.
-- Remaining: verify this integration in CI; then consider a confidence/minimum-sample policy before using small sample sizes for material routing decisions.
+- CI #407 passed the scoring-normalization correction. CI #418 (`51075432930`) passed Typecheck, Build and complete Tests for the first integrated history-routing revision before this minimum-sample/reporting refinement.
+- Remaining: verify this refinement in CI; review performance metrics after real task volume accumulates.
