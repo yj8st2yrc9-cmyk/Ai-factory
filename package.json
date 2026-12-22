@@ -9,7 +9,7 @@
     "start": "node dist/server.js",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "tsx --test src/motion-jobs.test.ts src/capability-scoring.test.ts src/performance-history.test.ts src/collaboration.test.ts src/auth.test.ts src/connectors/firecrawl.test.ts src/integration-lifecycle.test.ts src/chatgpt-integration-catalog.test.ts src/meta-decision.test.ts src/evidence.test.ts src/task-contract.test.ts src/universal-registry.test.ts src/capability-attestation.test.ts src/registry-attestation.test.ts src/tool-discovery.test.ts src/task-store.test.ts src/validation.test.ts src/finance/paper-ledger.test.ts src/server.test.ts src/orchestrator.test.ts",
+    "test": "tsx --test src/motion-jobs.test.ts src/motion-worker.test.ts src/capability-scoring.test.ts src/performance-history.test.ts src/collaboration.test.ts src/auth.test.ts src/connectors/firecrawl.test.ts src/integration-lifecycle.test.ts src/chatgpt-integration-catalog.test.ts src/meta-decision.test.ts src/evidence.test.ts src/task-contract.test.ts src/universal-registry.test.ts src/capability-attestation.test.ts src/registry-attestation.test.ts src/tool-discovery.test.ts src/task-store.test.ts src/validation.test.ts src/finance/paper-ledger.test.ts src/server.test.ts src/orchestrator.test.ts",
     "autonomous": "node dist/autonomous-runner.js",
     "motion:worker": "node dist/motion-worker-cli.js"
   },
