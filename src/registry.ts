@@ -157,6 +157,12 @@ for (const resource of OSINT_RESOURCE_CATALOG) {
   universalRegistry.register({ descriptor: toOsintRegistryDescriptor(resource) });
 }
 
+// Data intelligence tools are catalog-only human resources until a dedicated,
+// reviewed adapter is implemented. Registry presence does not imply execution.
+for (const tool of DATA_INTELLIGENCE_CATALOG) {
+  universalRegistry.register({ descriptor: toDataToolRegistryDescriptor(tool) });
+}
+
 export function registerAgentProfile(profile: Omit<AgentProfile, "status">): void {
   if (profiles.some(item => item.id === profile.id)) throw new Error("Duplicate agent profile: " + profile.id);
   profiles.push({ ...profile, capabilities: [...profile.capabilities] });
