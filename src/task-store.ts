@@ -129,7 +129,7 @@ abstract class BaseTaskStore implements TaskStore {
       createdAt: items[0].occurredAt,
       updatedAt: items[items.length - 1].occurredAt,
       lastEventType: items[items.length - 1].type
-    })).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    })).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.taskId.localeCompare(b.taskId));
   }
 
   protected load(records: TaskEventRecord[]): void {
