@@ -240,3 +240,13 @@ Each item must pass independent multi-agent generation, peer review, cross-impro
 - Added create/approve/revoke audit events and defensive copies. Added tests for expiry, scope escape, method denial, consent boundaries and revocation.
 - This is currently an in-memory prototype only: no authenticated HTTP endpoints, durable storage, scheduler or live collection adapters. It does not execute scans or contact sources.
 - Verified CI #533 (`51096711828`) for commit `370ed9d5f26063f74463b74e9090b4012f2cb5b4`: Typecheck, Build and complete standard Tests passed, including case/scope approval and revocation tests. This is a local in-memory prototype; it does not verify live OSINT collection.\n- Remaining: typecheck/build/tests; then durable case history and authenticated API, followed by one passive source adapter behind existing permission and cost gates.
+
+
+## MB-26 — Authenticated OSINT case API (2026-12-22)
+
+- Added authenticated, no-store routes: `GET /api/osint/catalog`, `GET /api/osint/cases`, `POST /api/osint/cases`, `GET /api/osint/cases/:caseId`, `POST /approve`, `POST /revoke` and `POST /collection-check`.
+- API exposes the 13-resource reference catalog, creates draft cases, requires explicit approval before a positive collection preflight, enforces allowed method/domain scope, and immediately blocks revoked/expired cases.
+- Collection-check is a permission preflight only; it does not invoke tools or collect data.
+- Audit currently identifies the shared authenticated API token, not an individual operator. Case storage remains in-memory and is lost on restart; durable integrity-protected storage is still required.
+- Added Fastify injection tests for authentication, no-store, catalog, case lifecycle, in/out-of-scope checks and revocation.
+- Remaining: typecheck/build/tests; durable case/audit persistence and per-operator identity; then a single passive source connector with strict permissions/cost gates.
