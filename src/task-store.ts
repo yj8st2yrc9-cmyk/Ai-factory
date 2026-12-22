@@ -25,7 +25,11 @@ export type TaskEventType =
   | "worker_lease_completed"
   | "worker_lease_failed"
   | "worker_retry_scheduled"
-  | "worker_dead_letter";
+  | "worker_dead_letter"
+  | "agent_execution_started"
+  | "agent_provider_attempt"
+  | "agent_output_recorded"
+  | "agent_execution_blocked";
 
 export interface TaskEventInput {
   taskId: string;
