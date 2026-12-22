@@ -188,9 +188,10 @@ export class UniversalRegistry {
       }
       const approvalRequired = d.sideEffectClass === "unknown" || d.sideEffectClass === "reversible_write" || d.sideEffectClass === "irreversible_write" || d.sideEffectClass === "financial" || ((input.risk === "high" || input.risk === "critical") && d.sideEffectClass !== "read_only");
       if (approvalRequired && !input.approvalGranted) return { ...base, decision: "approval_required", reason: "L'operazione richiede un'approvazione esplicita non ancora registrata." };
-      if (d.availability === "unavailable") return { ...base, decision: "unavailable", reason: "Provider dichiarato non disponibile." };
-      if (d.availability === "quota_exhausted") return { ...base, decision: "quota_exhausted", reason: "Quota del provider esaurita." };
-      if (d.availability === "unknown") return { ...base, decision: "availability_unknown", reason: "Configurato e compatibile, ma disponibilità non ancora verificata." };
+      const runtimeAvailability = this.runtimeAvailability.get(d.id)?.availability ?? d.availability;
+      if (runtimeAvailability === "unavailable") return { ...base, decision: "unavailable", reason: "Provider non disponibile secondo l'ultima evidenza runtime." };
+      if (runtimeAvailability === "quota_exhausted") return { ...base, decision: "quota_exhausted", reason: "Quota del provider esaurita secondo l'ultima evidenza runtime." };
+      if (runtimeAvailability === "unknown") return { ...base, decision: "availability_unknown", reason: "Configurato e compatibile, ma disponibilità non ancora verificata." };
       return { ...base, decision: "selected", reason: "Configurato, operativo, pertinente e compatibile con la policy dei costi." };
     });
   }
