@@ -438,3 +438,14 @@ Important limits:
 - DeepSeek is an intended provider for Effectory and must remain in the provider roadmap/catalog.
 - DeepSeek is not confirmed as connected or callable in the current runtime. Do not label it active until an adapter is registered, credentials are configured outside chat, operation grants and cost policy are explicit, and a safe contract test succeeds.
 - Provider status vocabulary remains: catalogued, adapter registered, operator authorized, contract verified, runtime available. These states must not be conflated.
+
+
+## Meta Brain Gateway integration (23 Dec 2026)
+
+- `src/app.ts` injects an `AgentGateway` into `orchestrate` for `/api/chat`.
+- All four model-agent phases in `src/orchestrator.ts` route through Gateway when injected; direct `runOne` remains as the test/compatibility path when no Gateway is supplied.
+- Each participant call is hard-scoped to `allowedProviderIds: [id]` so fallback cannot silently replace the selected agent identity. Cross-provider substitution is intentionally not enabled; a future role-to-provider mapping must be explicit and auditable.
+- Gateway calls inherit `config.timeoutMs` and an AbortSignal; timeout returns `timed_out`.
+- Added an orchestrator test asserting Gateway generation, participant allowlist and recorded output.
+- Commits: `70476b0`, `35aade0`, `ed9a8a0`, `f5ca4bb`, `916ca35`, `50c0a1c`, `66685b5`, `5ce2804`.
+- CI runs/status were not returned by the GitHub workflow lookup for these commits at time of note; do not mark this integration CI-verified.
