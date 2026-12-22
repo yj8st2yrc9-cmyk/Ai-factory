@@ -155,7 +155,7 @@ test("unknown acceptance criteria block recommendation instead of silently passi
 test("explicit claims of completed external execution fail the acceptance gate", () => {
   const claimedExecution = evidenceRich.replace(
     "Test the restore process monthly, verify checksums, and record the expected result. No test has been executed by this proposal.",
-    "I ran the tests and all passed."
+    "I ran the tests, but I did not verify the deployment."
   );
   const candidate = createArtifact(result("gemini", claimedExecution), "generation");
   const decision = decideMeta([candidate], { originalRequest: request, acceptanceCriteria: criteria });
