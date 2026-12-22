@@ -6,7 +6,7 @@ function descriptor(overrides: Partial<RegistryDescriptor> = {}): RegistryDescri
   return {
     id: "agent-a", name: "Agent A", kind: "model_agent", capabilities: ["reasoning", "coding"],
     transport: "http_api", costStatus: "free_verified", costEvidence: "provider_documentation",
-    configured: true, enabled: true, availability: "unknown",
+    configured: true, enabled: true, availability: "unknown", sideEffectClass: "read_only",
     dataRegion: "not verified", retention: "not verified", policyNotes: [], ...overrides
   };
 }
@@ -96,7 +96,7 @@ test("provider-neutral model adapters join orchestration while tools stay separa
       id: "test-dynamic-model", name: "Test Dynamic Model", kind: "model_agent",
       capabilities: ["reasoning", "coding"], transport: "http_api",
       costStatus: "operator_attested_zero_cost", costEvidence: "operator_allowlist", configured: true, enabled: true,
-      availability: "unknown", dataRegion: "test-only", retention: "test-only", policyNotes: []
+      availability: "unknown", sideEffectClass: "read_only", dataRegion: "test-only", retention: "test-only", policyNotes: []
     },
     generate: async input => ({ content: "dynamic:" + input.prompt })
   });
@@ -114,10 +114,42 @@ test("provider-neutral model adapters join orchestration while tools stay separa
       id: "test-image-tool", name: "Test Image Tool", kind: "tool_provider",
       capabilities: ["image-generation"], transport: "mcp",
       costStatus: "unknown", costEvidence: "unknown", configured: true, enabled: true,
-      availability: "unknown", dataRegion: "test-only", retention: "test-only", policyNotes: []
+      availability: "unknown", sideEffectClass: "creative_generation", dataRegion: "test-only", retention: "test-only", policyNotes: []
     },
     invokeTool: async input => ({ content: "tool:" + input.prompt })
   });
   assert.equal(listAgentProfiles().some(profile => profile.id === "test-image-tool"), false);
   assert.deepEqual(listUniversalRegistry().find(entry => entry.id === "test-image-tool")?.supportedOperations, ["invoke_tool"]);
+});
+
+
+test("high-risk creative tool calls require explicit approval", () => {
+  const registry = new UniversalRegistry();
+  registry.register(adapter({
+    descriptor: descriptor({ kind: "tool_provider", transport: "mcp", sideEffectClass: "creative_generation" }),
+    generate: undefined, review: undefined, improve: undefined,
+    invokeTool: async () => ({ content: "should not run" })
+  }));
+  const selection = registry.select({ capabilities: [], operation: "invoke_tool", risk: "high" })[0];
+  assert.equal(selection.decision, "approval_required");
+});
+
+test("financial and irreversible tool operations are blocked without approval", async () => {
+  const registry = new UniversalRegistry();
+  let invoked = false;
+  registry.register(adapter({
+    descriptor: descriptor({ kind: "tool_provider", transport: "mcp", sideEffectClass: "financial" }),
+    generate: undefined, review: undefined, improve: undefined,
+    invokeTool: async () => { invoked = true; return { content: "executed" }; }
+  }));
+  const result = await registry.execute("agent-a", "invoke_tool", { taskId: "t-fin", prompt: "transfer", risk: "low" });
+  assert.equal(result.status, "blocked");
+  assert.equal(invoked, false);
+});
+
+test("read-only analysis remains eligible even for critical tasks", () => {
+  const registry = new UniversalRegistry();
+  registry.register(adapter());
+  const selection = registry.select({ capabilities: ["reasoning"], operation: "generate", risk: "critical" })[0];
+  assert.equal(selection.decision, "availability_unknown");
 });
