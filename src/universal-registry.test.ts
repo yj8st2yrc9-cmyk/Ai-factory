@@ -291,3 +291,13 @@ test("direct preflight does not call availability checks for a non-allowlisted p
   assert.equal(result.status, "blocked_cost_policy");
   assert.equal(checked, false);
 });
+
+test("OSINT directory is exposed as a non-executable human resource", async () => {
+  const { listUniversalRegistry } = await import("./registry.js");
+  const resource = listUniversalRegistry().find(entry => entry.id === "jivoi-awesome-osint");
+  assert.ok(resource);
+  assert.equal(resource?.kind, "human_resource");
+  assert.deepEqual(resource?.supportedOperations, []);
+  assert.ok(resource?.policyNotes.some(note => note.includes("https://github.com/jivoi/awesome-osint")));
+  assert.ok(resource?.policyNotes.some(note => note.includes("not an installable package")));
+});
