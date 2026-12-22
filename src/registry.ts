@@ -1,25 +1,14 @@
 import { agents } from "./providers.js";
+import { config } from "./config.js";
 import type { AgentId } from "./types.js";
+import { UniversalRegistry, type ProviderAdapter } from "./universal-registry.js";
 
-export type BrainId =
-  | "meta" | "research" | "code" | "business" | "creative"
-  | "data" | "automation" | "security" | "analyst";
-
-export interface BrainProfile {
-  id: BrainId;
-  name: string;
-  mission: string;
-}
-
+export type BrainId = "meta" | "research" | "code" | "business" | "creative" | "data" | "automation" | "security" | "analyst";
+export interface BrainProfile { id: BrainId; name: string; mission: string; }
 export interface AgentProfile {
-  id: AgentId;
-  provider: string;
-  brain: Exclude<BrainId, "meta">;
-  role: string;
-  capabilities: string[];
-  status: "configured" | "not_configured";
+  id: AgentId; provider: string; brain: Exclude<BrainId, "meta">; role: string;
+  capabilities: string[]; status: "configured" | "not_configured";
 }
-
 export const brains: BrainProfile[] = [
   { id: "meta", name: "Meta Brain", mission: "Pianifica, coordina, assegna e sintetizza il lavoro degli altri cervelli." },
   { id: "research", name: "Research Brain", mission: "Ricerca web, social, documentazione, fonti e trend." },
@@ -31,20 +20,62 @@ export const brains: BrainProfile[] = [
   { id: "security", name: "Security Brain", mission: "Permessi, segreti, protezione e valutazione dei rischi." },
   { id: "analyst", name: "Analyst Brain", mission: "Verifica, confronto delle risposte, test e controllo qualità." }
 ];
-
-// Capabilities describe supported task classes, not exclusive job titles.
-// Every callable model can reason; provider-specific modalities remain explicit.
 const profiles: Omit<AgentProfile, "status">[] = [
-  { id: "openai", provider: "OpenAI", brain: "analyst", role: "General-purpose reasoning model", capabilities: ["reasoning", "analysis", "coding", "review", "planning", "synthesis", "creative", "business", "data", "automation", "security"] },
-  { id: "claude", provider: "Anthropic", brain: "code", role: "General-purpose reasoning and software model", capabilities: ["reasoning", "analysis", "coding", "review", "documentation", "creative", "business", "data", "automation", "security"] },
-  { id: "gemini", provider: "Google", brain: "research", role: "General-purpose and multimodal reasoning model", capabilities: ["reasoning", "analysis", "coding", "review", "research", "multimodal", "creative", "business", "data", "automation", "security"] },
-  { id: "grok", provider: "xAI", brain: "research", role: "General-purpose reasoning and research model", capabilities: ["reasoning", "analysis", "coding", "review", "research", "trend-analysis", "creative", "business", "data", "automation", "security"] },
-  { id: "muse", provider: "Muse", brain: "creative", role: "Creative provider adapter (pending integration)", capabilities: ["creative", "design"] }
+  { id: "openai", provider: "OpenAI", brain: "analyst", role: "General-purpose reasoning model", capabilities: ["reasoning","analysis","coding","review","planning","synthesis","creative","business","data","automation","security"] },
+  { id: "claude", provider: "Anthropic", brain: "code", role: "General-purpose reasoning and software model", capabilities: ["reasoning","analysis","coding","review","documentation","creative","business","data","automation","security"] },
+  { id: "gemini", provider: "Google", brain: "research", role: "General-purpose and multimodal reasoning model", capabilities: ["reasoning","analysis","coding","review","research","multimodal","creative","business","data","automation","security"] },
+  { id: "grok", provider: "xAI", brain: "research", role: "General-purpose reasoning and research model", capabilities: ["reasoning","analysis","coding","review","research","trend-analysis","creative","business","data","automation","security"] },
+  { id: "muse", provider: "Muse", brain: "creative", role: "Creative provider adapter (pending integration)", capabilities: ["creative","design"] }
 ];
 
 export function listAgentProfiles(): AgentProfile[] {
   return profiles.map(profile => ({
     ...profile,
-    status: agents.find(agent => agent.id === profile.id)?.isConfigured() ? "configured" : "not_configured"
+    status: agents.find(agent => agent.id === profile.id)?.isConfigured() && profile.id !== "muse" ? "configured" : "not_configured"
+  }));
+}
+
+export const universalRegistry = new UniversalRegistry();
+
+for (const profile of profiles) {
+  const agent = agents.find(item => item.id === profile.id);
+  const executableAdapterExists = Boolean(agent && profile.id !== "muse");
+  const allowlisted = config.zeroCostAgentIds.includes(profile.id);
+  const configured = Boolean(agent?.isConfigured() && executableAdapterExists);
+  const invoke = executableAdapterExists && agent
+    ? async (input: { prompt: string; signal?: AbortSignal }) => ({ content: await agent.run(input.prompt, input.signal) })
+    : undefined;
+  const adapter: ProviderAdapter = {
+    descriptor: {
+      id: profile.id,
+      name: profile.provider,
+      kind: "model_agent",
+      capabilities: [...profile.capabilities],
+      transport: executableAdapterExists ? "http_api" : "none",
+      costStatus: allowlisted ? "operator_attested_zero_cost" : "unknown",
+      costEvidence: allowlisted ? "operator_allowlist" : "unknown",
+      configured,
+      enabled: true,
+      availability: "unknown",
+      dataRegion: "Provider-dependent; not verified by Effectory.",
+      retention: "Provider-specific; not verified by Effectory.",
+      policyNotes: [
+        "API-key presence does not prove runtime availability or quota.",
+        allowlisted ? "Zero-cost status is an operator attestation, not provider-verified pricing." : "Blocked by default until explicitly allowlisted."
+      ]
+    },
+    ...(invoke ? { generate: invoke, review: invoke, improve: invoke } : {})
+  };
+  universalRegistry.register(adapter);
+}
+
+export function registerUniversalAdapter(adapter: ProviderAdapter): void {
+  universalRegistry.register(adapter);
+}
+
+export function listUniversalRegistry() {
+  return universalRegistry.list().map(entry => ({
+    ...entry,
+    supportedOperations: universalRegistry.supportedOperations(entry.id)
   }));
 }
