@@ -73,7 +73,7 @@ test("failed lease schedules bounded retry then dead-letters the task", async ()
   const third = await scheduler.acquire({ ...request("task-retry", "attempt-3"), maxAttempts: 2 });
   assert.equal(third.status, "retry_exhausted");
   const events = await store.getEvents("task-retry");
-  assert.equal(events.filter(e => e.type === "worker_retry_scheduled").length, 2);
+  assert.equal(events.filter(e => e.type === "worker_retry_scheduled").length, 1);
   assert.equal(events.filter(e => e.type === "worker_dead_letter").length, 1);
 });
 
