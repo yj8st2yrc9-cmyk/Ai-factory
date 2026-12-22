@@ -89,6 +89,15 @@ The first dependable Meta Brain release must:
 - Retention, recovery, security review, documentation and reproducible deployment.
 - Human review before production deployment.
 
+## Parked visual feature — 3D cartoon Cashflow animation
+
+After the Meta Brain core exit gates are passed, add a visual experience to the future Wall Street module:
+- A polished 3D cartoon animation that makes cash flow visibly appear and move through a simple financial world.
+- Animate money entering and leaving: income streams, expenses, assets, liabilities and the resulting net cash flow.
+- Use clear animated objects, arrows, labels and transitions so the user can understand positive and negative cash flow at a glance.
+- Keep it educational and interactive; do not imply that the animation predicts returns or executes financial operations.
+- This is a parked design requirement, not current implementation scope. Meta Brain completion remains the priority.
+
 ## Current development boundary
 
 - Work only on feature/universal-collaboration-architecture.
