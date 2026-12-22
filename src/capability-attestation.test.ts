@@ -4,6 +4,7 @@ import { CapabilityAttestationRegistry } from "./capability-attestation.js";
 
 test("only source-controlled contract runners can create attestations", async () => {
   const store = new CapabilityAttestationRegistry([{
+    agentId: "agent-a",
     capability: "coding", testId: "adapter.coding.contract",
     run: () => "local://coding-contract/pass"
   }]);
@@ -16,7 +17,7 @@ test("only source-controlled contract runners can create attestations", async ()
 test("a passing approved local runner creates a time-bounded attestation", async () => {
   let clock = new Date("2026-12-22T00:00:00.000Z");
   const store = new CapabilityAttestationRegistry(
-    [{ capability: "coding", testId: "adapter.coding.contract", run: agentId => "local://contracts/" + agentId + "/coding" }],
+    [{ agentId: "agent-a", capability: "coding", testId: "adapter.coding.contract", run: agentId => "local://contracts/" + agentId + "/coding" }],
     60_000,
     () => clock
   );
@@ -34,6 +35,7 @@ test("a passing approved local runner creates a time-bounded attestation", async
 test("a failed approved runner revokes a previously active attestation", async () => {
   let shouldFail = false;
   const store = new CapabilityAttestationRegistry([{
+    agentId: "agent-a",
     capability: "coding", testId: "contract",
     run: () => { if (shouldFail) throw new Error("local contract mismatch"); return "local://run/pass"; }
   }]);
@@ -47,6 +49,7 @@ test("a failed approved runner revokes a previously active attestation", async (
 
 test("operator revocation is auditable and returned records are defensive copies", async () => {
   const store = new CapabilityAttestationRegistry([{
+    agentId: "agent-a",
     capability: "research", testId: "contract", run: () => "local://research/pass"
   }]);
   await store.runApprovedContractTest("agent-a", "research", "contract");
@@ -60,10 +63,27 @@ test("operator revocation is auditable and returned records are defensive copies
 });
 
 test("unknown contracts, empty evidence and invalid TTL are rejected or fail closed", async () => {
-  assert.throws(() => new CapabilityAttestationRegistry([{ capability: "coding", testId: "", run: () => "x" }]), /unique non-empty/i);
+  assert.throws(() => new CapabilityAttestationRegistry([{ agentId: "agent-a", capability: "coding", testId: "", run: () => "x" }]), /unique non-empty/i);
   assert.throws(() => new CapabilityAttestationRegistry([], 0), /TTL/i);
-  const store = new CapabilityAttestationRegistry([{ capability: "coding", testId: "contract", run: () => "" }]);
+  const store = new CapabilityAttestationRegistry([{ agentId: "agent-a", capability: "coding", testId: "contract", run: () => "" }]);
   assert.equal(await store.runApprovedContractTest("agent-a", "coding", "contract"), null);
   await assert.rejects(store.runApprovedContractTest("", "coding", "contract"), /required/i);
   assert.deepEqual(store.getVerifiedCapabilities("agent-a"), []);
+});
+
+test("an approved contract cannot attest a different adapter identity", async () => {
+  const store = new CapabilityAttestationRegistry([{
+    agentId: "firecrawl",
+    capability: "web-search",
+    testId: "firecrawl.search.input-contract.v1",
+    run: () => "local://contracts/firecrawl/web-search/input-v1"
+  }]);
+  await assert.rejects(
+    store.runApprovedContractTest("grok", "web-search", "firecrawl.search.input-contract.v1"),
+    /not approved/i
+  );
+  assert.deepEqual(store.getVerifiedCapabilities("grok"), []);
+  assert.deepEqual(store.getVerifiedCapabilities("firecrawl"), []);
+  const attestation = await store.runApprovedContractTest("firecrawl", "web-search", "firecrawl.search.input-contract.v1");
+  assert.equal(attestation?.agentId, "firecrawl");
 });
