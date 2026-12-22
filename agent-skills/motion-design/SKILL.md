@@ -26,7 +26,7 @@ Before writing motion code, read `docs/MOTION_DESIGN_TOOLKIT.md`. It maps the 14
 - General web timeline/SVG/Canvas animation: Anime.js (alternative, not an automatic extra dependency).
 - Interactive 2D canvas/editor: Konva; use Two.js when renderer portability matters.
 - Rich 3D browser scene: LUME.
-- TypeScript explainer video: Motion Canvas.
+- TypeScript vector explainers and timeline-based motion graphics: Motion Canvas workspace at `motion-workspaces/motion-canvas`; render through its editor Video Settings until a tested headless bridge exists.
 - React-based programmatic video: Remotion + Remotion skills.
 - Mathematical/scientific animation: Manim.
 - GIF encoding from rendered frames: gifenc.
