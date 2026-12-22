@@ -4,12 +4,15 @@ import type { AgentId } from "./types.js";
 
 export type ParticipantDecision =
   | "selected" | "not_configured" | "blocked_cost_policy" | "not_relevant" | "not_requested"
-  | "unsupported_operation" | "unavailable" | "quota_exhausted";
+  | "unsupported_operation" | "blocked_operation_policy" | "unavailable" | "quota_exhausted";
 
 export interface ParticipantRecord {
   agentId: AgentId;
   provider: string;
+  /** Backward-compatible alias for declared capabilities. */
   capabilities: string[];
+  declaredCapabilities: string[];
+  verifiedCapabilities: string[];
   matchedCapabilities: string[];
   decision: ParticipantDecision;
   reason: string;
@@ -54,7 +57,14 @@ export function selectParticipants(request: string, requestedIds?: AgentId[]): {
   const registry = new Map(listUniversalRegistry().map(entry => [entry.id, entry]));
 
   const participants = profiles.map(profile => {
-    const base = { agentId: profile.id, provider: profile.provider, capabilities: profile.capabilities, matchedCapabilities: [] as string[] };
+    const base = {
+      agentId: profile.id,
+      provider: profile.provider,
+      capabilities: profile.capabilities,
+      declaredCapabilities: entry?.declaredCapabilities ?? profile.capabilities,
+      verifiedCapabilities: entry?.verifiedCapabilities ?? [],
+      matchedCapabilities: [] as string[]
+    };
     if (requested && !requested.has(profile.id)) {
       return { ...base, decision: "not_requested" as const, reason: "Escluso perché non presente nella selezione esplicita." };
     }
@@ -64,6 +74,9 @@ export function selectParticipants(request: string, requestedIds?: AgentId[]): {
     }
     if (!entry.supportedOperations.includes("generate")) {
       return { ...base, decision: "unsupported_operation" as const, reason: "L'adapter non implementa generate." };
+    }
+    if (!entry.grantedOperations?.includes("generate")) {
+      return { ...base, decision: "blocked_operation_policy" as const, reason: "generate è implementata ma non dispone di un grant operativo esplicito." };
     }
     const taskCapabilities = requiredCapabilities.filter(capability => capability !== "reasoning");
     const matchedCapabilities = taskCapabilities.filter(capability => entry.capabilities.includes(capability));
@@ -89,7 +102,7 @@ export function selectParticipants(request: string, requestedIds?: AgentId[]): {
       ...base,
       matchedCapabilities,
       decision: "selected" as const,
-      reason: "Contributo pertinente su: " + (matchedCapabilities.length ? matchedCapabilities.join(", ") : "reasoning") + ". Autorizzato dalla policy zero-cost." + availabilityNote
+      reason: "Candidato per competenze dichiarate: " + (matchedCapabilities.length ? matchedCapabilities.join(", ") : "reasoning") + ". Nessuna competenza specialistica è attestata come verificata. Operazione generate autorizzata dal grant esplicito e dalla policy zero-cost." + availabilityNote
     };
   });
 
