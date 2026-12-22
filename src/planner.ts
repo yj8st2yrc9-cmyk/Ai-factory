@@ -49,7 +49,7 @@ export function planTask(request: string): TaskPlan {
   const selection = selectParticipants(request);
 
   const steps = chosen.map((rule, index): PlannedStep => {
-    const assigned = profiles.filter(profile => profile.capabilities.includes(rule.brain === "code" ? "coding" : rule.brain));
+    const assigned = profiles.filter(profile => profile.capabilities.includes(rule.brain === "code" ? "coding" : rule.brain === "analyst" ? "analysis" : rule.brain));
     const configuredAgentIds = assigned.filter(profile => profile.status === "configured").map(profile => profile.id);
     return {
       id: `step_${index + 1}`,
