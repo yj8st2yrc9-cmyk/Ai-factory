@@ -5,6 +5,7 @@ import { planTask } from "./planner.js";
 import { InMemoryOsintCaseStore } from "./osint/cases.js";
 import { InMemoryTaskStore, type TaskEventRecord, type TaskStore, type TaskSummary } from "./task-store.js";
 import { saveTaskCheckpoint } from "./task-continuity.js";
+import { WorkerScheduler } from "./worker-scheduler.js";
 
 function event(id: string): TaskEventRecord {
   return {
@@ -249,5 +250,42 @@ test("task handoff rejects completed tasks and invalid requests", async () => {
     });
     assert.equal(invalid.statusCode, 400);
     assert.equal(completed.statusCode, 409);
+  } finally { await app.close(); }
+});
+
+
+test("worker scheduler API authenticates, leases and completes work", async () => {
+  const taskStore = new InMemoryTaskStore();
+  await taskStore.appendEvent({ taskId: "api-worker-task", type: "task_created", payload: {} });
+  const workerScheduler = new WorkerScheduler(taskStore, [{
+    id: "worker-api", provider: "Provider", model: "model", capabilities: ["text"],
+    enabled: true, availability: "available", costStatus: "free_verified", maxConcurrency: 1
+  }]);
+  const app = createApp({ apiToken: "test-token", taskStore, workerScheduler, logger: false });
+  try {
+    const unauthorized = await app.inject({ method: "POST", url: "/api/workers/lease", payload: {} });
+    assert.equal(unauthorized.statusCode, 401);
+    const leased = await app.inject({
+      method: "POST", url: "/api/workers/lease", headers: auth,
+      payload: {
+        taskId: "api-worker-task", requiredCapabilities: ["text"], idempotencyKey: "api-key",
+        budgetMode: "zero_cost", maxSpend: 0, spent: 0
+      }
+    });
+    assert.equal(leased.statusCode, 201);
+    const leaseId = leased.json().result.lease.leaseId;
+    const completed = await app.inject({
+      method: "POST", url: `/api/workers/leases/${leaseId}/complete`, headers: auth
+    });
+    assert.equal(completed.statusCode, 200);
+    assert.equal(completed.json().lease.status, "completed");
+  } finally { await app.close(); }
+});
+
+test("worker scheduler API fails closed when no scheduler is configured", async () => {
+  const app = createApp({ apiToken: "test-token", logger: false });
+  try {
+    const response = await app.inject({ method: "POST", url: "/api/workers/lease", headers: auth, payload: {} });
+    assert.equal(response.statusCode, 503);
   } finally { await app.close(); }
 });
