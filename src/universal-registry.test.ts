@@ -353,3 +353,25 @@ test("registry snapshots descriptors and adapter methods against caller mutation
   if (result.status === "success") assert.equal(result.output.content, "original adapter");
 });
 
+
+
+test("registry identity status reports adapter presence, not provider identity", () => {
+  const registry = new UniversalRegistry(new Set(["agent-a"]));
+  registry.register(adapter());
+  registry.register({
+    descriptor: descriptor({
+      id: "catalog-only", name: "Catalog only", kind: "human_resource",
+      transport: "human_ui", identityStatus: "adapter_registered"
+    })
+  });
+  registry.register({
+    descriptor: descriptor({
+      id: "empty-provider", name: "Empty provider", identityStatus: "adapter_registered"
+    })
+  });
+
+  const entries = new Map(registry.list().map(entry => [entry.id, entry]));
+  assert.equal(entries.get("agent-a")?.identityStatus, "adapter_registered");
+  assert.equal(entries.get("catalog-only")?.identityStatus, "catalog_only");
+  assert.equal(entries.get("empty-provider")?.identityStatus, "unverified");
+});
