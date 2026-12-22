@@ -58,7 +58,7 @@ test("operator revocation removes a locally attested Firecrawl capability", asyn
   assert.equal(revokeCapabilityAttestation("firecrawl", "web-search", "operator-test-revocation"), true);
   assert.deepEqual(
     (await import("./registry.js")).listUniversalRegistry().find(entry => entry.id === "firecrawl")?.verifiedCapabilities,
-    ["web-scrape"]
+    ["osint-research", "web-scrape"]
   );
   assert.equal(listCapabilityAttestationAudit().at(-1)?.type, "revoked");
 });
