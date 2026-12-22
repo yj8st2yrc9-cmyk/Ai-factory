@@ -6,12 +6,16 @@ export type TaskEventType =
   | "task_created"
   | "participant_selection"
   | "tool_selection"
-  | "independent_generation_completed"
-  | "peer_reviews_completed"
-  | "post_improvement_reviews_completed"
-  | "cross_improvement_completed"
+  | "generation_results_recorded"
+  | "peer_review_results_recorded"
+  | "post_improvement_review_results_recorded"
+  | "improvement_results_recorded"
   | "meta_decision_completed"
   | "validation_completed"
+  | "evidence_references_extracted"
+  | "phase_status"
+  | "task_completed"
+  | "task_interrupted"
   | "task_failed";
 
 export interface TaskEventInput {
@@ -128,7 +132,7 @@ abstract class BaseTaskStore implements TaskStore {
       createdAt: items[0].occurredAt,
       updatedAt: items[items.length - 1].occurredAt,
       lastEventType: items[items.length - 1].type
-    })).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    })).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.taskId.localeCompare(b.taskId));
   }
 
   protected load(records: TaskEventRecord[]): void {
@@ -220,4 +224,30 @@ export function getTaskStore(): TaskStore {
     singleton = path ? new JsonlTaskStore(path) : new InMemoryTaskStore();
   }
   return singleton;
+}
+
+
+/**
+ * Marks non-terminal task histories as interrupted after process startup.
+ * Recovery is idempotent and deliberately does not replay provider operations.
+ */
+export async function recoverInterruptedTasks(store: TaskStore): Promise<string[]> {
+  const recovered: string[] = [];
+  const summaries = await store.listTasks();
+  for (const summary of summaries) {
+    const events = await store.getEvents(summary.taskId);
+    const lastEvent = events[events.length - 1];
+    if (!lastEvent || ["task_completed", "task_failed", "task_interrupted"].includes(lastEvent.type)) continue;
+    await store.appendEvent({
+      taskId: summary.taskId,
+      type: "task_interrupted",
+      payload: {
+        reason: "The previous process ended before a terminal task event was recorded.",
+        previousEventType: lastEvent.type,
+        automaticResume: false
+      }
+    });
+    recovered.push(summary.taskId);
+  }
+  return recovered;
 }

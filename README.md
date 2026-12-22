@@ -15,7 +15,7 @@ A provider is eligible only when a real adapter is registered, its credentials a
 ## Requirements
 
 - Node.js 22+
-- A server-only `EFFECTORY_API_TOKEN` for the protected POST endpoints
+- A server-only `EFFECTORY_API_TOKEN` for protected endpoints
 - API keys for the providers you want to activate
 
 ## Run locally
@@ -33,10 +33,12 @@ The server exposes:
 - `GET /api/agents`
 - `GET /api/brains`
 - `GET /api/registry`
-- `GET /api/tasks` and `GET /api/tasks/:taskId/events?limit=50` require the same bearer token and return private task history (maximum 200 events per request).
-- `POST /api/plan` and `POST /api/chat` require `Authorization: Bearer <EFFECTORY_API_TOKEN>`.
+- `GET /api/tasks` and `GET /api/tasks/:taskId/events?limit=50` require `Authorization: Bearer <EFFECTORY_API_TOKEN>`. Both responses set `Cache-Control: no-store`.
+- The task-event `limit` defaults to 50 and must be an integer from 1 to 200. Unknown task IDs return HTTP 404.
+- If `EFFECTORY_API_TOKEN` is not configured, protected endpoints fail closed with HTTP 503; missing or incorrect bearer tokens return HTTP 401.
+- `POST /api/plan` and `POST /api/chat` require the same bearer token.
 - `POST /api/chat` accepts JSON body: `{ "message": "your task" }`.
-- If no server token is configured, both POST endpoints fail closed with HTTP 503.
+- `POST /api/plan` accepts JSON body: `{ "message": "your task" }`.
 - The server binds to `127.0.0.1` by default; set `HOST=0.0.0.0` only for intentional remote hosting.
 
 ## Safety and architecture

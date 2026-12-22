@@ -24,12 +24,20 @@ The first dependable Meta Brain release must:
 - Tests cover deterministic construction, risk classification, request preservation and input limits.
 
 ## Stage 2 — Evidence-aware Meta decision
-**Status: first implementation complete; semantic/source-verification hardening remains.**
+- A bounded evidence-reference extractor now normalizes and deduplicates public HTTP(S) URLs, rejects unsafe URL forms and caps references per artifact.
+- Extracted references are attached to artifact IDs and recorded in the append-only task event history.
+- A provider-neutral verifier contract supports claim-level outcomes (`supports_claim`, `contradicts_claim`, `inconclusive`, `unavailable`); malformed or cross-host responses are downgraded to unverified.
+- No verifier adapter is enabled by default: extraction is not source verification, and all extracted references remain explicitly unverified until a real trusted adapter is configured.
+
+**Status: first implementation complete; strict fail-closed criterion gates added; semantic/source-verification hardening remains.**
 - Candidate assessments evaluate relevance, structure, actionability, evidence transparency, risks and validation.
 - Acceptance criteria are passed into the decision engine.
 - References are treated as unverified; URLs are not proof.
 - Unsupported factual-claim signals are surfaced.
 - Minimum quality gates prevent polished unsupported prose from automatically winning.
+- Every acceptance criterion must now be explicitly assessable and marked met; partial, not-met or not-assessable criteria block recommendation.
+- Explicit claims that tests, builds, deployments or external actions were already performed are flagged unless the statement clearly says they were not performed.
+- This remains a deterministic text check, not independent proof of truth or execution; real source verification still requires a trusted verifier adapter.
 - Meta returns NO_DECISION if no candidate qualifies.
 - Structured peer-review JSON is bounded and target-ID checked; invalid or invented artifact IDs are ignored.
 - Independent initial and post-improvement peer reviews feed assessments as unverified signals, not majority votes.
@@ -108,4 +116,4 @@ After the Meta Brain core exit gates are passed, add a visual experience to the 
 
 ## Latest verification
 
-Commit 34489bcd86fda4502a81c9af7ec7993d19bbcdab passed typecheck, build and all CI tests. Newer commits must be revalidated by CI before being treated as verified.
+Commit `1e29056d848e5267ff180147d3960e1e28cc129d` passed TypeScript typecheck, build and all 58 CI tests (0 failures). Evidence-reference extraction, URL safety checks, task-history integration and verifier-contract tests are included in that run.

@@ -31,3 +31,12 @@ Set this environment variable to enable persistence:
     EFFECTORY_TASK_STORE_PATH=/private/persistent-volume/effectory/tasks.jsonl
 
 If the variable is empty, the service uses memory-only history. Do not point it at a public web root, repository directory or shared untrusted folder.
+
+
+## Task lifecycle and restart recovery
+
+- A run begins with `task_created` and ends with a terminal event: `task_completed`, `task_failed` or `task_interrupted`.
+- At server startup, Effectory scans persisted task histories. Any task whose last event is not terminal receives one `task_interrupted` event.
+- Recovery is idempotent: a task already marked terminal is not marked again.
+- Recovery does **not** replay provider calls or automatically resume interrupted work. Existing partial outputs and phase events remain available for inspection.
+- Restart recovery requires JSONL persistence through `EFFECTORY_TASK_STORE_PATH`. Memory-only history is lost when the process exits.
