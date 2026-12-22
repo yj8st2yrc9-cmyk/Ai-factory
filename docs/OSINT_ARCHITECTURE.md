@@ -39,7 +39,7 @@ Status: foundation expanded; **not a complete or autonomous OSINT platform**.
 ## Missing before calling OSINT "complete"
 
 - No live OSINT connector is currently registered for these tools.
-- Case/scope control now has an in-memory prototype in `src/osint/cases.ts`: draft -> explicit operator approval -> revoke, expiry, method allowlist, domain allowlist and audit events. It is not yet exposed through an authenticated API and is not durable across restarts.\n- No scheduler or source-specific live adapters.
+- Case/scope control now has an in-memory prototype in `src/osint/cases.ts`: draft -> explicit operator approval -> revoke, expiry, method allowlist, domain allowlist and audit events. Authenticated API routes now expose catalog, case CRUD-style reads, approve/revoke and collection preflight. It is not durable across restarts; audit actor is the shared API-token identity, not an individual user identity.\n- No scheduler or source-specific live adapters.
 - No live source retrieval, source freshness monitoring, screenshot/archive capture, or automated evidence preservation.
 - No robust independence analysis: distinct hostnames may syndicate the same original report.
 - No entity resolution, graph database, timeline builder, geolocation/image verification pipeline, or analyst review UI.
@@ -60,11 +60,11 @@ Status: foundation expanded; **not a complete or autonomous OSINT platform**.
 
 ## Next implementation slices
 
-1. Persist the case/scope approval and audit log safely, then expose authenticated read-only case-management endpoints.
+1. Persist case/scope approvals and audit events with integrity protection and restart recovery; replace the shared-token actor label with real operator identity when authentication supports it.
 2. Passive domain adapter with a strict authorized-domain allowlist.
 3. Public-source search adapter through the existing Firecrawl connector, subject to API key, grants, cost policy and provider terms.
 4. Local ExifTool integration in a sandboxed worker, after license and runtime review.
 5. Blockscout read-only adapter for explicitly selected chains, with per-instance quotas and no wallet identity claims.
 6. Evidence graph, timeline and report export after the underlying provenance controls are tested.
 
-The case/scope prototype also performs no network access and has no live collection adapter. No tools in this catalog were installed by this change. No external API, credential, paid service, remote scan or deployment was activated.
+The case/scope API performs permission preflight only; it does not collect data or invoke tools. Case state is currently in memory and resets on process restart. No tools in this catalog were installed by this change. No external API, credential, paid service, remote scan or deployment was activated.
