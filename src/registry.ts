@@ -5,6 +5,8 @@ import type { AgentId } from "./types.js";
 import { UniversalRegistry, type ProviderAdapter, type RegistryOperation } from "./universal-registry.js";
 import { OSINT_RESOURCE_CATALOG, toOsintRegistryDescriptor } from "./osint/catalog.js";
 import { CapabilityAttestationRegistry } from "./capability-attestation.js";
+import { listChatGptIntegrationCatalog, listIntegrationsForBrain } from "./chatgpt-integration-catalog.js";
+import type { ChatGptIntegrationCatalogEntry } from "./chatgpt-integration-catalog.js";
 
 export type BrainId = "meta" | "research" | "code" | "business" | "creative" | "data" | "automation" | "security" | "analyst";
 export interface BrainProfile { id: BrainId; name: string; mission: string; }
@@ -140,4 +142,15 @@ export function listUniversalRegistry() {
     supportedOperations: universalRegistry.supportedOperations(entry.id),
     runtimeStatus: universalRegistry.runtimeStatus(entry.id)
   }));
+}
+
+
+/** ChatGPT-visible integrations are discovery metadata only; they are not executable Effectory adapters. */
+export function listMetaBrainIntegrations(): ChatGptIntegrationCatalogEntry[] {
+  return listChatGptIntegrationCatalog();
+}
+
+/** Suggested integrations for a brain; results remain catalog-only until separately adapted and authorized. */
+export function listMetaBrainIntegrationsFor(brain: BrainId): ChatGptIntegrationCatalogEntry[] {
+  return listIntegrationsForBrain(brain);
 }
