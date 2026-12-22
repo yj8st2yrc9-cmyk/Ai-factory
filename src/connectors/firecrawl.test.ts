@@ -103,3 +103,12 @@ test("keyless mode is opt-in and omits the Authorization header", async () => {
   });
   assert.equal(headers?.has("authorization"), false);
 });
+
+
+test("Firecrawl exposes public-web OSINT as a declared read-only capability", () => {
+  const adapter = createFirecrawlAdapter({});
+  assert.ok(adapter.descriptor.capabilities.includes("osint-research"));
+  assert.ok(adapter.descriptor.capabilities.includes("surface-web-osint"));
+  assert.equal(adapter.descriptor.sideEffectClass, "read_only");
+  assert.deepEqual(adapter.descriptor.operationGrants, []);
+});
