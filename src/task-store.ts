@@ -20,7 +20,12 @@ export type TaskEventType =
   | "checkpoint_saved"
   | "worker_handoff"
   | "worker_resumed"
-  | "provider_quota_exhausted";
+  | "provider_quota_exhausted"
+  | "worker_lease_created"
+  | "worker_lease_completed"
+  | "worker_lease_failed"
+  | "worker_retry_scheduled"
+  | "worker_dead_letter";
 
 export interface TaskEventInput {
   taskId: string;
