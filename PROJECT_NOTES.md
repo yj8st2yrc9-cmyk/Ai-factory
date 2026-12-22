@@ -421,7 +421,7 @@ Important limits:
 - Default execution policy is zero-cost with a zero spend ceiling. The Gateway cannot activate a provider that is unconfigured, disabled, missing grants/capabilities, or outside the zero-cost allowlist.
 - Added tests for quota fallback to the next eligible provider, output persistence, paid-provider exclusion, and input validation.
 - Added `docs/AGENT_GATEWAY.md`.
-- Important: the Gateway is not yet wired into every orchestrator `runOne` call. Router attempt events are persisted after the fallback helper returns, not before each individual call; a router lifecycle callback is still needed for true per-call checkpoints. The default task store is in-memory unless persistent storage is configured; JSONL remains single-process.
+- Gateway lifecycle callbacks now persist a `started` event before each provider call, a result event immediately after each call, and quota exhaustion before fallback. A failed pre-call persistence prevents the provider call. The Gateway is still not wired into every orchestrator `runOne` call. The default task store is in-memory unless persistent storage is configured; JSONL remains single-process.
 - No provider credentials were created and no paid calls were authorized.
 
 
@@ -431,3 +431,10 @@ Important limits:
 - Fixed by handling routed.status !== success first, returning the narrowed non-success status, then validating that a success result includes both providerId and output before recording and returning it.
 - Commit: a1f8bfd45eb8f9f0a7a200ff4d017eab6b987d49.
 - CI run #631 was queued at the time of this note; typecheck/build/tests are not yet verified for this fix.
+
+
+## Provider coverage note — 2026-12-22
+
+- DeepSeek is an intended provider for Effectory and must remain in the provider roadmap/catalog.
+- DeepSeek is not confirmed as connected or callable in the current runtime. Do not label it active until an adapter is registered, credentials are configured outside chat, operation grants and cost policy are explicit, and a safe contract test succeeds.
+- Provider status vocabulary remains: catalogued, adapter registered, operator authorized, contract verified, runtime available. These states must not be conflated.
