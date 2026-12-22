@@ -29,7 +29,7 @@ test("3D scene includes orbit controls, touch-friendly input and bounded renderi
 test("3D scene supports local PNG export and disposes resources", async () => {
   const source = await readFile(resolve(workspace, "src/main.ts"), "utf8");
   assert.match(source, /toBlob/);
-  assert.match(source, /effectory-3d-scene\.png/);
+  assert.match(source, /effectory-3d-asset\.png/);
   assert.match(source, /resizeObserver\.disconnect/);
   assert.match(source, /renderer\.dispose/);
   assert.match(source, /controls\.dispose/);
