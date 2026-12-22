@@ -6,6 +6,7 @@ import { brains, listAgentProfiles, listUniversalRegistry } from "./registry.js"
 import { listBrainDefinitions, listSpecialistRoles, planBrainAssignments } from "./brain-system.js";
 import { planTask } from "./planner.js";
 import { getTaskStore, type TaskStore } from "./task-store.js";
+import { getLatestTaskCheckpoint, handoffTask, resumeTask, type HandoffResult } from "./task-continuity.js";
 import type { ChatRequest } from "./types.js";
 import { InMemoryOsintCaseStore, type OsintCaseDraft, type OsintCollectionMethod } from "./osint/cases.js";
 import { OSINT_RESOURCE_CATALOG } from "./osint/catalog.js";
@@ -197,6 +198,57 @@ export function createApp(dependencies: AppDependencies = {}) {
     }
     return runPlan(body.message);
   });
+
+  app.get<{ Params: { taskId: string } }>("/api/tasks/:taskId/checkpoint", { preHandler: requireApiToken }, async (request, reply) => {
+    reply.header("cache-control", "no-store");
+    const checkpoint = await getLatestTaskCheckpoint(taskStore, request.params.taskId);
+    if (!checkpoint) return reply.code(404).send({ error: "task checkpoint not found" });
+    return { checkpoint };
+  });
+
+  app.post<{ Params: { taskId: string }; Body: { toWorker: string; reason: HandoffResult["reason"] } }>(
+    "/api/tasks/:taskId/handoff", { preHandler: requireApiToken }, async (request, reply) => {
+      const allowedReasons = ["quota_exhausted", "rate_limited", "context_limit", "unavailable", "manual"];
+      if (!request.body || typeof request.body.toWorker !== "string" ||
+          !allowedReasons.includes(request.body.reason)) {
+        return reply.code(400).send({ error: "toWorker and a supported handoff reason are required" });
+      }
+      try {
+        const handoff = await handoffTask(taskStore, request.params.taskId, request.body.toWorker, request.body.reason);
+        reply.header("cache-control", "no-store");
+        return { handoff };
+      } catch (error) {
+        return reply.code(409).send({ error: error instanceof Error ? error.message : "handoff rejected" });
+      }
+    }
+  );
+
+  app.post<{ Params: { taskId: string }; Body: { provider: string; model: string } }>(
+    "/api/tasks/:taskId/resume", { preHandler: requireApiToken }, async (request, reply) => {
+      if (!request.body || typeof request.body.provider !== "string" || typeof request.body.model !== "string" ||
+          !request.body.provider.trim() || !request.body.model.trim()) {
+        return reply.code(400).send({ error: "provider and model are required" });
+      }
+      try {
+        const events = await taskStore.getEvents(request.params.taskId);
+        const event = [...events].reverse().find(item => item.type === "worker_handoff");
+        if (!event) return reply.code(409).send({ error: "no pending handoff found" });
+        const data = event.payload as { fromWorker: string; toWorker: string; reason: HandoffResult["reason"]; checkpointRevision: number };
+        const checkpoint = await getLatestTaskCheckpoint(taskStore, request.params.taskId);
+        if (!checkpoint || checkpoint.revision !== data.checkpointRevision) {
+          return reply.code(409).send({ error: "checkpoint changed after handoff; create a fresh handoff" });
+        }
+        const handoff: HandoffResult = {
+          checkpoint, fromWorker: data.fromWorker, toWorker: data.toWorker, reason: data.reason
+        };
+        const resumed = await resumeTask(taskStore, handoff, request.body.provider, request.body.model);
+        reply.header("cache-control", "no-store");
+        return { checkpoint: resumed, execution: "not_started", note: "Checkpoint restored. Provider execution requires a separately configured and authorized adapter." };
+      } catch (error) {
+        return reply.code(409).send({ error: error instanceof Error ? error.message : "resume rejected" });
+      }
+    }
+  );
 
   app.get("/api/tasks", { preHandler: requireApiToken }, async (_request, reply) => {
     reply.header("cache-control", "no-store");
