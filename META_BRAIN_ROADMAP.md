@@ -33,7 +33,7 @@ The first dependable Meta Brain release must:
 - Meta returns NO_DECISION if no candidate qualifies.
 - Structured peer-review JSON is bounded and target-ID checked; invalid or invented artifact IDs are ignored.
 - Independent initial and post-improvement peer reviews feed assessments as unverified signals, not majority votes.
-- Dissent, alternatives and confidence limitations remain visible.
+- Dissent, alternatives and confidence limitations remain visible in the Meta result, including structured peer-review findings.
 
 **Known limitation:** the evaluator uses deterministic structural and lexical signals. It does not independently verify sources or establish factual truth.
 
@@ -99,4 +99,4 @@ The first dependable Meta Brain release must:
 
 ## Latest verification
 
-Commit 4b2f75a2da86d8a7c4ed290ff4b3c028e21541d0: CI typecheck, build and all 43 tests passed.
+Commit 1f93c7794ae66d8070289d259c06ee3ed63a53a1: CI typecheck, build and all 43 tests passed.
