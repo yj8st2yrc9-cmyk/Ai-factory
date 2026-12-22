@@ -47,6 +47,7 @@ export const universalRegistry = new UniversalRegistry(config.zeroCostAgentIds);
 // No production capability is marked verified until a source-controlled local contract runner is registered.
 const capabilityAttestations = new CapabilityAttestationRegistry([
   {
+    agentId: "firecrawl",
     capability: "web-search",
     testId: "firecrawl.search.input-contract.v1",
     run: () => {
@@ -58,6 +59,7 @@ const capabilityAttestations = new CapabilityAttestationRegistry([
     }
   },
   {
+    agentId: "firecrawl",
     capability: "web-scrape",
     testId: "firecrawl.scrape.input-contract.v1",
     run: () => {
