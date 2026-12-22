@@ -66,6 +66,7 @@ function latestLease(events: Array<{ type: string; payload: unknown }>): WorkerL
  * creates provider credentials, spends money, or executes model calls.
  */
 export class WorkerScheduler {
+  private acquireQueue: Promise<void> = Promise.resolve();
   constructor(
     private readonly store: TaskStore,
     private readonly workers: SchedulerWorker[],
@@ -76,6 +77,13 @@ export class WorkerScheduler {
   }
 
   async acquire(input: AcquireLeaseRequest): Promise<AcquireLeaseResult> {
+    let result: AcquireLeaseResult | undefined;
+    const operation = this.acquireQueue.then(async () => { result = await this.acquireLocked(input); });
+    this.acquireQueue = operation.then(() => undefined, () => undefined);
+    await operation;
+    return result!;
+  }
+  private async acquireLocked(input: AcquireLeaseRequest): Promise<AcquireLeaseResult> {
     validateRequest(input);
     const summaries = await this.store.listTasks();
     const histories = await Promise.all(summaries.map(summary => this.store.getEvents(summary.taskId)));
