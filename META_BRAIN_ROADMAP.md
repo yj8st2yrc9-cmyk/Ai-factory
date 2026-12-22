@@ -64,7 +64,7 @@ The Meta Brain is considered ready for its first dependable release only when it
 
 **Exit gate:** contract tests for configured, unavailable, quota-exhausted, unsupported, policy-blocked and zero-cost-ineligible providers.
 
-### Stage 4 — Durable shared workspace and task history (append-only event-store slice complete; full workspace remains)
+### Stage 4 — Durable shared workspace and task history (append-only event-store slice complete; CI passed; full workspace remains)
 - Persist task briefs, agent participation, outputs, reviews, revisions and decisions through an append-only event trail.
 - In-memory default plus opt-in JSONL file persistence on a private volume.
 - SHA-256 hash chaining, replay verification, 1 MB event cap, secret-like field redaction and owner-only file permissions.
@@ -73,9 +73,16 @@ The Meta Brain is considered ready for its first dependable release only when it
 - Safe retention controls and local/private-by-default storage.
 - Resume interrupted tasks without duplicating paid or quota-consuming calls.
 
-**CI evidence:** typecheck, build and all 32 tests passed on commit b283321f8eb6d054b10be007152e70e04c426fcb.\n\n**Current limitations:** no authenticated history API, encryption-at-rest, retention/expiry policy, multi-process writer lock or external artifact/blob store. File mode is single-process and opt-in; default history is memory-only.\n\n**Exit gate:** restart/recovery, integrity, access-control, retention and concurrent-writer tests pass.
+**CI evidence:** typecheck, build and all 35 tests passed on commit c96ed89d3ea74ba4fffac4b1a3df61f3e6e43971.\n\n**Current limitations:** no authenticated history API, encryption-at-rest, retention/expiry policy, multi-process writer lock or external artifact/blob store. File mode is single-process and opt-in; default history is memory-only.\n\n**Exit gate:** restart/recovery, integrity, access-control, retention and concurrent-writer tests pass.
 
-### Stage 5 — Validation and risk control
+### Stage 5 — Validation and risk control (first tool approval gates implemented; CI passed)
+- Provider adapters declare side-effect class: read-only, creative generation, reversible write, irreversible write, financial or unknown.
+- Financial, irreversible, reversible-write and unknown-side-effect tools require explicit approval; high/critical tasks also gate non-read-only tools.
+- No approval workflow exists yet, so gated actions remain blocked by default. Read-only model analysis remains available.
+- Tests verify financial/write actions are not invoked without approval and high-risk creative operations are blocked.
+
+**Current limitation:** risk classification and side-effect declarations are conservative heuristics/operator declarations, not a full security policy engine. Human approval UX, sandbox enforcement and deterministic validators remain future work.
+
 - Deterministic validation adapters for tests, builds, schemas, sources and policy.
 - Risk classification and approval gates for irreversible, financial, privacy-sensitive or external actions.
 - Least privilege, isolated execution, bounded timeouts and payload limits.
