@@ -27,13 +27,16 @@ test("JSONL store survives restart and verifies its append-only hash chain", asy
   try {
     const first = new JsonlTaskStore(path);
     await first.appendEvent({ taskId: "task-b", type: "task_created", payload: { objective: "Build a dashboard" } });
-    await Promise.all([\n      first.appendEvent({ taskId: "task-b", type: "participant_selection", payload: { agents: ["gemini"] } }),\n      first.appendEvent({ taskId: "task-b", type: "tool_selection", payload: { tools: [] } })\n    ]);
+    await Promise.all([
+      first.appendEvent({ taskId: "task-b", type: "participant_selection", payload: { agents: ["gemini"] } }),
+      first.appendEvent({ taskId: "task-b", type: "tool_selection", payload: { tools: [] } })
+    ]);
     assert.equal((await stat(path)).mode & 0o777, 0o600);
     const reopened = new JsonlTaskStore(path);
     const events = await reopened.getEvents("task-b");
     assert.equal(events.length, 3);
     assert.equal(events[1].previousHash, events[0].hash);
-    assert.equal((await reopened.listTasks())[0].lastEventType, "participant_selection");
+    assert.equal((await reopened.listTasks())[0].lastEventType, "tool_selection");
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
