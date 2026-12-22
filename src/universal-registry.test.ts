@@ -73,8 +73,8 @@ test("quota exhaustion blocks execution and is not disguised as another status",
   const registry = new UniversalRegistry();
   registry.register(adapter({ checkAvailability: async () => "quota_exhausted" }));
   const result = await registry.execute("agent-a", "generate", { taskId: "t2", prompt: "hello" });
-  assert.equal(result.status, "unavailable");
-  if (result.status === "unavailable") assert.match(result.reason, /Stato restituito/);
+  assert.equal(result.status, "quota_exhausted");
+  if (result.status === "quota_exhausted") assert.match(result.reason, /Stato restituito/);
 });
 
 test("capability mismatch excludes the provider with a reason", () => {
