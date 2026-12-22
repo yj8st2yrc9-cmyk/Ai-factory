@@ -1,4 +1,5 @@
-import { agents } from "./providers.js";
+import { randomUUID } from "node:crypto";
+import { agents, registerAgentAdapter } from "./providers.js";
 import { config } from "./config.js";
 import type { AgentId } from "./types.js";
 import { UniversalRegistry, type ProviderAdapter } from "./universal-registry.js";
@@ -36,7 +37,6 @@ export function listAgentProfiles(): AgentProfile[] {
 }
 
 export const universalRegistry = new UniversalRegistry();
-
 for (const profile of profiles) {
   const agent = agents.find(item => item.id === profile.id);
   const executableAdapterExists = Boolean(agent && profile.id !== "muse");
@@ -47,16 +47,12 @@ for (const profile of profiles) {
     : undefined;
   const adapter: ProviderAdapter = {
     descriptor: {
-      id: profile.id,
-      name: profile.provider,
-      kind: "model_agent",
+      id: profile.id, name: profile.provider, kind: "model_agent",
       capabilities: [...profile.capabilities],
       transport: executableAdapterExists ? "http_api" : "none",
       costStatus: allowlisted ? "operator_attested_zero_cost" : "unknown",
       costEvidence: allowlisted ? "operator_allowlist" : "unknown",
-      configured,
-      enabled: true,
-      availability: "unknown",
+      configured, enabled: true, availability: "unknown",
       dataRegion: "Provider-dependent; not verified by Effectory.",
       retention: "Provider-specific; not verified by Effectory.",
       policyNotes: [
@@ -69,8 +65,32 @@ for (const profile of profiles) {
   universalRegistry.register(adapter);
 }
 
+export function registerAgentProfile(profile: Omit<AgentProfile, "status">): void {
+  if (profiles.some(item => item.id === profile.id)) throw new Error("Duplicate agent profile: " + profile.id);
+  profiles.push({ ...profile, capabilities: [...profile.capabilities] });
+}
+
+/** Registers a provider/tool/resource in the universal catalog. Only model agents with a real generate adapter join chat orchestration. */
 export function registerUniversalAdapter(adapter: ProviderAdapter): void {
   universalRegistry.register(adapter);
+  if (adapter.descriptor.kind !== "model_agent" || !adapter.generate) return;
+  const id = adapter.descriptor.id;
+  registerAgentAdapter({
+    id,
+    label: adapter.descriptor.name,
+    isConfigured: () => adapter.descriptor.configured && adapter.descriptor.enabled,
+    async run(prompt, signal) {
+      const result = await adapter.generate!({ taskId: randomUUID(), prompt, signal });
+      return result.content;
+    }
+  });
+  registerAgentProfile({
+    id,
+    provider: adapter.descriptor.name,
+    brain: "analyst",
+    role: "Dynamically registered provider-neutral model adapter",
+    capabilities: [...adapter.descriptor.capabilities]
+  });
 }
 
 export function listUniversalRegistry() {
