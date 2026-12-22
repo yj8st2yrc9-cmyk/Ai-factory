@@ -32,6 +32,7 @@ export interface AcquireLeaseRequest {
   budgetMode: "zero_cost" | "capped";
   maxSpend: number;
   spent: number;
+  currency: string;
 }
 export interface AcquireLeaseResult {
   status: "leased" | "already_active" | "retry_exhausted" | "no_eligible_worker";
@@ -45,6 +46,7 @@ const DEFAULT_MAX_ATTEMPTS = 3;
 function validateRequest(input: AcquireLeaseRequest): void {
   if (!input.taskId.trim() || !input.idempotencyKey.trim()) throw new Error("taskId and idempotencyKey are required");
   if (!input.requiredCapabilities.length || input.requiredCapabilities.some(value => !value.trim())) throw new Error("requiredCapabilities are required");
+  if (!input.currency.trim()) throw new Error("currency is required");
   if (!Number.isFinite(input.maxSpend) || !Number.isFinite(input.spent) || input.maxSpend < 0 || input.spent < 0 || input.spent > input.maxSpend) throw new Error("invalid budget");
   if (input.budgetMode === "zero_cost" && input.maxSpend !== 0) throw new Error("zero_cost mode requires maxSpend=0");
   if (input.budgetMode === "capped" && input.spent >= input.maxSpend) throw new Error("spend ceiling exhausted");
@@ -120,7 +122,7 @@ export class WorkerScheduler {
       else if (worker.availability !== "available") reason = worker.availability;
       else if (input.budgetMode === "zero_cost" && !["free_verified", "operator_attested_zero_cost"].includes(worker.costStatus)) reason = "not_verified_zero_cost";
       else if (worker.costStatus === "unknown") reason = "unknown_cost_blocked";
-      else if (worker.costStatus === "paid" && (input.budgetMode !== "capped" || !Number.isFinite(worker.estimatedCost) || (worker.estimatedCost ?? -1) < 0 || !worker.currency || worker.currency !== "EUR" || input.spent + (worker.estimatedCost ?? Infinity) > input.maxSpend)) reason = "paid_cost_unverified_or_over_budget";
+      else if (worker.costStatus === "paid" && (input.budgetMode !== "capped" || !Number.isFinite(worker.estimatedCost) || (worker.estimatedCost ?? -1) < 0 || !worker.currency || worker.currency !== input.currency || input.spent + (worker.estimatedCost ?? Infinity) > input.maxSpend)) reason = "paid_cost_unverified_or_over_budget";
       else if (input.requiredCapabilities.some(capability => !worker.capabilities.includes(capability))) reason = "missing_capability";
       else if (!Number.isInteger(worker.maxConcurrency) || worker.maxConcurrency < 1) reason = "invalid_capacity";
       else if (active.filter(lease => lease.workerId === worker.id).length >= worker.maxConcurrency) reason = "capacity_exhausted";
