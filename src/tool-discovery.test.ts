@@ -29,7 +29,10 @@ test("builds validated Firecrawl search and explicit HTTPS scrape contexts", asy
   assert.deepEqual(createToolInvocationContext(["web-scrape"], "Scrape https://docs.example.org/guide."), {
     operation: "scrape", url: "https://docs.example.org/guide"
   });
-  assert.equal(createToolInvocationContext(["web-scrape"], "Scrape this page without a URL"), undefined);\n  assert.deepEqual(createToolInvocationContext(["osint-research"], "Research public information about example.org"), {\n    operation: "search", query: "Public-source OSINT research: Research public information about example.org", limit: 5\n  });
+  assert.equal(createToolInvocationContext(["web-scrape"], "Scrape this page without a URL"), undefined);
+  assert.deepEqual(createToolInvocationContext(["osint-research"], "Research public information about example.org"), {
+    operation: "search", query: "Public-source OSINT research: Research public information about example.org", limit: 5
+  });
 });
 
 test("discovers OSINT capability families without claiming tools are installed", () => {
