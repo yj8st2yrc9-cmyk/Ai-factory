@@ -341,3 +341,56 @@ Owner's zero-cost ambition: maximize the capabilities normally associated with p
 - UI resources: HorizonX, affectUI, Libraries.dev, Bencho, BoardUI, BEUI, Transitions.dev, UIArc, Kobra Systems, EvilCharts.
 - The source list has 29 numbered AI services despite its heading claiming 30; no missing 30th service was invented.
 - Free claims in the source are not verified; quotas, trials, commercial rights, watermarks, region, API/export access and current pricing must be checked against official terms before routing. Voice/likeness/face workflows require consent; no non-consensual impersonation.
+
+## Quota-aware continuity and cross-provider handoff — 2026-12-22
+
+Owner clarification: Effectory must optimize for the best achievable result within legitimate free usage first, while supporting an explicitly configured budget if the owner later chooses to allow spend. When one model/provider reaches its quota, rate limit, daily cap, context limit or temporary outage, another eligible worker should resume the same task from the exact durable checkpoint instead of restarting.
+
+### Core design: one shared task state, multiple interchangeable reasoning workers
+- Treat the task—not the model conversation—as the durable unit of work. Every worker reads and writes a provider-neutral task record and append-only event history.
+- Maintain a canonical task envelope: task ID, goal, acceptance criteria, constraints, plan/DAG, current step, completed steps, pending steps, dependencies, decisions and rationale, assumptions, evidence/source citations, open questions, artifacts and content hashes, changed files/commits, test results, errors/retries, security classification, permissions, budget/quota state, and a concise next-action checkpoint.
+- Each handoff must include both a compact human-readable continuation brief and structured machine-readable state. The receiving worker must acknowledge the checkpoint, inspect relevant artifacts, and continue from the first incomplete step.
+- Preserve provenance: distinguish observed facts, external source claims, model inferences, hypotheses and owner decisions. Record which worker produced each artifact/decision and when.
+- Do not require identical model internals or claim that different models literally share hidden chain-of-thought. Preserve explicit reasoning summaries, decisions, evidence, tool outputs and execution state so another model can independently understand and continue the work.
+- Store checkpoints and artifacts durably outside provider chat history. Use versioned snapshots plus append-only events; recover after process restart and provider failure. Never rely on ephemeral context alone.
+
+### Quota-aware scheduler and fallback policy
+1. Before assignment, inspect provider/model capability, current availability, known quota/reset window, context limits, latency, quality evidence, data policy and estimated cost.
+2. Route first to eligible no-charge options and self-hosted/local models where practical. Respect each provider's published free-tier terms and rate limits; do not rotate accounts, identities or keys to evade quotas.
+3. On quota exhaustion, 429/rate-limit response, timeout, context overflow or outage: persist the latest checkpoint and partial artifacts, classify the failure, apply bounded backoff where appropriate, then select the next compatible eligible worker.
+4. Resume from the last verified checkpoint, not from an unverified claim that the previous worker completed a step. Re-run only incomplete or invalidated steps.
+5. If no eligible free worker remains, pause safely and wait for quota reset or owner choice. Do not silently enroll trials, add payment methods, invoke paid APIs or exceed a budget.
+6. If the owner explicitly configures a spend ceiling, enforce hard per-task, daily and monthly limits; unknown prices, missing usage data or uncertain billing must fail closed. No automatic budget increase.
+7. Include circuit breakers, retry limits, provider health tracking, quota reset timestamps where available, idempotency keys and deduplication to prevent duplicate writes or charges.
+
+### Shared reasoning protocol and quality consistency
+- All workers use the same Effectory task contract: objective -> plan -> evidence -> artifact -> self-check -> checkpoint -> handoff.
+- Require structured outputs: status, completed, evidence, decisions, assumptions, risks, artifacts, tests, remaining, next_action, and checkpoint_version.
+- A receiving worker may challenge or improve earlier reasoning, but must record the reason and evidence for any changed decision. Never silently rewrite owner-approved constraints.
+- Use Analyst/QA as an independent reviewer for material decisions; use Security for sensitive, external, financial or code-execution tasks. Validate outputs against acceptance criteria before Meta Brain marks the task complete.
+- Maintain a provider-neutral capability contract so different models can substitute only when their required capabilities, tool permissions and data handling are compatible. Similarity of model names or marketing claims is not sufficient.
+
+### Required implementation components
+- Durable TaskStateStore with versioned snapshots, append-only event log, atomic checkpoint writes and recovery.
+- TaskEnvelope / Checkpoint schemas with migration/versioning.
+- Provider/model registry with capability, cost, quota, context, privacy and availability metadata.
+- Quota-aware ModelRouter and fallback chain with no-spend default.
+- HandoffManager that packages state, artifacts and next action for a replacement worker.
+- Provider adapters with normalized errors: quota_exhausted, rate_limited, context_limit, timeout, unavailable, auth_required, billing_unknown.
+- Scheduler with task leases, idempotency, concurrency limits, retry/backoff, cancellation and dead-letter handling.
+- Peer review and deterministic acceptance tests before checkpoint promotion.
+- Observability for token/credit consumption, quota resets, fallback events, cost attribution and task continuity.
+
+### Acceptance tests
+- Worker A completes some steps and hits quota; Worker B resumes at the first incomplete step without losing decisions or repeating completed side effects.
+- Process restart between checkpoint and handoff recovers the same task state.
+- A context-window overflow triggers checkpoint compaction and compatible-worker handoff.
+- Provider timeout/outage retries are bounded and do not duplicate non-idempotent operations.
+- Unknown pricing or billing status blocks paid execution.
+- Zero-spend mode never selects a paid route; explicit spend mode cannot exceed hard caps.
+- A worker with incompatible tool permissions or data policy is rejected even if its model quality is higher.
+- Handoff preserves artifacts, evidence, test results, open risks and owner decisions.
+- The system records that a provider is quota-exhausted without attempting to bypass limits through account/key rotation.
+
+### Status and scope
+This is now a core P0 Meta Brain requirement, not merely a provider list. The current specialist planner and integration catalog do not yet implement this end-to-end runtime. Do not claim automatic cross-provider continuation is operational until durable storage, router, scheduler, adapters and acceptance tests are implemented and verified. Keep live paid calls disabled by default.
