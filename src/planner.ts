@@ -8,7 +8,7 @@ export interface PlannedStep {
   objective: string;
   agentIds: string[];
   configuredAgentIds: string[];
-  status: "ready" | "blocked_no_provider";
+  status: "ready" | "blocked_no_provider" | "blocked_cost_policy";
 }
 
 export interface TaskPlan {
@@ -49,15 +49,20 @@ export function planTask(request: string): TaskPlan {
   const selection = selectParticipants(request);
 
   const steps = chosen.map((rule, index): PlannedStep => {
-    const assigned = profiles.filter(profile => profile.capabilities.includes(rule.brain === "code" ? "coding" : rule.brain === "analyst" ? "analysis" : rule.brain));
-    const configuredAgentIds = assigned.filter(profile => profile.status === "configured").map(profile => profile.id);
+    const capability = rule.brain === "code" ? "coding" : rule.brain === "analyst" ? "analysis" : rule.brain;
+    const assigned = profiles.filter(profile => profile.capabilities.includes(capability));
+    const selectedIds = selection.participants
+      .filter(participant => participant.decision === "selected" && participant.capabilities.includes(capability))
+      .map(participant => participant.agentId);
+    const configuredIds = assigned.filter(profile => profile.status === "configured").map(profile => profile.id);
+    const status = selectedIds.length ? "ready" : configuredIds.length ? "blocked_cost_policy" : "blocked_no_provider";
     return {
       id: `step_${index + 1}`,
       brain: rule.brain,
       objective: rule.objective,
       agentIds: assigned.map(profile => profile.id),
-      configuredAgentIds,
-      status: configuredAgentIds.length ? "ready" : "blocked_no_provider"
+      configuredAgentIds: selectedIds,
+      status
     };
   });
 
@@ -81,6 +86,7 @@ export function planTask(request: string): TaskPlan {
       "Il planner crea un piano: non esegue ancora le attività.",
       "La selezione mostra separatamente configurazione, pertinenza e autorizzazione gratuita.",
       "Le chiamate API sono bloccate finché il provider non è inserito esplicitamente in EFFECTORY_ZERO_COST_AGENT_IDS.",
+      "La generazione indipendente termina prima che inizino le peer review.",
       "Le azioni sensibili richiedono approvazione esplicita prima dell'esecuzione."
     ]
   };
