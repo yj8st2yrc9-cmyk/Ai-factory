@@ -77,19 +77,30 @@ export class UniversalRegistry {
     return (["generate", "review", "improve", "invoke_tool"] as RegistryOperation[]).filter(op => operationAvailable(adapter, op));
   }
 
-  async preflight(id: string): Promise<{ id: string; availability: Availability; reason: string }> {
+  async preflight(id: string): Promise<{ id: string; status: "checked" | "blocked_cost_policy"; availability?: Availability; reason: string }> {
     const adapter = this.adapters.get(id);
-    if (!adapter) return { id, availability: "unavailable", reason: "Provider non registrato." };
+    if (!adapter) return { id, status: "checked", availability: "unavailable", reason: "Provider non registrato." };
     const d = adapter.descriptor;
-    if (!d.configured) return { id, availability: "unavailable", reason: "Provider non configurato." };
-    if (!d.enabled) return { id, availability: "unavailable", reason: "Provider disabilitato." };
-    if (!SUPPORTED_TRANSPORTS.has(d.transport)) return { id, availability: "unavailable", reason: "Trasporto non eseguibile." };
-    if (!adapter.checkAvailability) return { id, availability: "unknown", reason: "L'adapter non offre un controllo runtime della disponibilità." };
-    try {
-      return { id, availability: await adapter.checkAvailability(), reason: "Stato restituito dal controllo dell'adapter." };
-    } catch (error) {
-      return { id, availability: "unknown", reason: error instanceof Error ? error.message : "Preflight fallito." };
+    if (!d.configured) return { id, status: "checked", availability: "unavailable", reason: "Provider non configurato." };
+    if (!d.enabled) return { id, status: "checked", availability: "unavailable", reason: "Provider disabilitato." };
+    if (!SUPPORTED_TRANSPORTS.has(d.transport)) return { id, status: "checked", availability: "unavailable", reason: "Trasporto non eseguibile." };
+    if (!this.isZeroCostAuthorized(d)) {
+      return { id, status: "blocked_cost_policy", reason: "Provider bloccato dalla policy zero-cost; il controllo di disponibilità non è stato invocato." };
     }
+    if (!adapter.checkAvailability) return { id, status: "checked", availability: "unknown", reason: "Adapter senza controllo runtime della disponibilità." };
+    try {
+      return { id, status: "checked", availability: await adapter.checkAvailability(), reason: "Stato restituito dal controllo dell adapter." };
+    } catch (error) {
+      return { id, status: "checked", availability: "unknown", reason: error instanceof Error ? error.message : "Preflight fallito." };
+    }
+  }
+
+  private isZeroCostAuthorized(descriptor: RegistryDescriptor): boolean {
+    const evidenceValid = (descriptor.costStatus === "free_verified" && descriptor.costEvidence === "provider_documentation")
+      || (descriptor.costStatus === "operator_attested_zero_cost" && descriptor.costEvidence === "operator_allowlist");
+    return this.zeroCostAllowlist.has(descriptor.id.trim().toLowerCase())
+      && ZERO_COST.has(descriptor.costStatus)
+      && evidenceValid;
   }
 
   select(input: { capabilities: string[]; operation: RegistryOperation; risk?: TaskRisk; approvalGranted?: boolean }): RegistrySelection[] {
@@ -102,9 +113,7 @@ export class UniversalRegistry {
       if (!SUPPORTED_TRANSPORTS.has(d.transport)) return { ...base, decision: "unsupported_operation", reason: "Trasporto non supportato per esecuzione." };
       if (input.capabilities.some(cap => !d.capabilities.includes(cap))) return { ...base, decision: "not_relevant", reason: "Manca almeno una capability richiesta." };
       if (!operationAvailable(adapter, input.operation)) return { ...base, decision: "unsupported_operation", reason: "L'adapter non implementa l'operazione richiesta." };
-      const costEvidenceValid = (d.costStatus === "free_verified" && d.costEvidence === "provider_documentation")
-        || (d.costStatus === "operator_attested_zero_cost" && d.costEvidence === "operator_allowlist");
-      if (!this.zeroCostAllowlist.has(d.id.trim().toLowerCase()) || !ZERO_COST.has(d.costStatus) || !costEvidenceValid) {
+      if (!this.isZeroCostAuthorized(d)) {
         return { ...base, decision: "blocked_cost_policy", reason: "Provider non presente nella allowlist zero-cost oppure evidenza del costo non valida." };
       }
       const approvalRequired = d.sideEffectClass === "unknown" || d.sideEffectClass === "reversible_write" || d.sideEffectClass === "irreversible_write" || d.sideEffectClass === "financial" || ((input.risk === "high" || input.risk === "critical") && d.sideEffectClass !== "read_only");
@@ -128,6 +137,7 @@ export class UniversalRegistry {
       return { status: "blocked", reason: selected?.reason ?? "Provider non selezionabile." };
     }
     const preflight = await this.preflight(id);
+    if (preflight.status === "blocked_cost_policy") return { status: "blocked", reason: preflight.reason };
     if (preflight.availability === "quota_exhausted") return { status: "quota_exhausted", reason: preflight.reason };
     if (preflight.availability === "unavailable") return { status: "unavailable", reason: preflight.reason };
     // Unknown is not the same as unavailable. After cost, capability and approval gates pass,
