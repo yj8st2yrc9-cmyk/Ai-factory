@@ -7,6 +7,7 @@ import { listBrainDefinitions, listSpecialistRoles, planBrainAssignments } from 
 import { planTask } from "./planner.js";
 import { getTaskStore, type TaskStore } from "./task-store.js";
 import { getLatestTaskCheckpoint, handoffTask, resumeTask, type HandoffResult } from "./task-continuity.js";
+import { WorkerScheduler, type AcquireLeaseRequest } from "./worker-scheduler.js";
 import type { ChatRequest } from "./types.js";
 import { InMemoryOsintCaseStore, type OsintCaseDraft, type OsintCollectionMethod } from "./osint/cases.js";
 import { OSINT_RESOURCE_CATALOG } from "./osint/catalog.js";
@@ -20,6 +21,7 @@ export interface AppDependencies {
   logger?: boolean;
   motionJobStore?: InMemoryMotionJobStore;
   osintCaseStore?: InMemoryOsintCaseStore;
+  workerScheduler?: WorkerScheduler;
 }
 
 /** Build an injectable Fastify app without binding a network port. */
@@ -31,6 +33,7 @@ export function createApp(dependencies: AppDependencies = {}) {
   const runOrchestration = dependencies.runOrchestration ?? orchestrate;
   const motionJobStore = dependencies.motionJobStore ?? new InMemoryMotionJobStore();
   const osintCaseStore = dependencies.osintCaseStore ?? new InMemoryOsintCaseStore();
+  const workerScheduler = dependencies.workerScheduler;
 
   async function requireApiToken(request: FastifyRequest, reply: FastifyReply) {
     const authorization = checkApiAuthorization(request.headers.authorization, apiToken);
@@ -197,6 +200,46 @@ export function createApp(dependencies: AppDependencies = {}) {
       return reply.code(413).send({ error: "message is too long (max 30000 characters)" });
     }
     return runPlan(body.message);
+  });
+
+  app.post<{ Body: AcquireLeaseRequest }>("/api/workers/lease", { preHandler: requireApiToken }, async (request, reply) => {
+    if (!workerScheduler) return reply.code(503).send({ error: "worker scheduler is not configured" });
+    try {
+      const result = await workerScheduler.acquire(request.body);
+      reply.header("cache-control", "no-store");
+      return reply.code(result.status === "leased" ? 201 : 200).send({ result });
+    } catch (error) {
+      return reply.code(400).send({ error: error instanceof Error ? error.message : "lease request rejected" });
+    }
+  });
+
+  app.post<{ Params: { leaseId: string } }>("/api/workers/leases/:leaseId/complete", { preHandler: requireApiToken }, async (request, reply) => {
+    if (!workerScheduler) return reply.code(503).send({ error: "worker scheduler is not configured" });
+    try {
+      const lease = await workerScheduler.complete(request.params.leaseId);
+      reply.header("cache-control", "no-store");
+      return { lease };
+    } catch (error) {
+      return reply.code(409).send({ error: error instanceof Error ? error.message : "lease completion rejected" });
+    }
+  });
+
+  app.post<{ Params: { leaseId: string }; Body: { reason: string; maxAttempts?: number } }>("/api/workers/leases/:leaseId/fail", { preHandler: requireApiToken }, async (request, reply) => {
+    if (!workerScheduler) return reply.code(503).send({ error: "worker scheduler is not configured" });
+    try {
+      const lease = await workerScheduler.fail(request.params.leaseId, request.body?.reason ?? "", request.body?.maxAttempts);
+      reply.header("cache-control", "no-store");
+      return { lease };
+    } catch (error) {
+      return reply.code(409).send({ error: error instanceof Error ? error.message : "lease failure rejected" });
+    }
+  });
+
+  app.post("/api/workers/recover-expired", { preHandler: requireApiToken }, async (_request, reply) => {
+    if (!workerScheduler) return reply.code(503).send({ error: "worker scheduler is not configured" });
+    const recovered = await workerScheduler.recoverExpired();
+    reply.header("cache-control", "no-store");
+    return { recovered };
   });
 
   app.get<{ Params: { taskId: string } }>("/api/tasks/:taskId/checkpoint", { preHandler: requireApiToken }, async (request, reply) => {
