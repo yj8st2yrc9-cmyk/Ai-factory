@@ -108,4 +108,5 @@ Each item must pass independent multi-agent generation, peer review, cross-impro
 - The orchestrator reports whether history came from durable JSONL or process-memory/custom storage, plus the number of tasks and agents analyzed. No storage is silently made durable: JSONL remains opt-in.
 - No provider API calls, network calls to model providers, new credentials, paid usage, deployment or publication were introduced.
 - CI #407 passed the scoring-normalization correction. CI #418 (`51075432930`) passed Typecheck, Build and complete Tests for the first integrated history-routing revision before this minimum-sample/reporting refinement.
-- Remaining: verify this refinement in CI; review performance metrics after real task volume accumulates.
+- CI #425 (`51075910130`) passed Typecheck, Build and complete Tests for commit `a5fa4af3254b7ec7690acc1ff803be4848765b64`, covering the minimum-sample threshold, history provenance reporting, and duplicate-field correction.
+- Remaining: review performance metrics after real task volume accumulates; decide separately whether to enable durable JSONL history in the user's runtime, because persistent storage remains opt-in.
