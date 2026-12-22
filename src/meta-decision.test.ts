@@ -48,6 +48,7 @@ test("evidence-rich candidate can pass explicit acceptance gates", () => {
   assert.equal(decision.status, "recommended");
   assert.equal(decision.recommendedArtifactId, candidate.id);
   assert.equal(decision.assessments[0].accepted, true);
+  assert.ok(decision.assessments[0].dimensions.actionability >= 2, "numbered steps with concrete verbs count as actionable");
   assert.equal(decision.assessments[0].evidenceStatus, "referenced_unverified");
   assert.ok(decision.assessments[0].confidence <= 0.85);
 });
