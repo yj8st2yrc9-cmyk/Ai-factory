@@ -11,6 +11,7 @@ import type { RegistryDecision } from "./universal-registry.js";
 import { getTaskStore, type TaskEventInput, type TaskStore } from "./task-store.js";
 import { selectValidArtifacts, validateArtifactSet } from "./validation.js";
 import { verifyEvidenceReferences } from "./evidence.js";
+import { collectAgentPerformanceHistory } from "./performance-history.js";
 
 export async function runOne(id: AgentId, prompt: string, phase: NonNullable<AgentResult["phase"]>, agentOverride?: Agent, timeoutMs = config.timeoutMs): Promise<AgentResult> {
   const agent = agentOverride ?? getAgent(id);
@@ -106,14 +107,15 @@ export interface OrchestratorDependencies {
 
 export async function orchestrate(message: string, selected?: AgentId[], synthesize = true, dependencies: OrchestratorDependencies = {}) {
   const select = dependencies.selectParticipants ?? selectParticipants;
-  const selection = select(message, selected);
+  const taskStore = dependencies.taskStore ?? getTaskStore();
+  const performanceHistory = await collectAgentPerformanceHistory(taskStore);
+  const selection = select(message, selected, performanceHistory.byAgent);
   const executeAgent = (id: AgentId, prompt: string, phase: NonNullable<AgentResult["phase"]>) =>
     runOne(id, prompt, phase, dependencies.resolveAgent?.(id));
   const participants = selection.participants;
   const eligibleIds = participants.filter(item => item.decision === "selected").map(item => item.agentId);
 
   const canonicalBrief = createCanonicalTaskBrief(message);
-  const taskStore = dependencies.taskStore ?? getTaskStore();
   const persistenceErrors: string[] = [];
   const recordEvent = async (event: TaskEventInput): Promise<void> => {
     try {
