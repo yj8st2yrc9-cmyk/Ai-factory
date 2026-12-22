@@ -35,7 +35,7 @@ export const config = {
     model: process.env.GROK_MODEL ?? "grok-3-mini",
     baseUrl: process.env.XAI_BASE_URL ?? "https://api.x.ai/v1"
   },
-  muse: {
+  firecrawl: { apiKey: process.env.FIRECRAWL_API_KEY ?? "" },\n  muse: {
     key: process.env.MUSE_API_KEY ?? "",
     model: process.env.MUSE_MODEL ?? "",
     baseUrl: process.env.MUSE_BASE_URL ?? ""
