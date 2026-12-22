@@ -24,6 +24,11 @@ The first dependable Meta Brain release must:
 - Tests cover deterministic construction, risk classification, request preservation and input limits.
 
 ## Stage 2 — Evidence-aware Meta decision
+- A bounded evidence-reference extractor now normalizes and deduplicates public HTTP(S) URLs, rejects unsafe URL forms and caps references per artifact.
+- Extracted references are attached to artifact IDs and recorded in the append-only task event history.
+- A provider-neutral verifier contract supports claim-level outcomes (`supports_claim`, `contradicts_claim`, `inconclusive`, `unavailable`); malformed or cross-host responses are downgraded to unverified.
+- No verifier adapter is enabled by default: extraction is not source verification, and all extracted references remain explicitly unverified until a real trusted adapter is configured.
+
 **Status: first implementation complete; strict fail-closed criterion gates added; semantic/source-verification hardening remains.**
 - Candidate assessments evaluate relevance, structure, actionability, evidence transparency, risks and validation.
 - Acceptance criteria are passed into the decision engine.
