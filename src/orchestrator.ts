@@ -127,7 +127,20 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
   };
   try {
     await recordEvent({ taskId: canonicalBrief.taskId, type: "task_created", payload: { brief: canonicalBrief } });
-  await recordEvent({ taskId: canonicalBrief.taskId, type: "participant_selection", payload: { requiredCapabilities: selection.requiredCapabilities, participants } });
+  await recordEvent({ taskId: canonicalBrief.taskId, type: "participant_selection", payload: {
+    requiredCapabilities: selection.requiredCapabilities,
+    performanceHistory: {
+      source: performanceHistory.source,
+      tasksAnalyzed: performanceHistory.tasksAnalyzed,
+      agentsMeasured: Object.keys(performanceHistory.byAgent).length
+    },
+    participants,
+    performanceHistory: {
+      source: performanceHistory.source,
+      tasksAnalyzed: performanceHistory.tasksAnalyzed,
+      agentsMeasured: Object.keys(performanceHistory.byAgent).length
+    }
+  } });
   const taskBrief = [
     renderCanonicalTaskBrief(canonicalBrief),
     "EXECUTION PHASE: INDEPENDENT GENERATION.",
