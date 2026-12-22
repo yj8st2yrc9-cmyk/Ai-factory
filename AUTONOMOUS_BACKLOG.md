@@ -178,3 +178,15 @@ Each item must pass independent multi-agent generation, peer review, cross-impro
 - No cloud rendering, upload, hosted API, paid service, or deployment was added. Dependencies are pinned to exact versions in the isolated workspace.
 - CI #477 (`51083803432`) passed Typecheck, Build and the complete standard test suite for commit `ae2a1d9aa580eb5feea6695a3accb4f3aa073044`. This does not execute the isolated Motion Canvas workspace build or a real MP4 export; those remain machine-level verification tasks.
 - Remaining: CI verification, install/build on a real owner-controlled machine, export a short MP4 through the editor, and only then design a supported automated/headless worker bridge if the upstream toolchain allows it.
+
+
+## MB-21 — Browser 2D motion and bounded GIF export (2026-12-22)
+
+- Added an isolated browser workspace at `motion-workspaces/2d` with Anime.js 5.1.0 for timed motion, Konva 10.14.0 for interactive 2D canvas scenes, and gifenc 1.0.3 for GIF encoding. These dependencies remain outside the Effectory orchestration core.
+- Added a sample Effectory Motion Lab page with a Konva scene graph, Anime.js live preview, and local GIF download.
+- Added a deterministic frame renderer and gifenc pipeline with limits: 640px maximum dimensions, 60 frames, 20–2,000ms delay, up to 256 colors (128 default), and 8 MiB maximum output.
+- Added explicit root commands: `npm run motion:2d:install`, `npm run motion:2d:studio`, and `npm run motion:2d:build`.
+- Added standard-suite contract tests for dependency pins, export limits, library wiring, and the boundary that this browser workspace is not a background worker.
+- The GIF is encoded in the browser and downloaded locally. No server upload, hosted API, cloud compute, GPU, paid service or automatic dependency installation is configured.
+- The current Effectory background worker does not claim Anime/Konva/GIF jobs. The 2D studio remains an isolated local browser tool; no fake remote render capability is advertised.
+- Remaining: CI verification, install/build in a real browser environment, inspect playback in multiple browsers/devices, and measure GIF memory/size behavior with real artwork before raising limits or adding server-side encoding.
