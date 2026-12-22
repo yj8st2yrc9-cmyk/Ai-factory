@@ -281,3 +281,13 @@ test("quota exhaustion does not trigger a paid fallback provider", async () => {
   assert.equal(paid.status, "blocked");
   assert.equal(paidFallbackInvoked, false);
 });
+
+
+test("direct preflight does not call availability checks for a non-allowlisted provider", async () => {
+  const registry = new UniversalRegistry();
+  let checked = false;
+  registry.register(adapter({ checkAvailability: async () => { checked = true; return "available"; } }));
+  const result = await registry.preflight("agent-a");
+  assert.equal(result.status, "blocked_cost_policy");
+  assert.equal(checked, false);
+});
