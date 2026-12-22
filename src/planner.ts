@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { listAgentProfiles, type BrainId } from "./registry.js";
+import { selectParticipants, type ParticipantRecord } from "./collaboration.js";
 
 export interface PlannedStep {
   id: string;
@@ -16,6 +17,8 @@ export interface TaskPlan {
   request: string;
   intent: string;
   steps: PlannedStep[];
+  requiredCapabilities: string[];
+  participants: ParticipantRecord[];
   approvalRequired: boolean;
   approvalReasons: string[];
   notes: string[];
@@ -43,9 +46,10 @@ export function planTask(request: string): TaskPlan {
     { brain: "analyst" as const, terms: [], objective: "Analizzare la richiesta e determinare il percorso migliore." }
   ];
   const profiles = listAgentProfiles();
+  const selection = selectParticipants(request);
 
   const steps = chosen.map((rule, index): PlannedStep => {
-    const assigned = profiles.filter(profile => profile.brain === rule.brain);
+    const assigned = profiles.filter(profile => profile.capabilities.includes(rule.brain === "code" ? "coding" : rule.brain));
     const configuredAgentIds = assigned.filter(profile => profile.status === "configured").map(profile => profile.id);
     return {
       id: `step_${index + 1}`,
@@ -69,11 +73,14 @@ export function planTask(request: string): TaskPlan {
     request,
     intent: selected.length ? "multi_brain" : "general_analysis",
     steps,
+    requiredCapabilities: selection.requiredCapabilities,
+    participants: selection.participants,
     approvalRequired: approvalReasons.length > 0,
     approvalReasons,
     notes: [
       "Il planner crea un piano: non esegue ancora le attività.",
-      "Un agente è operativo solo se il relativo provider risulta configurato.",
+      "La selezione mostra separatamente configurazione, pertinenza e autorizzazione gratuita.",
+      "Le chiamate API sono bloccate finché il provider non è inserito esplicitamente in EFFECTORY_ZERO_COST_AGENT_IDS.",
       "Le azioni sensibili richiedono approvazione esplicita prima dell'esecuzione."
     ]
   };
