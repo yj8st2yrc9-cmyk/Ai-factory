@@ -83,3 +83,9 @@ Each item must pass independent multi-agent generation, peer review, cross-impro
 - Added registry-level tests for approved test execution, exact evidence references, verified-capability projection, and revocation.
 - Latest code commit: `9f0e295973a706601aadbfa1decb76822251f1f6`. A workflow run was not returned for this commit when queried; CI status is therefore pending/unverified for this exact revision. Earlier CI success does not cover these changes.
 - Remaining: add local contract runners for additional adapters and, separately, provider runtime checks with explicit cost/authorization gates. Never describe a local input contract as proof of end-to-end provider capability.
+
+## MB-13 — Adapter-scoped contract authorization (2026-12-22)
+- Hardened the attestation registry so every approved contract is bound to an explicit adapter identity (`agentId`) as well as a capability and test ID. A contract approved for Firecrawl cannot be invoked to attest Grok, Gemini, or another adapter.
+- Updated Firecrawl's search/scrape local contracts to bind specifically to `firecrawl`; added unit and production-registry regression coverage for cross-adapter borrowing.
+- This closes an identity-scope weakness in the earlier generic contract map. No network calls, provider credentials, or paid API usage were introduced.
+- CI has not yet returned a workflow run for the latest code revisions queried; this change remains unverified by CI until a run is observed.
