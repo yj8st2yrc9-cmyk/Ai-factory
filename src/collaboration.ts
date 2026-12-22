@@ -113,7 +113,9 @@ export function selectParticipants(request: string, requestedIds?: AgentId[], pe
       || !costEvidenceValid) {
       return { ...base, decision: "blocked_cost_policy" as const, reason: "Costo non verificato o evidenza non coerente con la policy zero-cost." };
     }
-    const runtimeAvailability = entry.runtimeStatus?.availability ?? entry.availability;
+    const runtimeAvailability = entry.runtimeStatus?.checkedAt
+      ? entry.runtimeStatus.availability
+      : entry.availability;
     if (runtimeAvailability === "unavailable") {
       return { ...base, decision: "unavailable" as const, reason: "L'ultima evidenza runtime segnala il provider come non disponibile." };
     }
@@ -139,7 +141,7 @@ export function selectParticipants(request: string, requestedIds?: AgentId[], pe
       ...(runtimeAvailability === "unknown" ? {} : { runtimeAvailable: runtimeAvailability === "available" }),
       operatorGranted: entry.grantedOperations.includes("generate"),
       costPolicyEligible: config.zeroCostAgentIds.includes(profile.id) && costEvidenceValid,
-      quotaAvailable: runtimeAvailability !== "quota_exhausted",
+      quotaAvailable: true, // quota_exhausted was returned above; all candidates reaching scoring passed this gate.
       configured: profile.status === "configured" && entry.configured,
       operationSupported: entry.supportedOperations.includes("generate")
     });
