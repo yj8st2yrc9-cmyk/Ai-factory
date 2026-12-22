@@ -51,6 +51,15 @@ test("evidence-rich candidate can pass explicit acceptance gates", () => {
   assert.equal(decision.assessments[0].evidenceStatus, "referenced_unverified");
   assert.ok(decision.assessments[0].confidence <= 0.85);
 });
+test("a URL without an explicit uncertainty label cannot satisfy the evidence gate", () => {
+  const urlOnly = evidenceRich.replace(" (reference captured, not independently verified by this evaluator)", "");
+  const candidate = createArtifact(result("gemini", urlOnly), "generation");
+  const decision = decideMeta([candidate], { originalRequest: request, acceptanceCriteria: criteria });
+  assert.equal(decision.status, "no_valid_candidate");
+  assert.equal(decision.assessments[0].accepted, false);
+  assert.equal(decision.assessments[0].evidenceTransparency, 1);
+  assert.match(decision.assessments[0].limitations.join(" "), /does not declare|non dichiara|non verificat/i);
+});
 
 test("polished but unsupported prose cannot win by style alone", () => {
   const polished = [

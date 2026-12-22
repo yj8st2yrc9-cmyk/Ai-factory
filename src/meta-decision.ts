@@ -147,10 +147,11 @@ export function assessArtifact(artifact: ArtifactRecord, context: DecisionContex
   const actionability = Math.min(3, countMatches(lower, [/\b(step|passo|implement|create|crea|use|usa|run|esegui|build|costruisci)\b/, /\b(should|must|deve|bisogna|occorre|next|successiv)\b/, /\b(\d+\s*(day|giorni|hour|ore|€|%|ms))\b/]));
   const riskAwareness = Math.min(3, countMatches(lower, [/risk|rischi|limitation|limite|uncertain|incertezz/, /assumption|assunzion|trade-off|controindicaz/, /failure|failures|fallimento|errore|privacy|security|sicurezza/]));
   const validation = Math.min(3, countMatches(lower, [/test|verifica|validate|valida|build|typecheck|benchmark/, /acceptance criteria|criteri di accettazione|expected result|risultato atteso/, /reproduce|riproduc|checklist|controllo/]));
-  const hasEvidenceReference = /https?:\/\/|\[[^\]]+\]/.test(text);
+  const hasEvidenceReference = /https?:\/\/|\[\d{1,3}\]/.test(text);
   const explicitlyUnverified = /unverified|not verified|cannot verify|not independently verified|non verificat|non posso verificare|da verificare/i.test(text);
   const evidenceStatus: CandidateAssessment["evidenceStatus"] = hasEvidenceReference ? "referenced_unverified" : explicitlyUnverified ? "explicitly_unverified" : "missing";
-  const evidenceTransparency = evidenceStatus === "missing" ? 0 : evidenceStatus === "referenced_unverified" ? 3 : 2;
+  // A URL or citation marker is only a lead until independently checked. Without an explicit uncertainty label it earns partial credit only.
+  const evidenceTransparency = hasEvidenceReference ? (explicitlyUnverified ? 2 : 1) : explicitlyUnverified ? 2 : 0;
   const relevance = requestRelevance(text, context.originalRequest);
   const unsupportedClaimSignals = unsupportedSignals(text);
   const relevantReviews = (context.peerReviews ?? []).filter(review => review.targetArtifactId === artifact.id && review.reviewer !== artifact.agent);
@@ -168,7 +169,12 @@ export function assessArtifact(artifact: ArtifactRecord, context: DecisionContex
       return { criterion, status: relevance >= 1.5 ? "met" : relevance > 0 ? "partial" : "not_met", reason: "Pertinenza lessicale " + relevance + "/3; non equivale a comprensione semantica." };
     }
     if (/factual claims|evidence|evidenze|fonti|supported by/.test(value)) {
-      return { criterion, status: evidenceTransparency >= 2 ? "met" : "not_met", reason: evidenceStatus === "referenced_unverified" ? "Riferimenti presenti ma non verificati automaticamente." : evidenceStatus === "explicitly_unverified" ? "Le informazioni non verificate sono dichiarate." : "Mancano riferimenti o dichiarazioni di non verifica." };
+      const status = evidenceTransparency >= 2 ? "met" : evidenceTransparency > 0 ? "partial" : "not_met";
+      const reason = evidenceStatus === "referenced_unverified"
+        ? explicitlyUnverified ? "Riferimenti presenti e dichiarati non verificati; non sono trattati come prova." : "Riferimenti presenti ma non verificati e senza una dichiarazione esplicita di incertezza."
+        : evidenceStatus === "explicitly_unverified" ? "Le informazioni non verificate sono dichiarate."
+        : "Mancano riferimenti o dichiarazioni di non verifica.";
+      return { criterion, status, reason };
     }
     if (/risks|limitations|assumptions|rischi|limiti|ipotesi/.test(value)) {
       const covered = riskAwareness >= 2 && hasSection(text, ["Assumptions", "Assunzioni"]) && hasSection(text, ["Risks", "Rischi", "Limitations", "Limiti"]);
@@ -189,6 +195,7 @@ export function assessArtifact(artifact: ArtifactRecord, context: DecisionContex
   if (!hasSection(text, ["Risks", "Risk", "Rischi", "Limitations", "Limiti"])) limitations.push("Sezione rischi/limiti mancante.");
   if (!hasSection(text, ["Validation", "Verification", "Test", "Validazione", "Verifica"])) limitations.push("Sezione di validazione mancante.");
   if (evidenceStatus === "missing") limitations.push("Nessuna fonte/riferimento o dichiarazione esplicita di non verifica.");
+  if (evidenceStatus === "referenced_unverified" && !explicitlyUnverified) limitations.push("I riferimenti non sono verificati e la proposta non dichiara esplicitamente questa incertezza.");
   if (unsupportedClaimSignals > 3) limitations.push(unsupportedClaimSignals + " segnali di affermazioni fattuali senza evidenza o cautela.");
   if (criteria.some(item => item.status === "not_met")) limitations.push("Uno o più criteri di accettazione non risultano soddisfatti.");
   if (peerReviewSignals.length) limitations.push("Peer review: " + peerReviewSignals.length + " rilievi su criteri; sono segnali da verificare, non verdetti.");
@@ -203,6 +210,8 @@ export function assessArtifact(artifact: ArtifactRecord, context: DecisionContex
     && evidenceStatus !== "missing" && unsupportedClaimSignals <= 6 && !criteria.some(item => item.status === "not_met");
   const accepted = hardGates && score >= minimumScore;
   let confidence = Math.max(0, Math.min(0.85, score / 18 * (accepted ? 1 : 0.65)));
+  if (evidenceStatus === "referenced_unverified") confidence = Math.min(confidence, 0.65);
+  if (evidenceStatus === "explicitly_unverified") confidence = Math.min(confidence, 0.5);
   if (peerCriticalFindings.length || peerUnsupportedClaims.length) confidence = Math.min(confidence, 0.6);
   return { artifactId: artifact.id, agent: artifact.agent, phase: artifact.phase, score: Math.round(score * 100) / 100, confidence: Math.round(confidence * 100) / 100, accepted, dimensions: { relevance, structure, actionability, evidenceTransparency, riskAwareness, validation }, criteria, unsupportedClaimSignals, evidenceStatus, peerReviewSignals, peerUnsupportedClaims, peerCriticalFindings, limitations };
 }
