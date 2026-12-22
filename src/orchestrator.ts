@@ -4,6 +4,7 @@ import { selectParticipants } from "./collaboration.js";
 import { createArtifact, decideMeta } from "./meta-decision.js";
 import type { AgentId, AgentResult } from "./types.js";
 import { createCanonicalTaskBrief, renderCanonicalTaskBrief } from "./task-contract.js";
+import type { TaskRisk } from "./task-contract.js";
 import { listUniversalRegistry, universalRegistry } from "./registry.js";
 import { discoverToolRequirements } from "./tool-discovery.js";
 import type { RegistryDecision } from "./universal-registry.js";
@@ -43,21 +44,21 @@ interface ToolSelectionRecord {
   decision: RegistryDecision;
   reason: string;
 }
-function selectToolProviders(requirements: Array<{ capability: string; reason: string }>): ToolSelectionRecord[] {
+function selectToolProviders(requirements: Array<{ capability: string; reason: string }>, risk: TaskRisk): ToolSelectionRecord[] {
   return listUniversalRegistry().filter(entry => entry.kind === "tool_provider").map(entry => {
     const matchedCapabilities = requirements.filter(item => entry.capabilities.includes(item.capability)).map(item => item.capability);
     if (!matchedCapabilities.length) {
       return { id: entry.id, name: entry.name, matchedCapabilities, decision: "not_relevant" as const, reason: "Nessuna capability richiesta da questo incarico." };
     }
     const checks = matchedCapabilities.map(capability =>
-      universalRegistry.select({ capabilities: [capability], operation: "invoke_tool" }).find(item => item.id === entry.id)
+      universalRegistry.select({ capabilities: [capability], operation: "invoke_tool", risk }).find(item => item.id === entry.id)
     ).filter((item): item is NonNullable<typeof item> => Boolean(item));
     const eligible = checks.filter(item => item.decision === "selected" || item.decision === "availability_unknown");
     if (eligible.length) {
       const decision = eligible.some(item => item.decision === "selected") ? "selected" : "availability_unknown";
       return { id: entry.id, name: entry.name, matchedCapabilities, decision, reason: eligible.map(item => item.reason).join(" ") };
     }
-    const priority: RegistryDecision[] = ["quota_exhausted", "unavailable", "blocked_cost_policy", "not_configured", "disabled", "unsupported_operation", "not_relevant"];
+    const priority: RegistryDecision[] = ["approval_required", "quota_exhausted", "unavailable", "blocked_cost_policy", "not_configured", "disabled", "unsupported_operation", "not_relevant"];
     const chosen = priority.map(status => checks.find(item => item.decision === status)).find(Boolean);
     return { id: entry.id, name: entry.name, matchedCapabilities, decision: chosen?.decision ?? "not_relevant", reason: chosen?.reason ?? "Provider non selezionabile." };
   });
@@ -84,7 +85,7 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
 
   // Phase 1: model agents and relevant tool providers work in parallel.
   const toolRequirements = discoverToolRequirements(message);
-  const toolSelection = selectToolProviders(toolRequirements);
+  const toolSelection = selectToolProviders(toolRequirements, canonicalBrief.risk);
   await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "tool_selection", payload: { requirements: toolRequirements, selection: toolSelection } });
   const toolResultsPromise = Promise.all(toolSelection.map(async item => {
     if (item.decision !== "selected" && item.decision !== "availability_unknown") {
@@ -93,7 +94,9 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
     const result = await universalRegistry.execute(item.id, "invoke_tool", {
       taskId: canonicalBrief.taskId,
       prompt: taskBrief,
-      context: { requiredCapabilities: item.matchedCapabilities }
+      context: { requiredCapabilities: item.matchedCapabilities },
+      risk: canonicalBrief.risk,
+      approvalGranted: false
     });
     return { id: item.id, name: item.name, matchedCapabilities: item.matchedCapabilities, ...result };
   }));
