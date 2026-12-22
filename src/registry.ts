@@ -116,6 +116,7 @@ export function listUniversalRegistry() {
     declaredCapabilities: [...entry.capabilities],
     verifiedCapabilities: [...(entry.verifiedCapabilities ?? [])],
     grantedOperations: universalRegistry.grantedOperations(entry.id),
-    supportedOperations: universalRegistry.supportedOperations(entry.id)
+    supportedOperations: universalRegistry.supportedOperations(entry.id),
+    runtimeStatus: universalRegistry.runtimeStatus(entry.id)
   }));
 }
