@@ -301,3 +301,42 @@ test("OSINT directory is exposed as a non-executable human resource", async () =
   assert.ok(resource?.policyNotes.some(note => note.includes("https://github.com/jivoi/awesome-osint")));
   assert.ok(resource?.policyNotes.some(note => note.includes("not an installable package")));
 });
+
+test("registry snapshots descriptors and adapter methods against caller mutation", async () => {
+  const registry = new UniversalRegistry(new Set(["agent-a"]));
+  const sourceDescriptor = descriptor({ capabilities: ["reasoning"], policyNotes: ["original"] });
+  let originalCalled = false;
+  const sourceAdapter = adapter({
+    descriptor: sourceDescriptor,
+    generate: async () => { originalCalled = true; return { content: "original adapter" }; }
+  });
+  registry.register(sourceAdapter);
+
+  // Mutating the caller-owned objects after registration must not change policy
+  // or replace the executable method held by the registry.
+  sourceDescriptor.enabled = false;
+  sourceDescriptor.costStatus = "paid";
+  sourceDescriptor.capabilities.push("admin");
+  sourceAdapter.generate = async () => ({ content: "mutated adapter" });
+
+  const exposed = registry.get("agent-a");
+  assert.ok(exposed);
+  exposed.enabled = false;
+  exposed.capabilities.push("admin");
+  exposed.policyNotes.push("caller mutation");
+
+  const listed = registry.list()[0];
+  listed.enabled = false;
+  listed.capabilities.push("listed mutation");
+
+  const selection = registry.select({ capabilities: ["reasoning"], operation: "generate" })[0];
+  assert.equal(selection.decision, "availability_unknown");
+  assert.deepEqual(registry.get("agent-a")?.capabilities, ["reasoning"]);
+  assert.deepEqual(registry.get("agent-a")?.policyNotes, ["original"]);
+
+  const result = await registry.execute("agent-a", "generate", { taskId: "t-snapshot", prompt: "hello" });
+  assert.equal(result.status, "success");
+  assert.equal(originalCalled, true);
+  if (result.status === "success") assert.equal(result.output.content, "original adapter");
+});
+
