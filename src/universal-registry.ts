@@ -104,7 +104,7 @@ export class UniversalRegistry {
 
   async execute(id: string, operation: RegistryOperation, input: AdapterInput): Promise<
     { status: "success"; output: AdapterOutput } | { status: "blocked"; reason: string } |
-    { status: "unsupported"; reason: string } | { status: "unavailable"; reason: string }
+    { status: "unsupported"; reason: string } | { status: "unavailable"; reason: string } | { status: "quota_exhausted"; reason: string }
   > {
     const adapter = this.adapters.get(id);
     if (!adapter) return { status: "unavailable", reason: "Provider non registrato." };
