@@ -120,7 +120,9 @@ export class UniversalRegistry {
     }
     const preflight = await this.preflight(id);
     if (preflight.availability === "quota_exhausted") return { status: "quota_exhausted", reason: preflight.reason };
-    if (preflight.availability !== "available") return { status: "unavailable", reason: preflight.reason };
+    if (preflight.availability === "unavailable") return { status: "unavailable", reason: preflight.reason };
+    // Unknown is not the same as unavailable. After cost, capability and approval gates pass,
+    // the real operation is the only remaining way to discover runtime availability.
     const method = operation === "generate" ? adapter.generate : operation === "review" ? adapter.review : operation === "improve" ? adapter.improve : adapter.invokeTool;
     if (!method) return { status: "unsupported", reason: "Operazione non implementata dall'adapter." };
     try { return { status: "success", output: await method(input) }; }

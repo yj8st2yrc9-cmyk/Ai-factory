@@ -76,6 +76,19 @@ test("quota exhaustion blocks execution and is not disguised as another status",
   assert.equal(result.status, "quota_exhausted");
   if (result.status === "quota_exhausted") assert.match(result.reason, /Stato restituito/);
 });
+test("unknown availability without a preflight adapter is tested by the actual operation", async () => {
+  const registry = new UniversalRegistry();
+  let invoked = false;
+  registry.register(adapter({
+    descriptor: descriptor({ availability: "unknown" }),
+    checkAvailability: undefined,
+    generate: async input => { invoked = true; return { content: "executed:" + input.prompt }; }
+  }));
+  const result = await registry.execute("agent-a", "generate", { taskId: "t-unknown", prompt: "hello" });
+  assert.equal(result.status, "success");
+  assert.equal(invoked, true);
+  if (result.status === "success") assert.equal(result.output.content, "executed:hello");
+});
 
 test("capability mismatch excludes the provider with a reason", () => {
   const registry = new UniversalRegistry();
