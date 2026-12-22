@@ -100,7 +100,8 @@ test("capability mismatch excludes the provider with a reason", () => {
 
 
 test("provider-neutral model adapters join orchestration while tools stay separate", async () => {
-  process.env.EFFECTORY_ZERO_COST_AGENT_IDS = (process.env.EFFECTORY_ZERO_COST_AGENT_IDS ?? "") + ",test-dynamic-model,test-dynamic-review-model";
+  process.env.EFFECTORY_ZERO_COST_AGENT_IDS = "test-dynamic-model,test-dynamic-review-model";
+  process.env.OPENAI_API_KEY = "test-only-placeholder";
   const { registerUniversalAdapter, listAgentProfiles, listUniversalRegistry } = await import("./registry.js");
   const { selectParticipants } = await import("./collaboration.js");
   const { getAgent } = await import("./providers.js");
