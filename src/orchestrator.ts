@@ -181,7 +181,7 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
         "Nessuna proposta ha superato i criteri minimi del Meta Brain. Non viene selezionata una risposta vincente.",
         "## Limiti rilevati",
         ...metaDecision.assessments.map(item => `- ${item.agent} (${item.phase}): ${item.limitations.join(" ")}`),
-        "## Proposte conservate",
+        "## Proposte conservate (integrità da verificare)",
         ...artifacts.map(item => `### ${item.agent} — ${item.phase}\n${item.content}`)
       ].join("\n\n")
     : synthesize
@@ -204,7 +204,10 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
           const execution = toolResults.find(result => result.id === item.id);
           return "- " + item.name + " [" + item.decision + "]: " + (execution?.status === "success" ? execution.output.content : execution?.reason ?? item.reason);
         }).join("\n");
-  const finalAnswer = answer + "\n\n## Tool providers\n" + toolSummary;
+  const validationSummary = artifactValidation.results.length
+    ? artifactValidation.results.map(item => "- " + item.agent + " [" + item.phase + "]: " + (item.passed ? "integrità superata" : item.checks.filter(check => !check.passed).map(check => check.id + ": " + check.detail).join("; "))).join("\n")
+    : "Nessun artefatto prodotto.";
+  const finalAnswer = answer + "\n\n## Integrità degli artefatti\n" + validationSummary + "\n\n## Tool providers\n" + toolSummary;
 
   return {
     taskId: canonicalBrief.taskId,
