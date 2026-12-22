@@ -8,7 +8,7 @@ import type { TaskRisk } from "./task-contract.js";
 import { listUniversalRegistry, universalRegistry } from "./registry.js";
 import { discoverToolRequirements } from "./tool-discovery.js";
 import type { RegistryDecision } from "./universal-registry.js";
-import { getTaskStore, type TaskStore } from "./task-store.js";
+import { getTaskStore, type TaskEventInput, type TaskStore } from "./task-store.js";
 import { validateArtifactSet } from "./validation.js";
 import { verifyEvidenceReferences } from "./evidence.js";
 
@@ -114,9 +114,18 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
 
   const canonicalBrief = createCanonicalTaskBrief(message);
   const taskStore = dependencies.taskStore ?? getTaskStore();
+  const persistenceErrors: string[] = [];
+  const recordEvent = async (event: TaskEventInput): Promise<void> => {
+    try {
+      await taskStore.appendEvent(event);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown task-store error";
+      persistenceErrors.push(event.type + ": " + message.slice(0, 500));
+    }
+  };
   try {
-    await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "task_created", payload: { brief: canonicalBrief } });
-  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "participant_selection", payload: { requiredCapabilities: selection.requiredCapabilities, participants } });
+    await recordEvent({ taskId: canonicalBrief.taskId, type: "task_created", payload: { brief: canonicalBrief } });
+  await recordEvent({ taskId: canonicalBrief.taskId, type: "participant_selection", payload: { requiredCapabilities: selection.requiredCapabilities, participants } });
   const taskBrief = [
     renderCanonicalTaskBrief(canonicalBrief),
     "EXECUTION PHASE: INDEPENDENT GENERATION.",
@@ -130,7 +139,7 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
   // Phase 1: model agents and relevant tool providers work in parallel.
   const toolRequirements = discoverToolRequirements(message);
   const toolSelection = selectToolProviders(toolRequirements, canonicalBrief.risk);
-  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "tool_selection", payload: { requirements: toolRequirements, selection: toolSelection } });
+  await recordEvent({ taskId: canonicalBrief.taskId, type: "tool_selection", payload: { requirements: toolRequirements, selection: toolSelection } });
   const toolResultsPromise = Promise.all(toolSelection.map(async item => {
     if (item.decision !== "selected" && item.decision !== "availability_unknown") {
       return { id: item.id, name: item.name, matchedCapabilities: item.matchedCapabilities, status: "not_invoked" as const, reason: item.reason };
@@ -149,10 +158,10 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
     toolResultsPromise
   ]);
   const proposals = successful(results);
-  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "phase_status", payload: { phase: "generation", status: phaseOutcome(results, eligibleIds.length), attempted: eligibleIds.length, succeeded: proposals.length, failed: results.length - proposals.length, note: eligibleIds.length === 0 ? "No eligible agents were selected; generation was skipped." : undefined } });
+  await recordEvent({ taskId: canonicalBrief.taskId, type: "phase_status", payload: { phase: "generation", status: phaseOutcome(results, eligibleIds.length), attempted: eligibleIds.length, succeeded: proposals.length, failed: results.length - proposals.length, note: eligibleIds.length === 0 ? "No eligible agents were selected; generation was skipped." : undefined } });
   const originalArtifacts = proposals.map(proposal => createArtifact(proposal, "generation"));
   const originalByAgent = new Map(originalArtifacts.map(artifact => [artifact.agent, artifact]));
-  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "generation_results_recorded", payload: { results, toolResults, originalArtifacts } });
+  await recordEvent({ taskId: canonicalBrief.taskId, type: "generation_results_recorded", payload: { results, toolResults, originalArtifacts } });
 
   // Phase 2: reciprocal peer review begins only after all independent proposals finish.
   const reviewResults = await Promise.all(proposals.map(reviewer => {
@@ -179,9 +188,9 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
   }));
   const reviewAttempts = reviewResults.filter((item): item is AgentResult => item !== null);
   const reviews = successful(reviewAttempts);
-  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "phase_status", payload: { phase: "peer_review", status: phaseOutcome(reviewAttempts, reviewAttempts.length), attempted: reviewAttempts.length, succeeded: reviews.length, failed: reviewAttempts.length - reviews.length, note: reviewAttempts.length === 0 ? "Peer review requires at least two successful independent proposals; phase skipped." : undefined } });
+  await recordEvent({ taskId: canonicalBrief.taskId, type: "phase_status", payload: { phase: "peer_review", status: phaseOutcome(reviewAttempts, reviewAttempts.length), attempted: reviewAttempts.length, succeeded: reviews.length, failed: reviewAttempts.length - reviews.length, note: reviewAttempts.length === 0 ? "Peer review requires at least two successful independent proposals; phase skipped." : undefined } });
   const structuredPeerReviews = reviews.flatMap(review => parsePeerReviewResult(review.agent, review.content, originalArtifacts.map(item => item.id)));
-  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "peer_review_results_recorded", payload: { reviewAttempts: reviewResults.filter((item): item is AgentResult => item !== null), reviews, structuredPeerReviews } });
+  await recordEvent({ taskId: canonicalBrief.taskId, type: "peer_review_results_recorded", payload: { reviewAttempts: reviewResults.filter((item): item is AgentResult => item !== null), reviews, structuredPeerReviews } });
 
   // Phase 3: each author improves its own proposal using feedback from other agents.
   // Original proposals are never overwritten; improved artifacts point back to them.
@@ -211,7 +220,7 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
   );
   const improvementAttempts = improvementsWithParents.map(item => item.result);
   const improvements = successful(improvementAttempts);
-  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "phase_status", payload: { phase: "cross_improvement", status: phaseOutcome(improvementAttempts, improvementResults.filter(item => item !== null).length), attempted: improvementAttempts.length, succeeded: improvements.length, failed: improvementAttempts.length - improvements.length, note: improvementResults.every(item => item === null) ? "No peer feedback was available to drive an improvement; phase skipped." : undefined } });
+  await recordEvent({ taskId: canonicalBrief.taskId, type: "phase_status", payload: { phase: "cross_improvement", status: phaseOutcome(improvementAttempts, improvementResults.filter(item => item !== null).length), attempted: improvementAttempts.length, succeeded: improvements.length, failed: improvementAttempts.length - improvements.length, note: improvementResults.every(item => item === null) ? "No peer feedback was available to drive an improvement; phase skipped." : undefined } });
   const parentByAgent = new Map(improvementsWithParents.map(item => [item.result.agent, item.parentId]));
   const improvedArtifacts = improvements.map(result =>
     createArtifact(result, "improvement", parentByAgent.get(result.agent))
@@ -236,14 +245,14 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
   }));
   const finalReviewAttempts = finalReviewResults.filter((item): item is AgentResult => item !== null);
   const finalReviews = successful(finalReviewAttempts);
-  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "phase_status", payload: { phase: "post_improvement_review", status: phaseOutcome(finalReviewAttempts, finalReviewAttempts.length), attempted: finalReviewAttempts.length, succeeded: finalReviews.length, failed: finalReviewAttempts.length - finalReviews.length, note: finalReviewAttempts.length === 0 ? "Post-improvement review requires at least two improved artifacts; phase skipped." : undefined } });
+  await recordEvent({ taskId: canonicalBrief.taskId, type: "phase_status", payload: { phase: "post_improvement_review", status: phaseOutcome(finalReviewAttempts, finalReviewAttempts.length), attempted: finalReviewAttempts.length, succeeded: finalReviews.length, failed: finalReviewAttempts.length - finalReviews.length, note: finalReviewAttempts.length === 0 ? "Post-improvement review requires at least two improved artifacts; phase skipped." : undefined } });
   const finalStructuredPeerReviews = finalReviews.flatMap(review =>
     parsePeerReviewResult(review.agent, review.content, improvedArtifacts.map(item => item.id))
   );
   const allStructuredPeerReviews = [...structuredPeerReviews, ...finalStructuredPeerReviews];
 
-  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "improvement_results_recorded", payload: { improvementAttempts: improvementsWithParents.map(item => item.result), improvements, artifacts: [...originalArtifacts, ...improvedArtifacts] } });
-  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "post_improvement_review_results_recorded", payload: { reviewAttempts: finalReviewResults.filter((item): item is AgentResult => item !== null), finalReviews, finalStructuredPeerReviews } });
+  await recordEvent({ taskId: canonicalBrief.taskId, type: "improvement_results_recorded", payload: { improvementAttempts: improvementsWithParents.map(item => item.result), improvements, artifacts: [...originalArtifacts, ...improvedArtifacts] } });
+  await recordEvent({ taskId: canonicalBrief.taskId, type: "post_improvement_review_results_recorded", payload: { reviewAttempts: finalReviewResults.filter((item): item is AgentResult => item !== null), finalReviews, finalStructuredPeerReviews } });
 
   const artifacts = [...originalArtifacts, ...improvedArtifacts];
   const artifactValidation = validateArtifactSet(artifacts);
@@ -252,8 +261,8 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
     agent: artifact.agent,
     references: await verifyEvidenceReferences(artifact.content)
   })));
-  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "evidence_references_extracted", payload: { artifactEvidence } });
-  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "validation_completed", payload: artifactValidation });
+  await recordEvent({ taskId: canonicalBrief.taskId, type: "evidence_references_extracted", payload: { artifactEvidence } });
+  await recordEvent({ taskId: canonicalBrief.taskId, type: "validation_completed", payload: artifactValidation });
   const validArtifacts = artifacts.filter(artifact => artifactValidation.results.find(result => result.artifactId === artifact.id)?.passed);
   const metaDecision = decideMeta(validArtifacts, {
     originalRequest: canonicalBrief.originalRequest,
@@ -261,7 +270,7 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
     peerReviews: allStructuredPeerReviews
   });
   const chosen = validArtifacts.find(artifact => artifact.id === metaDecision.recommendedArtifactId);
-  await taskStore.appendEvent({ taskId: canonicalBrief.taskId, type: "meta_decision_completed", payload: { metaDecision, artifacts, artifactValidation } });
+  await recordEvent({ taskId: canonicalBrief.taskId, type: "meta_decision_completed", payload: { metaDecision, artifacts, artifactValidation } });
   const alternatives = metaDecision.alternatives
     .map(id => artifacts.find(artifact => artifact.id === id))
     .filter((artifact): artifact is NonNullable<typeof artifact> => Boolean(artifact));
@@ -330,15 +339,24 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
     artifactEvidence,
     artifactValidation,
     metaDecision,
-    metaStatus: chosen ? "evidence_gated_recommendation" : "no_decision"
+    metaStatus: chosen ? "evidence_gated_recommendation" : "no_decision",
+    executionStatus: persistenceErrors.length ? "completed_with_persistence_errors" : "completed",
+    persistenceStatus: persistenceErrors.length ? "failed" : "ok",
+    persistenceErrors,
+    phaseStatuses: {
+      generation: phaseOutcome(results, eligibleIds.length),
+      peer_review: phaseOutcome(reviewAttempts, reviewAttempts.length),
+      cross_improvement: phaseOutcome(improvementAttempts, improvementAttempts.length),
+      post_improvement_review: phaseOutcome(finalReviewAttempts, finalReviewAttempts.length)
+    }
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown orchestration error";
-    await taskStore.appendEvent({
+    await recordEvent({
       taskId: canonicalBrief.taskId,
       type: "task_failed",
       payload: { error: message.slice(0, 1000) }
-    }).catch(() => undefined);
+    });
     throw error;
   }
 }
