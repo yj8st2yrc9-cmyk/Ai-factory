@@ -205,3 +205,15 @@ Each item must pass independent multi-agent generation, peer review, cross-impro
 - No remote models/textures, hosted APIs, cloud rendering, GPU rental, paid service, upload or deployment configured.
 - CI #501 (`51085338408`) passed Typecheck, Build and the complete standard test suite for commit `0de88195168aff189e39928f82e098fe11cb89dc`. The core CI validates the workspace contract tests, but does not install/build the isolated Three.js workspace or execute a WebGL browser session.
 - Remaining: CI verification, real workspace install/build on a browser-capable machine, test touch and WebGL on target mobile devices, then add a GLTF/GLB import pipeline and assess LUME compatibility.
+
+
+## MB-23 — Local 3D Asset Engine (2026-12-22)
+
+- Extended `motion-workspaces/3d` with Three.js `GLTFLoader` for local GLB/GLTF model import.
+- GLB is self-contained; GLTF can be imported with its referenced local BIN and texture files selected in the same file picker. A URL modifier maps only selected local companions and blocks remote, absolute and unselected external resource requests.
+- Added conservative import limits: exactly one model, up to 32 files, 50 MiB total, supported image/BIN companion extensions, 1,000 meshes and 2,000,000 vertices. Duplicate filenames and unsupported extensions are rejected. Import only trusted files; these limits reduce but do not eliminate malformed-asset risk.
+- Added automatic object framing, compatible material color/metalness/roughness controls, local PNG export, and resource disposal when replacing or unloading an asset.
+- Material changes affect only the in-memory preview; the original asset is not rewritten or exported as modified GLB.
+- Added source-level contract tests for file bounds, local-only dependency resolution, UI wiring and resource cleanup. Added them to the standard Effectory test suite.
+- No server upload, remote asset URL, hosted API, cloud compute, GPU rental, paid service or deployment configured. The background worker does not claim GLTF import or Three.js render jobs.
+- Remaining: CI verification, build/install the isolated 3D workspace on a real host, validate representative GLB and GLTF+BIN+texture files, test WebGL on target mobile devices, and measure load-time/memory behavior before adjusting limits.
