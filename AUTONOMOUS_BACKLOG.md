@@ -75,3 +75,11 @@ Each item must pass independent multi-agent generation, peer review, cross-impro
 - No production contract runners were added. The approved contract list remains empty, so attempts to attest an unapproved capability fail closed. This is deliberate: provider-declared capability and ChatGPT discovery are not proof.
 - CI run #384 (`51068810109`) passed Typecheck, Build, and the complete Tests step on commit `980eea41c906f8f0e26e35e0485908264880e1bd`.
 - Remaining MB-13 work: define narrowly scoped, source-controlled local contract runners for real adapters; add tests proving pass, failure, expiry, revocation, and lifecycle projection through the production registry. Do not mark remote provider behavior verified by a local input-validation test.
+
+## MB-13 — First production-registered local adapter contracts (2026-12-22)
+- Registered two source-controlled, deterministic Firecrawl input-contract runners: `web-search` and `web-scrape`.
+- Search contract validates normalization of a bounded query/limit; scrape contract validates a public HTTPS URL through the existing pure normalizer. Neither runner performs network I/O, calls Firecrawl, consumes provider credits, or verifies remote provider availability, pricing, quota, or returned content.
+- Attestations are created only when the corresponding approved runner is explicitly executed. Registry lifecycle output then reflects only those tested capabilities; operator revocation removes the capability from the verified view.
+- Added registry-level tests for approved test execution, exact evidence references, verified-capability projection, and revocation.
+- Latest code commit: `9f0e295973a706601aadbfa1decb76822251f1f6`. A workflow run was not returned for this commit when queried; CI status is therefore pending/unverified for this exact revision. Earlier CI success does not cover these changes.
+- Remaining: add local contract runners for additional adapters and, separately, provider runtime checks with explicit cost/authorization gates. Never describe a local input contract as proof of end-to-end provider capability.
