@@ -217,3 +217,14 @@ The owner supplied the visual reference “100 Data & Analytics Tools Worth Expl
 - **Binary upload status: pending.** Do not claim the image file is present in GitHub until a binary upload and branch-tree verification succeed.
 - The five design references are recorded separately: sceneai.art, land-book.com, 60fps.design, recent.design and landdding.com.
 
+## Infrastructure discovery and VPS/storage planning — 2026-12-22
+
+- Owner supplied https://github.com/ripienaar/free-for-dev as the discovery source for free-tier compute, VPS-like environments, PaaS, object storage, databases, networking, monitoring and developer infrastructure.
+- Important distinction: free-for-dev is a curated catalogue of SaaS/PaaS/IaaS free tiers, not a complete VPS list and not a self-hosted software catalogue. Free-tier eligibility, region, account verification, idle reclamation, quotas and overages must be checked against official provider terms.
+- Initial candidates extracted for evaluation: Oracle Cloud Always Free (potential Ampere allocation 2 OCPUs/12 GB RAM and up to 200 GB block volume; ARM64 and idle-reclamation checks required); Google Compute Engine e2-micro (tiny, region-restricted); InstaBox (4 vCPU/8 GiB/20 GiB temporary sandbox, not persistent; pauses after 30 minutes idle and max 8 hours/session); Backblaze B2 (10 GB object storage); Cloudflare R2 (10 GB object storage); Filebase (5 GB object storage); 4EVERLAND (IPFS/Arweave storage); Cloudflare Workers/Pages/D1/KV and several small PaaS offerings.
+- Object storage is not a VPS. Serverless/PaaS is not equivalent to a persistent Linux host. Do not treat GitHub repo capacity as server CPU/RAM/disk or persistent runtime storage.
+- Current repository declares Node.js >=22, has npm build/typecheck/test/dev scripts, and currently has no root Dockerfile or docker-compose.yml. README binds the API to 127.0.0.1 by default. Task history is memory-only unless EFFECTORY_TASK_STORE_PATH is pointed to a private persistent volume; current JSONL store is single-process and not a production database.
+- No remote VPS, cloud account, SSH session, persistent volume or provider credentials were available during this review. No VPS was provisioned and no software was installed on a remote server. Never claim otherwise.
+- New detailed plan: `docs/INFRASTRUCTURE_AND_FREE_TIERS.md`. It includes the shortlist, compatibility/cost gates, recommended architecture, current repository facts and a concrete install sequence.
+- Next real step: owner must identify the provider/account they can access (or send a server IP/hostname and SSH access method through a secure channel). Never ask them to paste private keys, passwords or API tokens into chat or commit them to GitHub. Start with a non-production host, persistent disk, firewall and cost ceiling. No deploy unless separately authorized.
+
