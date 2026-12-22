@@ -1,8 +1,9 @@
-export type ContractTestOutcome = "passed" | "failed";
 export type CapabilityAttestationStatus = "active" | "revoked" | "expired";
 export interface CapabilityContract {
   capability: string;
-  testIds: readonly string[];
+  testId: string;
+  /** Trusted, source-controlled local test. Must never call paid or external providers. */
+  run: (agentId: string) => Promise<string> | string;
 }
 export interface CapabilityAttestation {
   id: string;
@@ -17,13 +18,6 @@ export interface CapabilityAttestation {
   expiresAt: string;
   revokedAt?: string;
 }
-export interface ContractTestResult {
-  agentId: string;
-  capability: string;
-  testId: string;
-  outcome: ContractTestOutcome;
-  evidenceRef: string;
-}
 export interface AttestationAuditEvent {
   type: "attested" | "revoked" | "test_failed";
   attestationId: string;
@@ -35,12 +29,12 @@ export interface AttestationAuditEvent {
 }
 
 /**
- * In-process capability evidence store.
- * Only source-controlled contract IDs can produce an attestation; adapter
- * descriptors and provider self-claims are never accepted as evidence.
+ * In-process evidence store. The only path to an attestation is executing a
+ * source-controlled contract runner. Callers cannot submit a "passed" outcome
+ * or forge an evidence reference. Production contract runners must be local-only.
  */
 export class CapabilityAttestationRegistry {
-  private readonly approvedTests = new Map<string, Set<string>>();
+  private readonly approvedTests = new Map<string, CapabilityContract>();
   private readonly records: CapabilityAttestation[] = [];
   private readonly audit: AttestationAuditEvent[] = [];
 
@@ -52,49 +46,51 @@ export class CapabilityAttestationRegistry {
     if (!Number.isFinite(ttlMs) || ttlMs <= 0) throw new Error("Attestation TTL must be positive");
     for (const contract of contracts) {
       const capability = contract.capability.trim();
-      if (!capability || this.approvedTests.has(capability)) throw new Error("Capability contracts must have unique non-empty names");
-      const testIds = new Set(contract.testIds.map(id => id.trim()).filter(Boolean));
-      if (testIds.size === 0) throw new Error("Each capability requires at least one approved contract test");
-      this.approvedTests.set(capability, testIds);
+      const testId = contract.testId.trim();
+      const key = this.key(capability, testId);
+      if (!capability || !testId || this.approvedTests.has(key) || typeof contract.run !== "function") {
+        throw new Error("Capability contracts must have unique non-empty names and trusted runners");
+      }
+      this.approvedTests.set(key, Object.freeze({ ...contract }));
     }
   }
 
-  recordContractTest(result: ContractTestResult): CapabilityAttestation | null {
-    const agentId = result.agentId.trim();
-    const capability = result.capability.trim();
-    const testId = result.testId.trim();
-    const evidenceRef = result.evidenceRef.trim();
-    if (!agentId || !evidenceRef) throw new Error("Agent ID and evidence reference are required");
-    if (!this.approvedTests.get(capability)?.has(testId)) {
-      throw new Error("Contract test is not approved for this capability");
-    }
+  async runApprovedContractTest(agentIdValue: string, capabilityValue: string, testIdValue: string): Promise<CapabilityAttestation | null> {
+    const agentId = agentIdValue.trim();
+    const capability = capabilityValue.trim();
+    const testId = testIdValue.trim();
+    if (!agentId) throw new Error("Agent ID is required");
+    const contract = this.approvedTests.get(this.key(capability, testId));
+    if (!contract) throw new Error("Contract test is not approved for this capability");
     const now = this.now();
     const occurredAt = now.toISOString();
-    if (result.outcome === "failed") {
+    try {
+      const evidenceRef = (await contract.run(agentId)).trim();
+      if (!evidenceRef) throw new Error("Approved contract runner returned no evidence reference");
+      const attestation: CapabilityAttestation = {
+        id: `att-${this.records.length + 1}`, agentId, capability,
+        method: "local_contract_test", evidenceRef, testId, status: "active",
+        verifiedBy: "system", verifiedAt: occurredAt,
+        expiresAt: new Date(now.getTime() + this.ttlMs).toISOString()
+      };
+      this.records.push(attestation);
+      this.audit.push({
+        type: "attested", attestationId: attestation.id, agentId, capability,
+        evidenceRef, occurredAt, actor: "system"
+      });
+      return { ...attestation };
+    } catch (error) {
       const active = this.latestActive(agentId, capability, now);
       if (active) {
         active.status = "revoked";
         active.revokedAt = occurredAt;
       }
-      const event: AttestationAuditEvent = {
-        type: "test_failed", attestationId: active?.id ?? "none",
-        agentId, capability, evidenceRef, occurredAt, actor: "system"
-      };
-      this.audit.push(event);
+      this.audit.push({
+        type: "test_failed", attestationId: active?.id ?? "none", agentId, capability,
+        evidenceRef: "approved-local-contract-failed", occurredAt, actor: "system"
+      });
       return null;
     }
-    const attestation: CapabilityAttestation = {
-      id: `att-${this.records.length + 1}`,
-      agentId, capability, method: "local_contract_test", evidenceRef, testId,
-      status: "active", verifiedBy: "system", verifiedAt: occurredAt,
-      expiresAt: new Date(now.getTime() + this.ttlMs).toISOString()
-    };
-    this.records.push(attestation);
-    this.audit.push({
-      type: "attested", attestationId: attestation.id, agentId, capability,
-      evidenceRef, occurredAt, actor: "system"
-    });
-    return { ...attestation };
   }
 
   revoke(agentId: string, capability: string, evidenceRef: string): boolean {
@@ -133,6 +129,10 @@ export class CapabilityAttestationRegistry {
 
   auditLog(): AttestationAuditEvent[] {
     return this.audit.map(event => ({ ...event }));
+  }
+
+  private key(capability: string, testId: string): string {
+    return capability + "::" + testId;
   }
 
   private latestActive(agentId: string, capability: string, now: Date): CapabilityAttestation | undefined {
