@@ -9,7 +9,7 @@
     "start": "node dist/server.js",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "tsx --test src/auth.test.ts src/meta-decision.test.ts src/evidence.test.ts src/task-contract.test.ts src/universal-registry.test.ts src/tool-discovery.test.ts src/task-store.test.ts src/validation.test.ts src/finance/paper-ledger.test.ts",
+    "test": "tsx --test src/auth.test.ts src/meta-decision.test.ts src/evidence.test.ts src/task-contract.test.ts src/universal-registry.test.ts src/tool-discovery.test.ts src/task-store.test.ts src/validation.test.ts src/finance/paper-ledger.test.ts src/server.test.ts",
     "autonomous": "node dist/autonomous-runner.js"
   },
   "engines": {
