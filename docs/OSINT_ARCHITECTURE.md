@@ -62,7 +62,7 @@ Status: foundation expanded; **not a complete or autonomous OSINT platform**.
 
 1. Persist case/scope approvals and audit events with integrity protection and restart recovery; replace the shared-token actor label with real operator identity when authentication supports it.
 2. Passive domain adapter with a strict authorized-domain allowlist.
-3. Public-source search adapter through the existing Firecrawl connector, subject to API key, grants, cost policy and provider terms.
+3. Expand public-source search through the existing Firecrawl connector, subject to API key, grants, cost policy and provider terms; add per-case source capture and citation validation.
 4. Local ExifTool integration in a sandboxed worker, after license and runtime review.
 5. Blockscout read-only adapter for explicitly selected chains, with per-instance quotas and no wallet identity claims.
 6. Evidence graph, timeline and report export after the underlying provenance controls are tested.
