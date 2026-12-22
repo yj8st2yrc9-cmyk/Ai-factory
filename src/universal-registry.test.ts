@@ -471,6 +471,14 @@ test("runtime availability stores timestamped adapter evidence", async () => {
   assert.equal(status.checkedAt, result.checkedAt);
 });
 
+test("selection reflects the latest runtime availability evidence", async () => {
+  const registry = new UniversalRegistry(new Set(["agent-a"]));
+  registry.register(adapter({ checkAvailability: async () => "available" }));
+  assert.equal(registry.select({ capabilities: ["reasoning"], operation: "generate" })[0].decision, "availability_unknown");
+  await registry.preflight("agent-a");
+  assert.equal(registry.select({ capabilities: ["reasoning"], operation: "generate" })[0].decision, "selected");
+});
+
 test("runtime preflight errors are recorded as unknown with diagnostic evidence", async () => {
   const registry = new UniversalRegistry(new Set(["agent-a"]));
   registry.register(adapter({ checkAvailability: async () => { throw new Error("temporary network failure"); } }));
