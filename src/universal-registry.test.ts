@@ -84,3 +84,34 @@ test("capability mismatch excludes the provider with a reason", () => {
   assert.equal(selection.decision, "not_relevant");
   assert.match(selection.reason, /capability/i);
 });
+
+
+test("provider-neutral model adapters join orchestration while tools stay separate", async () => {
+  const { registerUniversalAdapter, listAgentProfiles, listUniversalRegistry } = await import("./registry.js");
+  const { getAgent } = await import("./providers.js");
+  registerUniversalAdapter({
+    descriptor: {
+      id: "test-dynamic-model", name: "Test Dynamic Model", kind: "model_agent",
+      capabilities: ["reasoning", "coding"], transport: "http_api",
+      costStatus: "unknown", costEvidence: "unknown", configured: true, enabled: true,
+      availability: "unknown", dataRegion: "test-only", retention: "test-only", policyNotes: []
+    },
+    generate: async input => ({ content: "dynamic:" + input.prompt })
+  });
+  assert.equal(listAgentProfiles().some(profile => profile.id === "test-dynamic-model"), true);
+  assert.equal(getAgent("test-dynamic-model")?.label, "Test Dynamic Model");
+  const modelEntry = listUniversalRegistry().find(entry => entry.id === "test-dynamic-model");
+  assert.deepEqual(modelEntry?.supportedOperations, ["generate"]);
+
+  registerUniversalAdapter({
+    descriptor: {
+      id: "test-image-tool", name: "Test Image Tool", kind: "tool_provider",
+      capabilities: ["image-generation"], transport: "mcp",
+      costStatus: "unknown", costEvidence: "unknown", configured: true, enabled: true,
+      availability: "unknown", dataRegion: "test-only", retention: "test-only", policyNotes: []
+    },
+    invokeTool: async input => ({ content: "tool:" + input.prompt })
+  });
+  assert.equal(listAgentProfiles().some(profile => profile.id === "test-image-tool"), false);
+  assert.deepEqual(listUniversalRegistry().find(entry => entry.id === "test-image-tool")?.supportedOperations, ["invoke_tool"]);
+});
