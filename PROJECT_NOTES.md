@@ -208,3 +208,12 @@ The owner supplied the visual reference “100 Data & Analytics Tools Worth Expl
 - Prioritize a small number of adapters based on a concrete use case, source quality, legal access, pricing, quotas, maintenance, licensing, data handling and test coverage.
 - No credentials, paid services, background crawlers, installs, API calls or external scans were enabled by this documentation/catalog update.
 - Preserve source provenance, retrieval timestamps, hashes, uncertainty, source independence checks and human review. A matching username, correlated domain, wallet cluster or data point is not identity proof.
+
+### Source image asset — Data Intelligence reference — 2026-12-22
+
+- Owner supplied `IMG_0347(1).webp` (WebP, 151,754 bytes) showing the 100 Data & Analytics tools.
+- Intended repository path: `docs/assets/data-analytics-tools-reference.webp`.
+- The image's contents are transcribed in `docs/OSINT_ARCHITECTURE.md` and `integrations/external-tools.json`.
+- **Binary upload status: pending.** Do not claim the image file is present in GitHub until a binary upload and branch-tree verification succeed.
+- The five design references are recorded separately: sceneai.art, land-book.com, 60fps.design, recent.design and landdding.com.
+
