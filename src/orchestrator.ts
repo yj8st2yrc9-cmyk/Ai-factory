@@ -237,7 +237,12 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
   const validationSummary = artifactValidation.results.length
     ? artifactValidation.results.map(item => "- " + item.agent + " [" + item.phase + "]: " + (item.passed ? "integrità superata" : item.checks.filter(check => !check.passed).map(check => check.id + ": " + check.detail).join("; "))).join("\n")
     : "Nessun artefatto prodotto.";
-  const finalAnswer = answer + "\n\n## Integrità degli artefatti\n" + validationSummary + "\n\n## Tool providers\n" + toolSummary;
+  const peerReviewSummary = metaDecision.assessments.flatMap(item => [
+    ...item.peerReviewSignals.map(signal => "- " + item.agent + " / " + signal.reviewer + ": " + signal.status + " — " + signal.criterion + " (" + signal.reason + ")"),
+    ...item.peerUnsupportedClaims.map(signal => "- " + item.agent + " / " + signal.reviewer + " flagged an unsupported claim: " + signal.claim),
+    ...item.peerCriticalFindings.map(signal => "- " + item.agent + " / " + signal.reviewer + " critical finding: " + signal.finding)
+  ]).join("\n") || "Nessun rilievo strutturato ricevuto; gli output grezzi delle review restano nella cronologia del task.";
+  const finalAnswer = answer + "\n\n## Peer review e dissensi\n" + peerReviewSummary + "\n\n## Integrità degli artefatti\n" + validationSummary + "\n\n## Tool providers\n" + toolSummary;
 
   return {
     taskId: canonicalBrief.taskId,
