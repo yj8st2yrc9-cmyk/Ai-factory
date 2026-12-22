@@ -24,12 +24,15 @@ The first dependable Meta Brain release must:
 - Tests cover deterministic construction, risk classification, request preservation and input limits.
 
 ## Stage 2 — Evidence-aware Meta decision
-**Status: first implementation complete; semantic/source-verification hardening remains.**
+**Status: first implementation complete; strict fail-closed criterion gates added; semantic/source-verification hardening remains.**
 - Candidate assessments evaluate relevance, structure, actionability, evidence transparency, risks and validation.
 - Acceptance criteria are passed into the decision engine.
 - References are treated as unverified; URLs are not proof.
 - Unsupported factual-claim signals are surfaced.
 - Minimum quality gates prevent polished unsupported prose from automatically winning.
+- Every acceptance criterion must now be explicitly assessable and marked met; partial, not-met or not-assessable criteria block recommendation.
+- Explicit claims that tests, builds, deployments or external actions were already performed are flagged unless the statement clearly says they were not performed.
+- This remains a deterministic text check, not independent proof of truth or execution; real source verification still requires a trusted verifier adapter.
 - Meta returns NO_DECISION if no candidate qualifies.
 - Structured peer-review JSON is bounded and target-ID checked; invalid or invented artifact IDs are ignored.
 - Independent initial and post-improvement peer reviews feed assessments as unverified signals, not majority votes.
