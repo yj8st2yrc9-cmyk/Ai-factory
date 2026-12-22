@@ -217,5 +217,10 @@ test("orchestrator passes recorded generation performance into participant selec
   assert.equal(observedHistory?.["agent-history"].attempts, 1);
   assert.equal(observedHistory?.["agent-history"].successRate, 1);
   assert.equal(observedHistory?.["agent-history"].meanLatencyMs, 240);
+  assert.deepEqual(result.performanceHistory, {
+    source: "process_memory_or_custom",
+    tasksAnalyzed: 1,
+    agentsMeasured: 1
+  });
   assert.equal(result.results.length, 0);
 });
