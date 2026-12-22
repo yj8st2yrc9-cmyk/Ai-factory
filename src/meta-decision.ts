@@ -145,9 +145,15 @@ function unsupportedSignals(text: string): number {
  */
 function unsupportedExecutionClaims(text: string): number {
   const sentences = text.split(/(?<=[.!?])\s+|\n+/).map(item => item.trim()).filter(Boolean);
-  const claim = /\b(?:i|we)\s+(?:have\s+)?(?:run|ran|executed|tested|verified|checked|accessed|deployed|sent|pushed|deleted|created|updated)\b|\b(?:tests?|build|deployment|workflow)\s+(?:have\s+)?(?:passed|succeeded|completed|finished)\b|\b(?:successfully deployed|verified in production|endpoint responds)\b/i;
-  const explicitNonExecution = /\b(?:did not|didn't|have not|haven't|has not|hasn't|not yet|not actually|not performed|not executed|not run|not tested|not verified|not deployed|not sent|not pushed|never|non ho|non abbiamo|non è stato|non sono stati|non eseguito|non verificato|non effettuato|non testato|non distribuito)\b/i;
-  return sentences.filter(sentence => claim.test(sentence) && !explicitNonExecution.test(sentence)).length;
+  const actionClaim = /\b(?:i|we)\s+(?:have\s+)?(?:run|ran|executed|tested|verified|checked|accessed|deployed|sent|pushed|deleted|created|updated)\b|\b(?:successfully deployed|verified in production|endpoint responds)\b/i;
+  const resultClaim = /\b(?:tests?|build|deployment|workflow)\s+(?:have\s+)?(?:passed|succeeded|completed|finished)\b/i;
+  const negatedAction = /\b(?:i|we)\s+(?:have\s+)?(?:not|never)\s+(?:run|ran|executed|tested|verified|checked|accessed|deployed|sent|pushed|deleted|created|updated)\b|\b(?:non ho|non abbiamo|non è stato|non sono stati)\s+(?:eseguito|verificato|effettuato|testato|distribuito)\b/i;
+  const negatedResult = /\b(?:no|not)\s+(?:tests?|build|deployment|workflow)\s+(?:have\s+)?(?:passed|succeeded|completed|finished)\b|\b(?:tests?|build|deployment|workflow)\s+(?:did not|didn't|have not|haven't|has not|hasn't)\s+(?:pass|succeed|complete|finish)\b/i;
+  return sentences.filter(sentence =>
+    (actionClaim.test(sentence) || resultClaim.test(sentence))
+    && !negatedAction.test(sentence)
+    && !negatedResult.test(sentence)
+  ).length;
 }
 
 /** Conservative deterministic gate, not a truth detector. URLs are references, never proof. */
