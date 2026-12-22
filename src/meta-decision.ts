@@ -15,10 +15,19 @@ export interface CriterionAssessment {
   status: CriterionStatus;
   reason: string;
 }
+export interface PeerReviewRecord {
+  reviewer: string;
+  targetArtifactId: string;
+  criterionAssessments: Array<{ criterion: string; status: "met" | "partial" | "not_met"; reason: string }>;
+  unsupportedClaims: string[];
+  criticalFindings: string[];
+  confidence: number;
+}
 export interface DecisionContext {
   originalRequest?: string;
   acceptanceCriteria?: string[];
   minimumScore?: number;
+  peerReviews?: PeerReviewRecord[];
 }
 export interface CandidateAssessment {
   artifactId: string;
@@ -38,6 +47,9 @@ export interface CandidateAssessment {
   criteria: CriterionAssessment[];
   unsupportedClaimSignals: number;
   evidenceStatus: "referenced_unverified" | "explicitly_unverified" | "missing";
+  peerReviewSignals: Array<{ reviewer: string; criterion: string; status: "partial" | "not_met"; reason: string }>;
+  peerUnsupportedClaims: Array<{ reviewer: string; claim: string }>;
+  peerCriticalFindings: Array<{ reviewer: string; finding: string }>;
   limitations: string[];
 }
 export interface MetaDecision {
@@ -47,6 +59,50 @@ export interface MetaDecision {
   assessments: CandidateAssessment[];
   policy: string;
   caveat: string;
+}
+
+
+/** Parse only bounded, target-bound structured peer-review JSON. Invalid output is ignored, never trusted. */
+export function parsePeerReviewResult(reviewer: string, content: string, allowedArtifactIds: string[]): PeerReviewRecord[] {
+  const match = content.match(/\{[\s\S]*\}/);
+  if (!match) return [];
+  try {
+    const parsed = JSON.parse(match[0]) as { reviews?: unknown };
+    if (!Array.isArray(parsed.reviews)) return [];
+    return parsed.reviews.slice(0, 30).flatMap((raw): PeerReviewRecord[] => {
+      if (!raw || typeof raw !== "object") return [];
+      const item = raw as Record<string, unknown>;
+      const targetArtifactId = typeof item.targetArtifactId === "string" ? item.targetArtifactId : "";
+      if (!allowedArtifactIds.includes(targetArtifactId)) return [];
+      const criterionAssessments = Array.isArray(item.criterionAssessments)
+        ? item.criterionAssessments.slice(0, 30).flatMap(value => {
+            if (!value || typeof value !== "object") return [];
+            const row = value as Record<string, unknown>;
+            if (typeof row.criterion !== "string" || !["met", "partial", "not_met"].includes(String(row.status))) return [];
+            return [{
+              criterion: row.criterion.slice(0, 500),
+              status: row.status as "met" | "partial" | "not_met",
+              reason: typeof row.reason === "string" ? row.reason.slice(0, 1000) : ""
+            }];
+          })
+        : [];
+      const strings = (value: unknown) => Array.isArray(value)
+        ? value.filter((entry): entry is string => typeof entry === "string").slice(0, 30).map(entry => entry.slice(0, 1000))
+        : [];
+      const confidence = typeof item.confidence === "number" && Number.isFinite(item.confidence)
+        ? Math.max(0, Math.min(1, item.confidence)) : 0.5;
+      return [{
+        reviewer,
+        targetArtifactId,
+        criterionAssessments,
+        unsupportedClaims: strings(item.unsupportedClaims),
+        criticalFindings: strings(item.criticalFindings),
+        confidence
+      }];
+    });
+  } catch {
+    return [];
+  }
 }
 
 export function createArtifact(result: AgentResult & { content: string }, phase: ArtifactRecord["phase"], parentId?: string): ArtifactRecord {
@@ -97,6 +153,15 @@ export function assessArtifact(artifact: ArtifactRecord, context: DecisionContex
   const evidenceTransparency = evidenceStatus === "missing" ? 0 : evidenceStatus === "referenced_unverified" ? 3 : 2;
   const relevance = requestRelevance(text, context.originalRequest);
   const unsupportedClaimSignals = unsupportedSignals(text);
+  const relevantReviews = (context.peerReviews ?? []).filter(review => review.targetArtifactId === artifact.id && review.reviewer !== artifact.agent);
+  const peerReviewSignals = relevantReviews.flatMap(review => review.criterionAssessments
+    .filter(item => item.status === "partial" || item.status === "not_met")
+    .map(item => ({ reviewer: review.reviewer, criterion: item.criterion, status: item.status as "partial" | "not_met", reason: item.reason })));
+  const peerUnsupportedClaims = relevantReviews.flatMap(review => review.unsupportedClaims.map(claim => ({ reviewer: review.reviewer, claim })));
+  const peerCriticalFindings = relevantReviews.flatMap(review => review.criticalFindings.map(finding => ({ reviewer: review.reviewer, finding })));
+  const peerPenalty = Math.min(3, peerReviewSignals.filter(item => item.status === "not_met").length
+    + peerReviewSignals.filter(item => item.status === "partial").length * 0.25
+    + peerUnsupportedClaims.length * 0.75 + peerCriticalFindings.length);
   const criteria: CriterionAssessment[] = (context.acceptanceCriteria ?? []).map(criterion => {
     const value = criterion.toLocaleLowerCase("en-US");
     if (/directly addresses|risponde direttamente|original request|richiesta originale/.test(value)) {
@@ -126,15 +191,20 @@ export function assessArtifact(artifact: ArtifactRecord, context: DecisionContex
   if (evidenceStatus === "missing") limitations.push("Nessuna fonte/riferimento o dichiarazione esplicita di non verifica.");
   if (unsupportedClaimSignals > 3) limitations.push(unsupportedClaimSignals + " segnali di affermazioni fattuali senza evidenza o cautela.");
   if (criteria.some(item => item.status === "not_met")) limitations.push("Uno o più criteri di accettazione non risultano soddisfatti.");
-  const score = relevance + structure + actionability + evidenceTransparency + riskAwareness + validation - Math.min(3, Math.max(0, unsupportedClaimSignals - 2) * 0.5);
+  if (peerReviewSignals.length) limitations.push("Peer review: " + peerReviewSignals.length + " rilievi su criteri; sono segnali da verificare, non verdetti.");
+  if (peerUnsupportedClaims.length) limitations.push("Peer review: " + peerUnsupportedClaims.length + " possibili affermazioni non supportate.");
+  if (peerCriticalFindings.length) limitations.push("Peer review: " + peerCriticalFindings.length + " rilievi critici da risolvere o contestare.");
+  const score = relevance + structure + actionability + evidenceTransparency + riskAwareness + validation
+    - Math.min(3, Math.max(0, unsupportedClaimSignals - 2) * 0.5) - peerPenalty;
   const minimumScore = context.minimumScore ?? 9;
   const hardGates = text.trim().length >= 180 && hasSection(text, ["Assumptions", "Assunzioni"])
     && hasSection(text, ["Risks", "Risk", "Rischi", "Limitations", "Limiti"])
     && hasSection(text, ["Validation", "Verification", "Test", "Validazione", "Verifica"])
     && evidenceStatus !== "missing" && unsupportedClaimSignals <= 6 && !criteria.some(item => item.status === "not_met");
   const accepted = hardGates && score >= minimumScore;
-  const confidence = Math.max(0, Math.min(0.85, score / 18 * (accepted ? 1 : 0.65)));
-  return { artifactId: artifact.id, agent: artifact.agent, phase: artifact.phase, score: Math.round(score * 100) / 100, confidence: Math.round(confidence * 100) / 100, accepted, dimensions: { relevance, structure, actionability, evidenceTransparency, riskAwareness, validation }, criteria, unsupportedClaimSignals, evidenceStatus, limitations };
+  let confidence = Math.max(0, Math.min(0.85, score / 18 * (accepted ? 1 : 0.65)));
+  if (peerCriticalFindings.length || peerUnsupportedClaims.length) confidence = Math.min(confidence, 0.6);
+  return { artifactId: artifact.id, agent: artifact.agent, phase: artifact.phase, score: Math.round(score * 100) / 100, confidence: Math.round(confidence * 100) / 100, accepted, dimensions: { relevance, structure, actionability, evidenceTransparency, riskAwareness, validation }, criteria, unsupportedClaimSignals, evidenceStatus, peerReviewSignals, peerUnsupportedClaims, peerCriticalFindings, limitations };
 }
 
 export function decideMeta(artifacts: ArtifactRecord[], context: DecisionContext = {}): MetaDecision {
@@ -148,5 +218,5 @@ export function decideMeta(artifacts: ArtifactRecord[], context: DecisionContext
   return { status: "recommended", recommendedArtifactId: accepted[0].artifactId,
     alternatives: assessments.filter(item => item.artifactId !== accepted[0].artifactId).map(item => item.artifactId),
     assessments, policy: "Raccomandazione consentita solo dopo il superamento dei gate; soglia minima " + (context.minimumScore ?? 9) + ". I candidati non accettati restano visibili.",
-    caveat: "Confidence e punteggio sono euristiche, non probabilità calibrate né prova di verità. I riferimenti non vengono verificati automaticamente." };
+    caveat: "Confidence e punteggio sono euristiche, non probabilità calibrate né prova di verità. I riferimenti non vengono verificati automaticamente; le peer review sono segnali non verificati e non voti di maggioranza." };
 }
