@@ -68,3 +68,10 @@ Each item must pass independent multi-agent generation, peer review, cross-impro
   - Runtime selection now uses the latest timestamped preflight evidence instead of only the static descriptor availability.
   - Verified CI run #380 (`50982889376`) for commit `1ecfafaf3aca60fe9d2f0c3523ba9802d71b3add`: typecheck, build and complete test suite passed.
   - Remaining: MB-13 is still open. Production capability attestations have no approved runners yet; do not represent declared capabilities as independently verified or mark the integration layer complete.
+
+## MB-13 — Capability attestation registry API (2026-12-22)
+- Exposed controlled registry operations for running approved source-controlled local contract tests, listing attestations, listing audit events, and operator revocation.
+- Added `src/registry-attestation.test.ts`; added it to the standard test script.
+- No production contract runners were added. The approved contract list remains empty, so attempts to attest an unapproved capability fail closed. This is deliberate: provider-declared capability and ChatGPT discovery are not proof.
+- CI run #384 (`51068810109`) passed Typecheck, Build, and the complete Tests step on commit `980eea41c906f8f0e26e35e0485908264880e1bd`.
+- Remaining MB-13 work: define narrowly scoped, source-controlled local contract runners for real adapters; add tests proving pass, failure, expiry, revocation, and lifecycle projection through the production registry. Do not mark remote provider behavior verified by a local input-validation test.
