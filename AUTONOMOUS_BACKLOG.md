@@ -189,4 +189,5 @@ Each item must pass independent multi-agent generation, peer review, cross-impro
 - Added standard-suite contract tests for dependency pins, export limits, library wiring, and the boundary that this browser workspace is not a background worker.
 - The GIF is encoded in the browser and downloaded locally. No server upload, hosted API, cloud compute, GPU, paid service or automatic dependency installation is configured.
 - The current Effectory background worker does not claim Anime/Konva/GIF jobs. The 2D studio remains an isolated local browser tool; no fake remote render capability is advertised.
+- CI #489 (`51084550747`) passed Typecheck, Build and the complete standard test suite for commit `5f8156efd28233f2cb6269ccd7062ba48fda9f48`. This checks Effectory's core and workspace contract tests, not installation/build of the isolated 2D workspace or a real browser GIF export.
 - Remaining: CI verification, install/build in a real browser environment, inspect playback in multiple browsers/devices, and measure GIF memory/size behavior with real artwork before raising limits or adding server-side encoding.
