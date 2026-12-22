@@ -65,9 +65,9 @@ function trimUrlCandidate(value: string): string {
 export function extractEvidenceReferences(content: string): EvidenceReference[] {
   const bounded = content.slice(0, MAX_TEXT_LENGTH);
   const candidates: string[] = [];
-  const markdown = /\]\(\s*(https?:\/\/[^)\s]+)\s*\)/gi;
+  // One URL scanner covers bare URLs and Markdown link destinations; running
+  // separate scanners would count each Markdown destination twice.
   const bare = /https?:\/\/[^\s<>"']+/gi;
-  for (const match of bounded.matchAll(markdown)) candidates.push(trimUrlCandidate(match[1]));
   for (const match of bounded.matchAll(bare)) candidates.push(trimUrlCandidate(match[0]));
 
   const references = new Map<string, EvidenceReference>();
