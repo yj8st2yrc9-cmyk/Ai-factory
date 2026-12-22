@@ -95,3 +95,12 @@ Each item must pass independent multi-agent generation, peer review, cross-impro
 - It separately reports verified matches and declared-only matches. A participant may remain a candidate based on declared capabilities for model-agent orchestration, but the result and reason no longer blur that into verified competence.
 - This is a transparency/routing-evidence improvement, not a claim that local contracts prove model quality or task success. Existing zero-cost, configured, operation-grant and runtime gates remain in force.
 - CI for this exact revision has not yet been observed; do not mark the item verified until typecheck, build and the complete test suite run.
+
+
+## MB-15 — Evidence-aware capability scoring (2026-12-22)
+- Added a deterministic pure scoring function that accepts only explicit capability evidence, observed task success rate, observed mean latency, and runtime preflight evidence.
+- Operator grant, cost-policy eligibility, quota, configuration, supported operation and capability match are hard gates. A score cannot override any blocked gate.
+- Missing performance history and unknown runtime state remain unknown and are omitted from normalization; new adapters are not assigned fabricated failures or latency.
+- The scorer is currently an isolated engine with unit tests included in the standard test script. It is not yet wired into participant ranking, and no historical performance store has been introduced.
+- No provider/network calls or paid API usage were made. CI has not returned a workflow run for the latest commit; this revision remains unverified by CI.
+- Remaining: execute local typecheck/build/full tests; then integrate score explanations into participant selection only after a trusted source of measured history is available.
