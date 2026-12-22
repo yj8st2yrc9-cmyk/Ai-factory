@@ -82,7 +82,7 @@ export function createFirecrawlAdapter(options: FirecrawlAdapterOptions): Provid
       id: "firecrawl",
       name: "Firecrawl",
       kind: "tool_provider",
-      capabilities: ["web-search", "web-scrape"],
+      capabilities: ["web-search", "web-scrape", "osint-research", "surface-web-osint"],
       transport: "http_api",
       costStatus: zeroCostAttested ? "operator_attested_zero_cost" : "unknown",
       costEvidence: zeroCostAttested ? "operator_allowlist" : "unknown",
