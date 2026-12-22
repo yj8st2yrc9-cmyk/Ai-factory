@@ -1,119 +1,102 @@
 # Effectory Meta Brain — staged completion roadmap
 
-This roadmap prioritizes completing the universal Meta Brain before implementing domain products such as Wall Street. Financial-market code currently present is isolated scaffolding and is not the active development priority.
+The Meta Brain is the priority. Domain products such as Wall Street and Streetize World remain paused until the core passes its exit gates.
 
 ## Definition of done
 
-The Meta Brain is considered ready for its first dependable release only when it can:
-- Turn a user request into a structured, versioned task brief.
-- Discover every registered agent/tool and accurately describe actual capabilities, availability, cost, quota, policy and transport.
-- Select all relevant eligible participants and log every inclusion/exclusion reason.
-- Run independent generation concurrently, then peer review, then cross-improvement.
+The first dependable Meta Brain release must:
+- Convert requests into versioned canonical task briefs with explicit constraints and acceptance criteria.
+- Discover agents, tools and human-facing resources without confusing their capabilities.
+- Select every relevant, configured, zero-cost-authorized model agent and log inclusion/exclusion reasons.
+- Run independent generation, peer review, cross-improvement and post-improvement verification.
 - Preserve immutable artifacts, provenance, disagreements and task history.
-- Make an evidence-aware decision against explicit acceptance criteria; choose NO DECISION when evidence is insufficient.
-- Run deterministic validation and expose its results.
-- Enforce zero-cost/no-paid-fallback policy, least privilege and human approval for sensitive actions.
-- Explain exactly which agents/tools really participated and which did not.
+- Make evidence-aware decisions; choose NO_DECISION when no candidate passes.
+- Validate artifact integrity and expose deterministic validation results.
+- Enforce zero-cost/no-paid-fallback, least privilege and explicit approval for side effects.
+- Report exactly which agents and tools participated, failed, were blocked or were unavailable.
 
-## Stages
-
-### Stage 1 — Canonical task contract (complete; CI passed)
-- Versioned task ID and timestamp.
-- Objective and verbatim user request.
+## Stage 1 — Canonical task contract
+**Status: complete; CI passed.**
+- Versioned task ID and timestamp, objective and verbatim user request.
 - Explicit context, constraints, deliverables and acceptance criteria.
-- Risk classification, zero-cost policy, BOTH output mode and META decision mode.
-- Identical canonical brief delivered to each agent during independent generation.
-- Tests for deterministic construction, risk classification, preservation and input limits.
+- Conservative risk classification, zero-cost policy, BOTH output mode and META decision mode.
+- Identical canonical brief delivered to every eligible agent during independent generation.
+- Tests cover deterministic construction, risk classification, request preservation and input limits.
 
-**Exit gate:** passed on commit 61797e3d300ae55987d7defe4e5e3a602f765ecc. CI typecheck, build and test steps all succeeded.
+## Stage 2 — Evidence-aware Meta decision
+**Status: first implementation complete; semantic/source-verification hardening remains.**
+- Candidate assessments evaluate relevance, structure, actionability, evidence transparency, risks and validation.
+- Acceptance criteria are passed into the decision engine.
+- References are treated as unverified; URLs are not proof.
+- Unsupported factual-claim signals are surfaced.
+- Minimum quality gates prevent polished unsupported prose from automatically winning.
+- Meta returns NO_DECISION if no candidate qualifies.
+- Structured peer-review JSON is bounded and target-ID checked; invalid or invented artifact IDs are ignored.
+- Independent initial and post-improvement peer reviews feed assessments as unverified signals, not majority votes.
+- Dissent, alternatives and confidence limitations remain visible.
 
-### Stage 2 — Evidence-aware Meta decision (first implementation complete; CI passed; hardening remains)
-- Replace keyword-only quality ranking with structured candidate assessments.
-- Evaluate candidates against the canonical task acceptance criteria.
-- Separate request relevance, references, assumptions, risks, validation and unsupported-claim signals.
-- Treat URLs as unverified references, never as proof of correctness.
-- Preserve dissent and alternatives; no majority voting.
-- Apply minimum quality gates and return explicit NO_DECISION if no candidate qualifies.
-- Keep confidence capped and clearly heuristic; this is not a truth detector.
-- Peer-review responses use a bounded, target-ID-checked JSON contract; invalid or invented artifact IDs are ignored.
-- Initial peer-review findings and independent post-improvement verification feed the Meta assessment as unverified signals, not majority votes.
-- Orchestrator prompts require Evidence, Assumptions, Risks and Validation sections.
-- Adversarial tests reject polished unsupported prose and verify valid candidates, alternatives and empty candidate sets.
+**Known limitation:** the evaluator uses deterministic structural and lexical signals. It does not independently verify sources or establish factual truth.
 
-**Current limitation:** the evaluator uses deterministic structural and lexical signals. It does not independently verify sources, prove factual truth, or replace semantic/human review.
+**Exit gate:** independent source verification where supported, stronger semantic criterion evaluation, adversarial multilingual tests and calibration against false positives/negatives.
 
-**Exit gate for full Stage 2:** add independent source verification where supported, semantic acceptance-criterion evaluation, adversarial multilingual tests and calibration against false positives/negatives.
+## Stage 3 — Universal agent and tool registry
+**Status: model-agent selection and tool scheduling integrated; provider integrations remain.**
+- Provider-neutral registry separates model agents, tool providers and human-facing resources.
+- Descriptors include capabilities, operations, transport, configuration, availability, cost evidence, data region, retention, side-effect class and policy notes.
+- Dynamic model adapters can join orchestration without changing the orchestrator's provider switch.
+- Model-agent selection reads capabilities, operations, configuration, cost evidence and availability from the registry.
+- Tool discovery recognizes image, 3D, video, audio, web-research and code-execution needs.
+- Relevant tool providers are scheduled in parallel with independent model generation, after capability, operation and zero-cost checks plus runtime preflight.
+- Successful tool outputs become shared context for peer review and cross-improvement.
+- Blocked, unavailable, unsupported and quota-exhausted tools are reported explicitly.
+- Human-facing resources are catalogued but cannot expose executable methods.
+- Muse remains non-executable until a real adapter exists.
+- GET /api/registry exposes the registry; chat accepts dynamically registered model IDs.
 
-### Stage 3 — Universal agent and tool registry (model-agent selection integrated; CI passed)
-- Provider-neutral registry contracts distinguish model agents, tool providers and human-facing resources.
-- Descriptors include capabilities, operations, transport, configuration, availability, cost evidence, data region, retention and policy notes.
-- Dynamic adapter registration is supported without editing the orchestrator's provider switch.
-- Model-agent participant selection now reads capabilities, operations, configuration, cost evidence and availability from the universal registry.
-- Tool requirement discovery recognizes image, 3D, video, audio, web-research and code-execution needs.
-- Relevant tool providers are scheduled in parallel with independent model generation, after capability/operation/cost checks and runtime preflight.
-- Successful tool outputs become shared context for peer review and cross-improvement; blocked or unavailable tools are reported explicitly.
-- Unsupported operations, unknown availability, paid/unknown cost, quota exhaustion and human-only resources have explicit states.
-- Existing model adapters are represented in the registry; Muse remains non-executable until a real adapter exists.
-- Added /api/registry for transparent inspection; chat accepts dynamically registered model profiles.
+**Known limitation:** no image/video/3D provider is enabled by default. Real adapters must be implemented and registered. Availability remains unknown until preflight. Operator allowlisting is an attestation, not provider-verified free pricing.
 
-**CI evidence:** typecheck, build and all 28 tests passed on commit b810784747ebd6284fe9c987ff965e6b95a095a3.\n\n**Current limitation:** tool/resource adapters can be catalogued, tool adapters still need real provider implementations and startup registration; no image/video/3D provider is enabled by default. Availability is unknown until an adapter preflight runs; an operator allowlist is an attestation, not provider-verified free pricing.
-
-- Normalize model agents, tool providers and human-facing resources as distinct types.
-- Provider adapters declare capabilities, supported operations, transport, availability, quotas, cost, policy, data region and retention.
-- Preflight every candidate before invocation.
-- Never treat a UI label, API key, or website as proof of executable capability.
-- Support registry growth without hard-coded provider-specific orchestration.
-
-**Exit gate:** contract tests for configured, unavailable, quota-exhausted, unsupported, policy-blocked and zero-cost-ineligible providers.
-
-### Stage 4 — Durable shared workspace and task history (append-only event-store slice complete; CI passed; full workspace remains)
-- Persist task briefs, agent participation, outputs, reviews, revisions and decisions through an append-only event trail.
+## Stage 4 — Shared workspace and task history
+**Status: append-only event-store slice complete; full workspace remains.**
+- Orchestrator records task creation, participant/tool selection, independent generation, initial and post-improvement reviews, improvements, validation and Meta decision.
 - In-memory default plus opt-in JSONL file persistence on a private volume.
-- SHA-256 hash chaining, replay verification, 1 MB event cap, secret-like field redaction and owner-only file permissions.
-- Orchestrator records task creation, participant/tool selection, generation, initial and post-improvement reviews, improvements, validation and Meta decision.
-- Immutable artifacts with hashes, parent lineage, timestamps and provenance.
-- Safe retention controls and local/private-by-default storage.
-- Resume interrupted tasks without duplicating paid or quota-consuming calls.
+- SHA-256 hash chain detects accidental/partial tampering.
+- Secret-like fields are redacted; event size is capped at 1 MB; file permissions are owner-only.
+- No unauthenticated task-history HTTP endpoint is exposed.
 
-**CI evidence:** typecheck, build and all 43 tests passed on commit 4b2f75a2da86d8a7c4ed290ff4b3c028e21541d0.\n\n**Current limitations:** no authenticated history API, encryption-at-rest, retention/expiry policy, multi-process writer lock or external artifact/blob store. File mode is single-process and opt-in; default history is memory-only.\n\n**Exit gate:** restart/recovery, integrity, access-control, retention and concurrent-writer tests pass.
+**Known limitations:** no encryption-at-rest, retention/expiry policy, multi-process writer lock, authenticated history API or external blob store. File mode is single-process and opt-in; default history is memory-only.
 
-### Stage 5 — Validation and risk control (first tool approval gates implemented; CI passed)
-- Provider adapters declare side-effect class: read-only, creative generation, reversible write, irreversible write, financial or unknown.
+## Stage 5 — Validation and risk control
+**Status: first deterministic validation and tool approval gates implemented.**
+- Tool adapters declare side-effect class: read-only, creative generation, reversible write, irreversible write, financial or unknown.
 - Financial, irreversible, reversible-write and unknown-side-effect tools require explicit approval; high/critical tasks also gate non-read-only tools.
 - No approval workflow exists yet, so gated actions remain blocked by default. Read-only model analysis remains available.
 - Deterministic artifact validation verifies SHA-256 content hashes, artifact identity, unique IDs, non-empty content and improvement parent lineage before Meta selection.
-- Invalid artifacts are excluded from recommendation; validation failures are recorded in task history and shown in the result.
+- Invalid artifacts cannot be recommended; validation results are stored and shown.
 - Tests verify financial/write actions are not invoked without approval, high-risk creative operations are blocked and tampered artifacts cannot be selected.
 
-**Current limitation:** risk classification and side-effect declarations are conservative heuristics/operator declarations, not a full security policy engine. Human approval UX, sandbox enforcement and deterministic validators remain future work.
+**Known limitation:** risk classification and side-effect declarations are conservative heuristics/operator declarations, not a full security policy engine. Human approval UX, sandbox enforcement and broader deterministic validators remain future work.
 
-- Deterministic validation adapters for tests, builds, schemas, sources and policy.
-- Risk classification and approval gates for irreversible, financial, privacy-sensitive or external actions.
-- Least privilege, isolated execution, bounded timeouts and payload limits.
-- Full audit trail, kill switch and explicit failure states.
-
-**Exit gate:** unsafe or unvalidated actions are blocked by tests, not merely discouraged in prompts.
-
-### Stage 6 — Multi-modal and specialist tool hub
-- Add image, video, audio, web research, coding, data and domain-specific tools through the same provider-neutral contract.
-- Verify tool access and supported operations at runtime.
+## Stage 6 — Multimodal and specialist tool hub
+- Implement actual provider adapters for image, video, audio, 3D, web research, coding and data tools.
+- Verify API access, pricing, quota, availability, supported operations and data handling before execution.
 - Keep provider-specific SDKs behind adapters; do not make the Meta Brain dependent on one vendor.
+- Catalog human-facing websites/repositories as resources, never as executable agents.
 
-**Exit gate:** tool adapters pass the same contract, provenance and safety tests as model agents.
-
-### Stage 7 — Operational readiness
+## Stage 7 — Operational readiness
 - Observability, metrics, tracing, usage accounting and cost/quota reporting.
-- Load tests with 10, 20, 50+ agents.
+- Load tests with 10, 20 and 50+ agents.
 - Failure injection, retry budgets and concurrency limits.
-- Documentation, setup validation and reproducible deployment.
-- Human review before any production deployment.
-
-**Exit gate:** full CI, security review, quota/cost checks and documented operational runbook.
+- Retention, recovery, security review, documentation and reproducible deployment.
+- Human review before production deployment.
 
 ## Current development boundary
 
 - Work only on feature/universal-collaboration-architecture.
 - No merge to main, production deployment, or changes to Streetize without separate explicit approval.
 - No paid APIs or hidden fallback.
-- Do not implement the Wall Street product until the Meta Brain core has passed its relevant exit gates.
+- Do not implement Wall Street until the Meta Brain core has passed its relevant exit gates.
 - Existing financial files are isolated design/paper-ledger scaffolding; they do not enable real trading.
+
+## Latest verification
+
+Commit 4b2f75a2da86d8a7c4ed290ff4b3c028e21541d0: CI typecheck, build and all 43 tests passed.
