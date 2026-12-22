@@ -4,12 +4,15 @@ export type RegistryKind = "model_agent" | "tool_provider" | "human_resource";
 export type RegistryOperation = "generate" | "review" | "improve" | "invoke_tool";
 export type RegistryTransport = "http_api" | "mcp" | "local" | "human_ui" | "none";
 export type Availability = "available" | "unavailable" | "unknown" | "quota_exhausted";
+export type AdapterIdentityStatus = "catalog_only" | "adapter_registered" | "unverified";
 export type CostStatus = "free_verified" | "operator_attested_zero_cost" | "paid" | "unknown";
 export interface RegistryDescriptor {
   id: string; name: string; kind: RegistryKind; capabilities: string[];
   transport: RegistryTransport; costStatus: CostStatus;
   costEvidence: "provider_documentation" | "operator_allowlist" | "unknown";
   configured: boolean; enabled: boolean; availability: Availability;
+  /** Registry-derived adapter presence; never a claim of provider-side or cryptographic identity. */
+  identityStatus?: AdapterIdentityStatus;
   sideEffectClass: "read_only" | "creative_generation" | "reversible_write" | "irreversible_write" | "financial" | "unknown";
   dataRegion: string; retention: string; policyNotes: string[];
 }
@@ -73,8 +76,14 @@ export class UniversalRegistry {
     if (d.kind !== "human_resource" && d.transport === "human_ui") throw new Error("Human UI resources cannot be registered as executable providers");
     // Snapshot the descriptor and adapter methods at registration time. Callers may
     // retain and mutate their input objects; that must never rewrite registry policy.
+    const identityStatus: AdapterIdentityStatus = d.kind === "human_resource"
+      ? "catalog_only"
+      : (adapter.generate || adapter.review || adapter.improve || adapter.invokeTool)
+        ? "adapter_registered"
+        : "unverified";
     const storedDescriptor = Object.freeze({
       ...d,
+      identityStatus,
       capabilities: Object.freeze([...d.capabilities]),
       policyNotes: Object.freeze([...d.policyNotes])
     }) as unknown as RegistryDescriptor;
