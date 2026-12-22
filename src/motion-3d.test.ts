@@ -48,5 +48,5 @@ test("LUME alpha stack is documented as deferred instead of silently installed",
   };
   assert.equal(manifest.dependencies.lume, undefined);
   assert.match(readme, /0\.3\.0-alpha\.7/);
-  assert.match(readme, /older Three\.js line/);
+  assert.match(readme, /depends on Three.js/);
 });
