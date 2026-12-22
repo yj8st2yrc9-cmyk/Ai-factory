@@ -22,7 +22,7 @@ jobs:
       - name: Checkout private development branch
         uses: actions/checkout@v4
         with:
-          ref: feature/neural-core-v1
+          ref: feature/neural-core-v1-synced
           fetch-depth: 0
       - name: Set up Node
         uses: actions/setup-node@v4
@@ -39,5 +39,5 @@ jobs:
           CLOUDFLARE_REVIEW_MODEL: ${{ vars.CLOUDFLARE_REVIEW_MODEL }}
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-          EFFECTORY_BASE_BRANCH: feature/neural-core-v1
+          EFFECTORY_BASE_BRANCH: feature/neural-core-v1-synced
         run: node .github/scripts/collaborative-worker.mjs
