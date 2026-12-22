@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createArtifact, decideMeta } from "./meta-decision.js";
+import { createArtifact, decideMeta, parsePeerReviewResult } from "./meta-decision.js";
 import type { AgentResult } from "./types.js";
 
 function result(agent: AgentResult["agent"], content: string): AgentResult & { content: string } {
@@ -80,4 +80,52 @@ test("empty candidate set returns NO_DECISION without inventing a result", () =>
   const decision = decideMeta([]);
   assert.equal(decision.status, "no_valid_candidate");
   assert.equal(decision.recommendedArtifactId, undefined);
+});
+
+
+test("structured peer reviews are parsed only for known artifact IDs", () => {
+  const valid = JSON.stringify({
+    reviews: [{
+      targetArtifactId: "known-artifact",
+      criterionAssessments: [{ criterion: "Evidence", status: "not_met", reason: "No verifiable source attached." }],
+      unsupportedClaims: ["The service guarantees 100% recovery."],
+      criticalFindings: ["Recovery guarantee is unsupported."],
+      confidence: 0.7
+    }, {
+      targetArtifactId: "invented-artifact",
+      criterionAssessments: [], unsupportedClaims: [], criticalFindings: [], confidence: 1
+    }]
+  });
+  const parsed = parsePeerReviewResult("grok", valid, ["known-artifact"]);
+  assert.equal(parsed.length, 1);
+  assert.equal(parsed[0].reviewer, "grok");
+  assert.equal(parsed[0].criterionAssessments[0].status, "not_met");
+  assert.equal(parsed[0].confidence, 0.7);
+});
+
+test("invalid peer-review JSON is ignored rather than trusted", () => {
+  assert.deepEqual(parsePeerReviewResult("gemini", "not JSON", ["artifact"]), []);
+});
+
+test("peer-review dissent is surfaced and lowers confidence without majority voting", () => {
+  const candidate = createArtifact(result("gemini", evidenceRich), "generation");
+  const baseline = decideMeta([candidate], { originalRequest: request, acceptanceCriteria: criteria });
+  const reviewed = decideMeta([candidate], {
+    originalRequest: request,
+    acceptanceCriteria: criteria,
+    peerReviews: [{
+      reviewer: "grok",
+      targetArtifactId: candidate.id,
+      criterionAssessments: [{ criterion: "Evidence", status: "not_met", reason: "Source needs independent verification." }],
+      unsupportedClaims: ["Recovery guarantee is unsupported."],
+      criticalFindings: ["One recovery claim needs proof."],
+      confidence: 0.6
+    }]
+  });
+  assert.equal(reviewed.status, "recommended");
+  assert.equal(reviewed.recommendedArtifactId, candidate.id);
+  assert.ok(reviewed.assessments[0].score < baseline.assessments[0].score);
+  assert.ok(reviewed.assessments[0].confidence <= 0.6);
+  assert.equal(reviewed.assessments[0].peerCriticalFindings.length, 1);
+  assert.match(reviewed.assessments[0].limitations.join(" "), /Peer review/);
 });
