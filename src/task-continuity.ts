@@ -82,7 +82,7 @@ export async function resumeTask(store: TaskStore, handoff: HandoffResult, provi
   const resumed: TaskCheckpoint = {
     ...latest,
     revision: latest.revision + 1,
-    providerState: { workerId: handoff.toWorker, agentId: handoff.toWorker, provider, model, status: "available" },
+    providerState: { workerId: handoff.toWorker, ...(latest.providerState.agentId ? { agentId: latest.providerState.agentId } : {}), provider, model, status: "available" },
     status: "in_progress",
     updatedAt: new Date().toISOString()
   };
