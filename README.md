@@ -64,6 +64,8 @@ These are separate presentation tools; they do not themselves connect LLM accoun
 
 See [TASK_STORE.md](TASK_STORE.md) for append-only task history, hash-chain integrity, redaction and privacy limits. Authenticated endpoints expose task summaries and bounded event history. By default, history is memory-only. Set `EFFECTORY_TASK_STORE_PATH` only when a private persistent volume is configured. The JSONL store is single-process and is not a substitute for encrypted, multi-user production storage.
 
+For an interrupted task or a partial or failed generation, [resume with local Qwen](TASK_STORE.md#local-continuation-after-an-interruption) through authenticated `POST /api/tasks/:taskId/resume`. The new task can reuse saved proposals without replaying external tools.
+
 ## Public-source cases
 
 The [authenticated case API](docs/OSINT_ARCHITECTURE.md) can store scoped public evidence and return a cited JSON report and timeline. Set `EFFECTORY_OSINT_STORE_PATH` to a separate private, single-writer journal for restart recovery. Leave it empty for memory-only use.

@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createApp } from "./app.js";
+import { config } from "./config.js";
 import { planTask } from "./planner.js";
 import { InMemoryOsintCaseStore } from "./osint/cases.js";
-import type { TaskEventRecord, TaskStore, TaskSummary } from "./task-store.js";
+import { InMemoryTaskStore, type TaskEventRecord, type TaskStore, type TaskSummary } from "./task-store.js";
 
 function event(id: string): TaskEventRecord {
   return {
@@ -184,4 +185,23 @@ test("OSINT API rejects a domain target that is not included in the declared sco
     assert.equal(response.statusCode, 400);
     assert.match(response.json().error, /OSINT_TARGET_DOMAIN_MUST_BE_IN_SCOPE/);
   } finally { await app.close(); }
+});
+
+test("local resume rejects a blocked model without mutating its parent or contacting a provider", async t => {
+  const store = new InMemoryTaskStore();
+  const previous = config.zeroCostAgentIds;
+  config.zeroCostAgentIds = [];
+  t.after(() => { config.zeroCostAgentIds = previous; });
+  const taskId = "interrupted-01";
+  await store.appendEvent({ taskId, type: "task_created", payload: { brief: { taskId, originalRequest: "Sviluppa una funzione TypeScript" } } });
+  await store.appendEvent({ taskId, type: "task_interrupted", payload: {} });
+  const app = createApp({ logger: false, taskStore: store, apiToken: "test-token" });
+  t.after(() => app.close());
+  const calls = t.mock.method(globalThis, "fetch", async () => { throw new Error("unexpected network call"); });
+  const response = await app.inject({ method: "POST", url: "/api/tasks/" + taskId + "/resume", headers: auth });
+  assert.equal(response.statusCode, 503);
+  assert.equal(response.json().error, "LOCAL_MODEL_NOT_ELIGIBLE");
+  assert.equal(calls.mock.callCount(), 0);
+  assert.equal((await store.listTasks()).length, 1);
+  assert.equal((await store.getEvents(taskId)).length, 2);
 });

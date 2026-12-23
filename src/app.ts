@@ -2,6 +2,7 @@ import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
 import { config } from "./config.js";
 import { checkApiAuthorization } from "./auth.js";
 import { orchestrate } from "./orchestrator.js";
+import { LocalResumeError, prepareLocalResume } from "./local-resume.js";
 import { brains, listAgentProfiles, listUniversalRegistry } from "./registry.js";
 import { planTask } from "./planner.js";
 import { getTaskStore, type TaskStore } from "./task-store.js";
@@ -149,6 +150,31 @@ export function createApp(dependencies: AppDependencies = {}) {
     }
   );
 
+  // Per-process guard against double taps. The parent stays immutable, including
+  // its terminal event. Each explicit continuation receives a fresh task ID.
+  const resuming = new Set<string>();
+  app.post<{ Params: { taskId: string } }>("/api/tasks/:taskId/resume", { preHandler: requireApiToken }, async (request, reply) => {
+    reply.header("cache-control", "no-store");
+    if (request.body !== undefined && (!request.body || typeof request.body !== "object" ||
+        Array.isArray(request.body) || Object.keys(request.body).length)) {
+      return reply.code(400).send({ error: "RESUME_TAKES_NO_ARGUMENTS" });
+    }
+    const { taskId } = request.params;
+    if (resuming.has(taskId)) return reply.code(409).send({ error: "RESUME_IN_PROGRESS" });
+    resuming.add(taskId);
+    try {
+      const localResume = prepareLocalResume(taskId, await taskStore.getEvents(taskId));
+      const result = await runOrchestration(localResume.originalRequest, ["ollama"], true, { taskStore, localResume });
+      if (result.phaseStatuses.generation !== "completed") {
+        return reply.code(503).send({ error: "LOCAL_GENERATION_FAILED", taskId: result.taskId, continuation: localResume.provenance });
+      }
+      return { ...result, timestamp: new Date().toISOString() };
+    } catch (error) {
+      if (error instanceof LocalResumeError) return reply.code(error.statusCode).send({ error: error.message });
+      return reply.code(503).send({ error: "RESUME_UNAVAILABLE" });
+    } finally { resuming.delete(taskId); }
+  });
+
   app.post<{ Body: ChatRequest }>("/api/chat", { preHandler: requireApiToken }, async (request, reply) => {
     const body = request.body;
     if (!body || typeof body.message !== "string" || !body.message.trim()) {
@@ -158,10 +184,11 @@ export function createApp(dependencies: AppDependencies = {}) {
       return reply.code(413).send({ error: "message is too long (max 30000 characters)" });
     }
     const allowed = new Set(listAgentProfiles().map(profile => profile.id));
-    if (body.agents?.some(id => !allowed.has(id))) {
+    if (body.agents !== undefined && (!Array.isArray(body.agents) || body.agents.some(id => !allowed.has(id)))) {
       return reply.code(400).send({ error: "unknown agent id" });
     }
-    const result = await runOrchestration(body.message, body.agents, body.synthesize ?? true);
+    reply.header("cache-control", "no-store");
+    const result = await runOrchestration(body.message, body.agents, body.synthesize ?? true, { taskStore });
     return { ...result, timestamp: new Date().toISOString() };
   });
 

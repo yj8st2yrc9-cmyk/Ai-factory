@@ -6,6 +6,7 @@ export type TaskEventType =
   | "task_created"
   | "participant_selection"
   | "tool_selection"
+  | "generation_checkpoint"
   | "generation_results_recorded"
   | "peer_review_results_recorded"
   | "post_improvement_review_results_recorded"
@@ -48,8 +49,8 @@ const SECRET_FIELD = /(api.?key|password|secret|access.?token|refresh.?token|aut
 
 function redactString(value: string): string {
   return value
-    .replace(/(api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret|authorization)\s*[:=]\s*["']?[^"'\s,;]+/gi, "$1=[REDACTED]")
     .replace(/\bBearer\s+[A-Za-z0-9._~+\/-]+=*/gi, "Bearer [REDACTED]")
+    .replace(/(api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret|authorization)\s*[:=]\s*["']?[^"'\s,;]+/gi, "$1=[REDACTED]")
     .replace(/\bsk-[A-Za-z0-9]{12,}\b/g, "[REDACTED_KEY]");
 }
 

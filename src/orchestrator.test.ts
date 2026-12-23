@@ -224,3 +224,25 @@ test("orchestrator passes recorded generation performance into participant selec
   });
   assert.equal(result.results.length, 0);
 });
+
+test("the first valid generation reaches history while another participant is still running", async () => {
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const slow = successfulTestAgent("slow");
+  slow.run = async () => { await gate; return "Second proposal"; };
+  const { store, resultPromise } = orchestrationHarness(["fast", "slow"], new Map([
+    ["fast", successfulTestAgent("fast", "First proposal")], ["slow", slow]
+  ]));
+  try {
+    await new Promise<void>(resolve => setImmediate(resolve));
+    const [active] = await store.listTasks();
+    const events = await store.getEvents(active.taskId);
+    assert.equal(events.at(-1)?.type, "generation_checkpoint");
+    assert.equal((events.at(-1)?.payload as { artifact: { content: string } }).artifact.content, "First proposal");
+    assert.ok(!events.some(event => event.type === "generation_results_recorded"));
+  } finally { release(); }
+  const result = await resultPromise;
+  const history = await store.getEvents(result.taskId);
+  assert.equal(history.filter(event => event.type === "generation_checkpoint").length, 2);
+  assert.equal(result.phaseStatuses.generation, "completed");
+});
