@@ -122,14 +122,30 @@ function reconstructPeerReviews(events: TaskEventRecord[], artifactIds: string[]
 async function finalizeMetaDecision(store: TaskStore, checkpoint: TaskCheckpoint, events: TaskEventRecord[]): Promise<ReplayResult> {
   const existing = events.find(event => event.type === "meta_decision_completed");
   if (existing) {
+    const persisted = existing.payload as {
+      artifacts?: ArtifactRecord[];
+      metaDecision?: { status?: string; recommendedArtifactId?: string; policy?: string; caveat?: string };
+      artifactValidation?: { valid?: number; total?: number };
+    };
+    const recoveredArtifacts = Array.isArray(persisted.artifacts) ? persisted.artifacts : reconstructArtifacts(events);
     const next = checkpoint.pendingSteps[0] === "meta_decision" ? checkpoint.pendingSteps.slice(1) : checkpoint.pendingSteps;
+    const alreadyRecorded = checkpoint.decisions.some(item => item.decision.startsWith("Meta "));
+    const recoveredDecision = persisted.metaDecision?.status === "recommended"
+      ? "Meta recommended artifact " + persisted.metaDecision.recommendedArtifactId
+      : "Meta made no recommendation";
     const saved = await saveTaskCheckpoint(store, {
       ...checkpoint, revision: checkpoint.revision + 1, currentStep: next[0] ?? "validation",
       completedSteps: [...new Set([...checkpoint.completedSteps, "meta_decision"])], pendingSteps: next,
+      artifacts: recoveredArtifacts.map(item => ({ name: item.id, uri: "effectory://artifact/" + item.id, sha256: item.sha256 })),
+      decisions: alreadyRecorded ? checkpoint.decisions : [...checkpoint.decisions, {
+        decision: recoveredDecision,
+        rationale: (persisted.metaDecision?.policy ?? "Persisted Meta decision recovered.") + " " + (persisted.metaDecision?.caveat ?? ""),
+        evidence: [String(persisted.artifactValidation?.valid ?? 0) + "/" + String(persisted.artifactValidation?.total ?? recoveredArtifacts.length) + " artifacts passed integrity validation."]
+      }],
       status: "in_progress", nextAction: "Run deterministic artifact integrity validation and finalize the task.",
       updatedAt: new Date().toISOString()
     });
-    return { status: "replayed", phase: "meta_decision", providerId: "effectory-meta", checkpoint: saved, output: "Recovered previously persisted Meta decision." };
+    return { status: "replayed", phase: "meta_decision", providerId: "effectory-meta", checkpoint: saved, output: "Recovered previously persisted Meta decision and restored its artifacts and decision to the checkpoint." };
   }
   const artifacts = reconstructArtifacts(events);
   const artifactValidation = validateArtifactSet(artifacts);
