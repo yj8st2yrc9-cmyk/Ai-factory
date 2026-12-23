@@ -35,3 +35,10 @@ Construct `new AgentGateway(universalRegistry, taskStore)`, then call `execute({
 The application injects an `AgentGateway` into the orchestrator. Generation, peer review, improvement and post-improvement review calls use the Gateway when it is present. Each call is hard-scoped to the selected participant ID through `allowedProviderIds: [id]`; this prevents an unrelated provider from silently impersonating a selected participant. A quota failure therefore fails that participant's phase rather than substituting a different identity. Cross-provider role substitution requires an explicit, audited role-to-provider mapping and is not enabled by this integration.
 
 Gateway calls inherit the orchestrator timeout via an AbortSignal. Timeout aborts the provider request and returns a `timed_out` result. The application defaults to a zero-cost budget and still relies on UniversalRegistry configuration, operation grants, capability checks and zero-cost allowlisting. The Gateway integration does not itself establish that any external provider is connected or free.
+
+## Phase-level orchestration checkpoints (23 Dec 2026)
+
+- The orchestrator now persists a versioned checkpoint after independent generation, peer review, cross-improvement, post-improvement review, and final completion, in addition to the initial task checkpoint.
+- Each checkpoint records the completed phases, remaining phases, current next action, artifact references, and structured review findings or failed improvement attempts where available.
+- This narrows the recovery point if a process stops between collaboration phases. It does not yet replay or resume the orchestration automatically: provider execution still requires an explicitly configured and authorized adapter, and checkpoint durability still depends on a persistent `EFFECTORY_TASK_STORE_PATH`.
+- The orchestration checkpoint test now expects six ordered revisions and verifies the phase progression.
