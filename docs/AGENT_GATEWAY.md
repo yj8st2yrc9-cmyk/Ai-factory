@@ -42,3 +42,12 @@ Gateway calls inherit the orchestrator timeout via an AbortSignal. Timeout abort
 - Each checkpoint records the completed phases, remaining phases, current next action, artifact references, and structured review findings or failed improvement attempts where available.
 - This narrows the recovery point if a process stops between collaboration phases. It does not yet replay or resume the orchestration automatically: provider execution still requires an explicitly configured and authorized adapter, and checkpoint durability still depends on a persistent `EFFECTORY_TASK_STORE_PATH`.
 - The orchestration checkpoint test now expects six ordered revisions and verifies the phase progression.
+
+## Recovery Manager (23 Dec 2026)
+
+- Authenticated endpoint: `POST /api/tasks/:taskId/recover`. It reads the latest valid checkpoint and task event history, determines a handoff reason from recorded quota, availability, interruption or failure events, and asks the injected Worker Scheduler for a replacement.
+- Recovery preserves the checkpoint's budget. In `zero_cost` mode, only enabled workers with verified or operator-attested zero cost are eligible. Unknown-cost and paid workers remain blocked. Providers recorded as quota-exhausted are excluded from the recovery lease.
+- The scheduler lease and handoff are persisted before the checkpoint is marked resumed. The new worker/provider/model identity is written into the next checkpoint revision; completed steps and the next action are preserved.
+- Response status `prepared` means the recovery handoff and checkpoint are ready, **not** that model execution has started. The endpoint returns `execution: "not_started"`. Actual phase replay is deliberately separate until a resumable phase executor is wired to the Gateway.
+- The endpoint requires an injected Worker Scheduler with current worker descriptors. No default provider inventory is assumed. If no eligible worker exists, recovery returns a blocked result and does not make a provider call.
+- Current phase capability mapping is conservative and deterministic. It is not a semantic planner, and worker leases remain single-process coordination rather than a distributed lock.
