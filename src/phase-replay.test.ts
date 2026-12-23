@@ -96,3 +96,49 @@ test("replay advances from a durably recorded output without calling the provide
   }
   assert.equal((await store.getEvents(taskId)).filter(event => event.type === "agent_execution_started").length, 0);
 });
+
+test("Meta replay reconstructs original artifacts and persists a deterministic decision", async () => {
+  const { store, taskId } = await seeded("meta_decision");
+  const { createArtifact } = await import("./meta-decision.js");
+  const artifact = createArtifact({
+    agent: "provider-1", provider: "provider-1", status: "ok", phase: "generation",
+    content: [
+      "## Evidence", "The requested plan is directly addressed with a concrete and actionable approach.",
+      "## Assumptions", "The available project details are assumed to be accurate.",
+      "## Risks", "The main risks are implementation errors and incomplete information.",
+      "## Validation", "The plan requires independent verification and tests before release.",
+      "## Recommendations", "Step 1: implement the plan. Step 2: verify the result."
+    ].join("\\n\\n")
+  }, "generation");
+  await store.appendEvent({ taskId, type: "generation_results_recorded", payload: { originalArtifacts: [artifact] } });
+  const result = await replayNextPhase(store, new AgentGateway(new UniversalRegistry(), store), taskId);
+  assert.equal(result.status, "replayed");
+  const events = await store.getEvents(taskId);
+  assert.equal(events.some(event => event.type === "meta_decision_completed"), true);
+  assert.equal(events.some(event => event.type === "validation_completed"), true);
+  const latest = (await import("./task-continuity.js")).getLatestTaskCheckpoint;
+  const checkpoint = await latest(store, taskId);
+  assert.equal(checkpoint?.currentStep, "validation");
+  assert.equal(checkpoint?.artifacts.length, 1);
+});
+
+test("Validation replay finalizes only after a persisted Meta decision", async () => {
+  const { store, taskId } = await seeded("validation");
+  await store.appendEvent({ taskId, type: "meta_decision_completed", payload: {
+    metaDecision: { status: "no_valid_candidate" }, artifacts: []
+  } });
+  const result = await replayNextPhase(store, new AgentGateway(new UniversalRegistry(), store), taskId);
+  assert.equal(result.status, "replayed");
+  const events = await store.getEvents(taskId);
+  assert.equal(events.some(event => event.type === "task_completed"), true);
+  const checkpoint = await (await import("./task-continuity.js")).getLatestTaskCheckpoint(store, taskId);
+  assert.equal(checkpoint?.status, "completed");
+  assert.equal(checkpoint?.pendingSteps.length, 0);
+});
+
+test("Validation replay refuses to finalize when Meta decision is absent", async () => {
+  const { store, taskId } = await seeded("validation");
+  const result = await replayNextPhase(store, new AgentGateway(new UniversalRegistry(), store), taskId);
+  assert.equal(result.status, "blocked");
+  assert.equal((await store.getEvents(taskId)).some(event => event.type === "task_completed"), false);
+});
