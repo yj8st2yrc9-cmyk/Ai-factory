@@ -139,12 +139,12 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
       });
       const result = await Promise.race([execution, timeout]);
       if (result.status === "success") return {
-        agent: result.providerId, provider: result.providerId, status: "ok", phase,
+        agent: id, provider: result.providerId, status: "ok", phase,
         content: result.output.content, durationMs: Date.now() - started
       };
       const last = result.attempts.at(-1);
       const status = last?.status === "quota_exhausted" ? "quota_exhausted" as const : "error" as const;
-      return { agent: last?.providerId ?? id, provider: last?.providerId ?? id, status, phase,
+      return { agent: id, provider: last?.providerId ?? id, status, phase,
         error: result.status + (last?.reason ? ": " + last.reason : ""), durationMs: Date.now() - started };
     } catch (error) {
       const timedOut = error instanceof Error && error.name === "AgentTimeoutError";
