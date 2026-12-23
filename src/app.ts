@@ -260,7 +260,12 @@ export function createApp(dependencies: AppDependencies = {}) {
   });
 
   app.post<{ Params: { taskId: string } }>("/api/tasks/:taskId/replay-next", { preHandler: requireApiToken }, async (request, reply) => {
+    if (!workerScheduler) return reply.code(503).send({ error: "worker scheduler is not configured" });
     try {
+      const checkpoint = await getLatestTaskCheckpoint(taskStore, request.params.taskId);
+      if (!checkpoint) return reply.code(404).send({ error: "task checkpoint not found" });
+      const leaseValid = await workerScheduler.hasActiveLease(request.params.taskId, checkpoint.providerState.workerId);
+      if (!leaseValid) return reply.code(409).send({ error: "an active lease for the checkpoint worker is required before replay" });
       const result = await replayNextPhase(taskStore, agentGateway, request.params.taskId);
       reply.header("cache-control", "no-store");
       return reply.code(result.status === "blocked" ? 409 : result.status === "failed" ? 502 : 200).send({ replay: result });
