@@ -272,6 +272,17 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
   await recordEvent({ taskId: canonicalBrief.taskId, type: "phase_status", payload: { phase: "peer_review", status: phaseOutcome(reviewAttempts, reviewAttempts.length), attempted: reviewAttempts.length, succeeded: reviews.length, failed: reviewAttempts.length - reviews.length, note: reviewAttempts.length === 0 ? "Peer review requires at least two successful independent proposals; phase skipped." : undefined } });
   const structuredPeerReviews = reviews.flatMap(review => parsePeerReviewResult(review.agent, review.content, originalArtifacts.map(item => item.id)));
   await recordEvent({ taskId: canonicalBrief.taskId, type: "peer_review_results_recorded", payload: { reviewAttempts: reviewResults.filter((item): item is AgentResult => item !== null), reviews, structuredPeerReviews } });
+  await checkpoint({ currentStep: "cross_improvement",
+    completedSteps: ["generation", "peer_review"],
+    pendingSteps: ["cross_improvement", "post_improvement_review", "meta_decision"],
+    artifacts: originalArtifacts.map(item => ({ name: item.id, uri: "effectory://artifact/" + item.id })),
+    decisions: structuredPeerReviews.map(item => ({
+      decision: "Peer review recorded for " + item.targetArtifactId,
+      rationale: item.criticalFindings.join("; ") || "No critical findings recorded.",
+      evidence: [item.reviewer, ...item.unsupportedClaims]
+    })),
+    nextAction: "Use structured peer feedback to improve each author's original artifact.",
+    status: "in_progress" });
 
   // Phase 3: each author improves its own proposal using feedback from other agents.
   // Original proposals are never overwritten; improved artifacts point back to them.
@@ -306,6 +317,16 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
   const improvedArtifacts = improvements.map(result =>
     createArtifact(result, "improvement", parentByAgent.get(result.agent))
   );
+  await checkpoint({ currentStep: "post_improvement_review",
+    completedSteps: ["generation", "peer_review", "cross_improvement"],
+    pendingSteps: ["post_improvement_review", "meta_decision"],
+    artifacts: [...originalArtifacts, ...improvedArtifacts].map(item => ({ name: item.id, uri: "effectory://artifact/" + item.id })),
+    decisions: improvementAttempts.filter(item => item.status !== "ok").map(item => ({
+      decision: "Improvement attempt did not produce an artifact: " + item.agent,
+      rationale: item.error ?? item.status, evidence: [item.status]
+    })),
+    nextAction: "Independently verify improved artifacts against the acceptance criteria.",
+    status: "in_progress" });
 
   // Phase 4: independent verification of improved proposals by other agents.
   const finalReviewResults = await Promise.all(proposals.map(reviewer => {
@@ -334,6 +355,17 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
 
   await recordEvent({ taskId: canonicalBrief.taskId, type: "improvement_results_recorded", payload: { improvementAttempts: improvementsWithParents.map(item => item.result), improvements, artifacts: [...originalArtifacts, ...improvedArtifacts] } });
   await recordEvent({ taskId: canonicalBrief.taskId, type: "post_improvement_review_results_recorded", payload: { reviewAttempts: finalReviewResults.filter((item): item is AgentResult => item !== null), finalReviews, finalStructuredPeerReviews } });
+  await checkpoint({ currentStep: "meta_decision",
+    completedSteps: ["generation", "peer_review", "cross_improvement", "post_improvement_review"],
+    pendingSteps: ["meta_decision", "validation"],
+    artifacts: [...originalArtifacts, ...improvedArtifacts].map(item => ({ name: item.id, uri: "effectory://artifact/" + item.id })),
+    decisions: finalStructuredPeerReviews.map(item => ({
+      decision: "Post-improvement verification recorded for " + item.targetArtifactId,
+      rationale: item.criticalFindings.join("; ") || "No critical findings recorded.",
+      evidence: [item.reviewer, ...item.unsupportedClaims]
+    })),
+    nextAction: "Validate evidence and artifacts, then let Meta Brain make the final decision.",
+    status: "in_progress" });
 
   const artifacts = [...originalArtifacts, ...improvedArtifacts];
   const artifactValidation = validateArtifactSet(artifacts);
