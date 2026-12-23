@@ -56,6 +56,28 @@ function eventContext(events: TaskEventRecord[], phase: ReplayPhase): string {
  * one-phase-at-a-time: output and the next checkpoint are persisted before a
  * later phase can be started. Ambiguous in-flight attempts are never retried.
  */
+async function advanceCheckpoint(store: TaskStore, checkpoint: TaskCheckpoint, phase: ReplayPhase, providerId: string): Promise<TaskCheckpoint> {
+  const pendingSteps = checkpoint.pendingSteps.slice(1);
+  const nextPhase = pendingSteps[0] ?? "completed";
+  return saveTaskCheckpoint(store, {
+    ...checkpoint,
+    revision: checkpoint.revision + 1,
+    currentStep: nextPhase,
+    completedSteps: [...new Set([...checkpoint.completedSteps, phase])],
+    pendingSteps,
+    artifacts: [...checkpoint.artifacts, {
+      name: "replay-" + phase + "-r" + checkpoint.revision,
+      uri: "effectory://replay/" + checkpoint.taskId + "/" + phase + "/r" + checkpoint.revision
+    }],
+    providerState: { ...checkpoint.providerState, workerId: checkpoint.providerState.workerId, provider: providerId, status: "available" },
+    status: "in_progress",
+    nextAction: pendingSteps.length
+      ? "Replay the next pending phase: " + nextPhase + "."
+      : "Provider-backed phases replayed; deterministic validation and Meta decision remain to be finalized by the completion workflow.",
+    updatedAt: new Date().toISOString()
+  });
+}
+
 export async function replayNextPhase(store: TaskStore, gateway: AgentGateway, taskId: string): Promise<ReplayResult> {
   const checkpoint = await getLatestTaskCheckpoint(store, taskId);
   if (!checkpoint) return { status: "blocked", reason: "No valid checkpoint exists." };
@@ -81,7 +103,7 @@ export async function replayNextPhase(store: TaskStore, gateway: AgentGateway, t
   const priorOutput = events.find(event => event.type === "phase_replay_output_recorded"
     && (event.payload as { phase?: string; checkpointRevision?: number }).phase === phase
     && (event.payload as { checkpointRevision?: number }).checkpointRevision === checkpoint.revision);
-  if (priorOutput) return { status: "blocked", phase, reason: "This checkpoint revision already has a recorded replay output." };
+  if (priorOutput) {\n    const savedOutput = priorOutput.payload as { content?: unknown; providerId?: unknown };\n    if (typeof savedOutput.content !== "string" || !savedOutput.content.trim() || savedOutput.providerId !== providerId) {\n      return { status: "blocked", phase, reason: "Recorded replay output is incomplete or has a provider identity mismatch." };\n    }\n    const advanced = await advanceCheckpoint(store, checkpoint, phase, providerId);\n    return { status: "replayed", phase, providerId, checkpoint: advanced, output: savedOutput.content };\n  }
   if (priorStart) return { status: "blocked", phase, reason: "A replay attempt for this checkpoint may have reached a provider; manual inspection is required before retry." };
   if (checkpoint.budget.mode !== "zero_cost" || checkpoint.budget.maxSpend !== 0 || checkpoint.budget.spent !== 0) {
     return { status: "blocked", phase, reason: "Replay currently permits only zero-cost checkpoints with zero spend." };
@@ -122,25 +144,5 @@ export async function replayNextPhase(store: TaskStore, gateway: AgentGateway, t
     content: result.output.content, metadata: result.output.metadata ?? {},
     persistedBeforeCheckpointAdvance: true
   } });
-  const pendingSteps = checkpoint.pendingSteps.slice(1);
-  const nextPhase = pendingSteps[0] ?? "completed";
-  const updated: TaskCheckpoint = {
-    ...checkpoint,
-    revision: checkpoint.revision + 1,
-    currentStep: nextPhase,
-    completedSteps: [...new Set([...checkpoint.completedSteps, phase])],
-    pendingSteps,
-    artifacts: [...checkpoint.artifacts, {
-      name: "replay-" + phase + "-r" + checkpoint.revision,
-      uri: "effectory://replay/" + taskId + "/" + phase + "/r" + checkpoint.revision
-    }],
-    providerState: { ...checkpoint.providerState, status: "available" },
-    status: pendingSteps.length ? "in_progress" : "completed",
-    nextAction: pendingSteps.length
-      ? "Replay the next pending phase: " + nextPhase + "."
-      : "Provider-backed phases replayed; deterministic validation and Meta decision remain to be finalized by the completion workflow.",
-    updatedAt: new Date().toISOString()
-  };
-  const saved = await saveTaskCheckpoint(store, updated);
-  return { status: "replayed", phase, providerId, checkpoint: saved, output: result.output.content };
+  const saved = await advanceCheckpoint(store, checkpoint, phase, providerId);\n  return { status: "replayed", phase, providerId, checkpoint: saved, output: result.output.content };
 }
