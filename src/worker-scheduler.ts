@@ -119,7 +119,9 @@ export class WorkerScheduler {
     const attempts = taskEvents.filter(event => event.type === "worker_lease_created").length;
     const maxAttempts = input.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
     if (attempts >= maxAttempts) {
-      await this.store.appendEvent({ taskId: input.taskId, type: "worker_dead_letter", payload: { reason: "max_attempts_exhausted", attempts, maxAttempts } });
+      if (!taskEvents.some(event => event.type === "worker_dead_letter")) {
+        await this.store.appendEvent({ taskId: input.taskId, type: "worker_dead_letter", payload: { reason: "max_attempts_exhausted", attempts, maxAttempts } });
+      }
       return { status: "retry_exhausted", eligibleWorkers: [], rejectedWorkers: [] };
     }
     const active = histories.flatMap(events => {
