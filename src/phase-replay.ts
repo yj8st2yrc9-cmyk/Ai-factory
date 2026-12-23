@@ -2,6 +2,10 @@ import type { AgentGateway } from "./agent-gateway.js";
 import { getLatestTaskCheckpoint, saveTaskCheckpoint } from "./task-continuity.js";
 import type { TaskCheckpoint } from "./task-continuity.js";
 import type { TaskStore, TaskEventRecord } from "./task-store.js";
+import { createArtifact, decideMeta, parsePeerReviewResult } from "./meta-decision.js";
+import type { ArtifactRecord, PeerReviewRecord } from "./meta-decision.js";
+import { selectValidArtifacts, validateArtifactSet } from "./validation.js";
+import { verifyEvidenceReferences } from "./evidence.js";
 
 export type ReplayPhase = "generation" | "peer_review" | "cross_improvement" | "post_improvement_review";
 export type ReplayResult =
@@ -56,6 +60,138 @@ function eventContext(events: TaskEventRecord[], phase: ReplayPhase): string {
  * one-phase-at-a-time: output and the next checkpoint are persisted before a
  * later phase can be started. Ambiguous in-flight attempts are never retried.
  */
+
+function payload<T>(event: TaskEventRecord): T { return event.payload as T; }
+
+function reconstructArtifacts(events: TaskEventRecord[]): ArtifactRecord[] {
+  const artifacts = new Map<string, ArtifactRecord>();
+  for (const event of events) {
+    if (event.type === "generation_results_recorded") {
+      const rows = (event.payload as { originalArtifacts?: unknown }).originalArtifacts;
+      if (Array.isArray(rows)) for (const row of rows) {
+        if (row && typeof row === "object" && typeof (row as ArtifactRecord).id === "string") {
+          artifacts.set((row as ArtifactRecord).id, row as ArtifactRecord);
+        }
+      }
+    }
+    if (event.type === "improvement_results_recorded") {
+      const rows = (event.payload as { artifacts?: unknown }).artifacts;
+      if (Array.isArray(rows)) for (const row of rows) {
+        if (row && typeof row === "object" && typeof (row as ArtifactRecord).id === "string") {
+          artifacts.set((row as ArtifactRecord).id, row as ArtifactRecord);
+        }
+      }
+    }
+  }
+  for (const event of events) {
+    if (event.type !== "phase_replay_output_recorded") continue;
+    const row = event.payload as { phase?: string; providerId?: string; content?: string };
+    if (!row.providerId || typeof row.content !== "string" || !row.content.trim()) continue;
+    if (row.phase === "generation" || row.phase === "cross_improvement") {
+      const phase = row.phase === "generation" ? "generation" : "improvement";
+      const parent = phase === "improvement"
+        ? [...artifacts.values()].find(item => item.phase === "generation" && item.agent === row.providerId)
+        : undefined;
+      const agentResult = { agent: row.providerId, provider: row.providerId, status: "ok" as const, phase: phase === "generation" ? "generation" as const : "improvement" as const, content: row.content };
+      const artifact = createArtifact(agentResult, phase, parent?.id);
+      artifacts.set(artifact.id, artifact);
+    }
+  }
+  return [...artifacts.values()];
+}
+
+function reconstructPeerReviews(events: TaskEventRecord[], artifactIds: string[]): PeerReviewRecord[] {
+  const reviews: PeerReviewRecord[] = [];
+  for (const event of events) {
+    if (event.type === "peer_review_results_recorded") {
+      const rows = (event.payload as { structuredPeerReviews?: unknown }).structuredPeerReviews;
+      if (Array.isArray(rows)) reviews.push(...rows as PeerReviewRecord[]);
+    }
+    if (event.type === "phase_replay_output_recorded") {
+      const row = event.payload as { phase?: string; providerId?: string; content?: string };
+      if (row.phase === "peer_review" || row.phase === "post_improvement_review") {
+        reviews.push(...parsePeerReviewResult(row.providerId ?? "unknown-reviewer", row.content ?? "", artifactIds));
+      }
+    }
+  }
+  return reviews.filter(item => artifactIds.includes(item.targetArtifactId));
+}
+
+async function finalizeMetaDecision(store: TaskStore, checkpoint: TaskCheckpoint, events: TaskEventRecord[]): Promise<ReplayResult> {
+  const existing = events.find(event => event.type === "meta_decision_completed");
+  if (existing) {
+    const next = checkpoint.pendingSteps[0] === "meta_decision" ? checkpoint.pendingSteps.slice(1) : checkpoint.pendingSteps;
+    const saved = await saveTaskCheckpoint(store, {
+      ...checkpoint, revision: checkpoint.revision + 1, currentStep: next[0] ?? "validation",
+      completedSteps: [...new Set([...checkpoint.completedSteps, "meta_decision"])], pendingSteps: next,
+      status: "in_progress", nextAction: "Run deterministic artifact integrity validation and finalize the task.",
+      updatedAt: new Date().toISOString()
+    });
+    return { status: "replayed", phase: "meta_decision", providerId: "effectory-meta", checkpoint: saved, output: "Recovered previously persisted Meta decision." };
+  }
+  const artifacts = reconstructArtifacts(events);
+  const artifactValidation = validateArtifactSet(artifacts);
+  const validArtifacts = selectValidArtifacts(artifacts, artifactValidation);
+  const reviews = reconstructPeerReviews(events, artifacts.map(item => item.id));
+  const decision = decideMeta(validArtifacts, {
+    originalRequest: checkpoint.objective,
+    acceptanceCriteria: checkpoint.acceptanceCriteria,
+    peerReviews: reviews
+  });
+  const evidence = await Promise.all(artifacts.map(async artifact => ({
+    artifactId: artifact.id, agent: artifact.agent,
+    references: await verifyEvidenceReferences(artifact.content)
+  })));
+  await store.appendEvent({ taskId: checkpoint.taskId, type: "evidence_references_extracted", payload: { artifactEvidence: evidence } });
+  await store.appendEvent({ taskId: checkpoint.taskId, type: "validation_completed", payload: artifactValidation });
+  await store.appendEvent({ taskId: checkpoint.taskId, type: "meta_decision_completed", payload: {
+    metaDecision: decision, artifacts, artifactValidation, structuredPeerReviews: reviews,
+    replayReconstruction: true
+  } });
+  const pendingSteps = checkpoint.pendingSteps[0] === "meta_decision" ? checkpoint.pendingSteps.slice(1) : checkpoint.pendingSteps;
+  const saved = await saveTaskCheckpoint(store, {
+    ...checkpoint, revision: checkpoint.revision + 1, currentStep: pendingSteps[0] ?? "validation",
+    completedSteps: [...new Set([...checkpoint.completedSteps, "meta_decision"])], pendingSteps,
+    artifacts: artifacts.map(item => ({ name: item.id, uri: "effectory://artifact/" + item.id, sha256: item.sha256 })),
+    decisions: [...checkpoint.decisions, {
+      decision: decision.status === "recommended" ? "Meta recommended artifact " + decision.recommendedArtifactId : "Meta made no recommendation",
+      rationale: decision.policy + " " + decision.caveat,
+      evidence: [String(artifactValidation.valid) + "/" + String(artifactValidation.total) + " artifacts passed integrity validation."]
+    }],
+    status: "in_progress", nextAction: "Run deterministic artifact integrity validation and finalize the task.",
+    updatedAt: new Date().toISOString()
+  });
+  return { status: "replayed", phase: "meta_decision", providerId: "effectory-meta", checkpoint: saved,
+    output: decision.status === "recommended" ? "Recommended artifact: " + decision.recommendedArtifactId : "NO_DECISION: no artifact passed the Meta acceptance gates." };
+}
+
+async function finalizeValidation(store: TaskStore, checkpoint: TaskCheckpoint, events: TaskEventRecord[]): Promise<ReplayResult> {
+  const meta = [...events].reverse().find(event => event.type === "meta_decision_completed");
+  if (!meta) return { status: "blocked", phase: "validation", reason: "Meta decision event is missing; final validation cannot run." };
+  const metaPayload = meta.payload as { artifacts?: ArtifactRecord[]; metaDecision?: { status?: string; recommendedArtifactId?: string } };
+  const artifacts = Array.isArray(metaPayload.artifacts) ? metaPayload.artifacts : reconstructArtifacts(events);
+  const validation = validateArtifactSet(artifacts);
+  const priorValidation = [...events].reverse().find(event => event.type === "validation_completed");
+  if (!priorValidation) await store.appendEvent({ taskId: checkpoint.taskId, type: "validation_completed", payload: validation });
+  const saved = await saveTaskCheckpoint(store, {
+    ...checkpoint, revision: checkpoint.revision + 1, currentStep: "completed", completedSteps: [...new Set([...checkpoint.completedSteps, "validation"])],
+    pendingSteps: [], artifacts: artifacts.map(item => ({ name: item.id, uri: "effectory://artifact/" + item.id, sha256: item.sha256 })),
+    tests: [...checkpoint.tests, { name: "artifact_integrity", status: validation.passed ? "passed" : "failed", details: validation.valid + "/" + validation.total + " artifacts valid" }],
+    status: "completed", nextAction: "Task finalized. Inspect Meta decision, artifact integrity and evidence records.",
+    updatedAt: new Date().toISOString()
+  });
+  if (!events.some(event => event.type === "task_completed")) {
+    await store.appendEvent({ taskId: checkpoint.taskId, type: "task_completed", payload: {
+      metaStatus: metaPayload.metaDecision?.status ?? "no_decision",
+      recommendedArtifactId: metaPayload.metaDecision?.recommendedArtifactId ?? null,
+      artifactValidation: { passed: validation.passed, total: validation.total, valid: validation.valid, invalid: validation.invalid },
+      replayFinalization: true
+    } });
+  }
+  return { status: "replayed", phase: "post_improvement_review", providerId: "effectory-validation", checkpoint: saved,
+    output: "Task finalized. Artifact integrity: " + validation.valid + "/" + validation.total + " valid." };
+}
+
 async function advanceCheckpoint(store: TaskStore, checkpoint: TaskCheckpoint, phase: ReplayPhase, providerId: string): Promise<TaskCheckpoint> {
   const pendingSteps = checkpoint.pendingSteps.slice(1);
   const nextPhase = pendingSteps[0] ?? "completed";
@@ -86,6 +222,8 @@ export async function replayNextPhase(store: TaskStore, gateway: AgentGateway, t
   const terminal = events.some(event => event.type === "task_completed" || event.type === "task_failed");
   if (terminal) return { status: "blocked", reason: "Task has a terminal event; replay will not reopen it." };
   const phaseName = checkpoint.pendingSteps[0] ?? checkpoint.currentStep;
+  if (phaseName === "meta_decision") return finalizeMetaDecision(store, checkpoint, events);
+  if (phaseName === "validation") return finalizeValidation(store, checkpoint, events);
   if (!PHASES.has(phaseName as ReplayPhase)) {
     const reason = phaseName === "meta_decision" || phaseName === "validation"
       ? "This phase is deterministic and is not yet handled by the provider-backed replay engine."
