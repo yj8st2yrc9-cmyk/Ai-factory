@@ -142,3 +142,21 @@ test("Validation replay refuses to finalize when Meta decision is absent", async
   assert.equal(result.status, "blocked");
   assert.equal((await store.getEvents(taskId)).some(event => event.type === "task_completed"), false);
 });
+
+test("replay repairs a completed checkpoint missing its terminal task event", async () => {
+  const { store, taskId } = await seeded("validation");
+  await store.appendEvent({ taskId, type: "meta_decision_completed", payload: {
+    metaDecision: { status: "no_valid_candidate" }, artifacts: [], artifactValidation: { valid: 0, total: 0 }
+  } });
+  await saveTaskCheckpoint(store, {
+    schemaVersion: 1, taskId, revision: 2, objective: "Resume the interrupted Effectory task safely.",
+    acceptanceCriteria: ["preserve history"], currentStep: "completed", completedSteps: ["validation"],
+    pendingSteps: [], decisions: [], assumptions: [], artifacts: [], changedFiles: [], tests: [], openRisks: [],
+    permissions: ["zero cost only"], budget: { mode: "zero_cost", maxSpend: 0, currency: "EUR", spent: 0 },
+    providerState: { workerId: "worker-1", provider: "provider-1", model: "model-1", status: "available" },
+    status: "completed", nextAction: "Task finalized", updatedAt: new Date().toISOString()
+  });
+  const result = await replayNextPhase(store, new AgentGateway(new UniversalRegistry(), store), taskId);
+  assert.equal(result.status, "replayed");
+  assert.equal((await store.getEvents(taskId)).filter(event => event.type === "task_completed").length, 1);
+});
