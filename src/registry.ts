@@ -8,6 +8,7 @@ import { DATA_INTELLIGENCE_CATALOG, toDataToolRegistryDescriptor } from "./osint
 import { CapabilityAttestationRegistry } from "./capability-attestation.js";
 import { listChatGptIntegrationCatalog, listIntegrationsForBrain } from "./chatgpt-integration-catalog.js";
 import type { ChatGptIntegrationCatalogEntry } from "./chatgpt-integration-catalog.js";
+import { createOllamaAdapter } from "./connectors/ollama.js";
 import { createFirecrawlAdapter } from "./connectors/firecrawl.js";
 import { normalizeFirecrawlRequest } from "./connectors/firecrawl.js";
 import { deriveIntegrationLifecycleState } from "./integration-lifecycle.js";
@@ -142,6 +143,13 @@ for (const profile of profiles) {
   };
   universalRegistry.register(adapter);
 }
+
+// Only explicit server-side grants can add this local model to chat.
+registerUniversalAdapter(createOllamaAdapter({
+  enabled: config.ollamaEnabled,
+  zeroCostAttested: config.zeroCostAgentIds.includes("ollama"),
+  timeoutMs: config.timeoutMs
+}));
 
 // Firecrawl is registered as a tool adapter, but remains blocked unless the
 // operator configures its key, grants invoke_tool and explicitly attests cost policy.

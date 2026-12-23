@@ -15,6 +15,7 @@ export const config = {
   // Opt-in allowlist: a configured API key alone never authorizes a provider call.
   // Entries are operator attestations, not proof that provider pricing is free.
   zeroCostAgentIds,
+  ollamaEnabled: process.env.EFFECTORY_OLLAMA_ENABLED === "true",
   openai: {
     key: process.env.OPENAI_API_KEY ?? "",
     model: process.env.OPENAI_MODEL ?? "gpt-4.1-mini",

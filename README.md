@@ -4,6 +4,7 @@ A modular multi-agent backend. The Meta Brain dispatches a user task to configur
 
 ## Current providers
 
+- [Ollama / local Qwen3 1.7B](docs/OLLAMA_LOCAL.md) with explicit operation grants
 - OpenAI / ChatGPT
 - Anthropic / Claude
 - Google / Gemini
@@ -16,7 +17,7 @@ A provider is eligible only when a real adapter is registered, its credentials a
 
 - Node.js 22+
 - A server-only `EFFECTORY_API_TOKEN` for protected endpoints
-- API keys for the providers you want to activate
+- A locally installed model for Ollama or API keys for the remote providers you want to activate
 
 ## Run locally
 
