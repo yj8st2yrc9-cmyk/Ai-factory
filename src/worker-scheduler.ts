@@ -88,6 +88,13 @@ export class WorkerScheduler {
     if (ids.some(id => !id.trim()) || new Set(ids).size !== ids.length) throw new Error("worker IDs must be non-empty and unique");
   }
 
+  async hasActiveLease(taskId: string, workerId: string): Promise<boolean> {
+    if (!taskId.trim() || !workerId.trim()) return false;
+    const events = await this.store.getEvents(taskId);
+    const lease = latestLease(events);
+    return Boolean(lease && lease.status === "active" && lease.workerId === workerId && Date.parse(lease.leasedUntil) > this.now());
+  }
+
   getWorker(workerId: string): SchedulerWorker | undefined {
     const worker = this.workers.find(item => item.id === workerId);
     return worker ? structuredClone(worker) : undefined;
