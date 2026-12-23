@@ -123,6 +123,25 @@ test("Meta replay reconstructs original artifacts and persists a deterministic d
   assert.equal(checkpoint?.artifacts.length, 1);
 });
 
+test("Meta replay restores the persisted decision and artifact refs after a checkpoint-save interruption", async () => {
+  const { store, taskId } = await seeded("meta_decision");
+  const { createArtifact } = await import("./meta-decision.js");
+  const artifact = createArtifact({
+    agent: "provider-1", provider: "provider-1", status: "ok", phase: "generation",
+    content: "## Evidence\\nEvidence.\\n## Assumptions\\nAssumptions.\\n## Risks\\nRisks.\\n## Validation\\nValidation."
+  }, "generation");
+  await store.appendEvent({ taskId, type: "meta_decision_completed", payload: {
+    metaDecision: { status: "recommended", recommendedArtifactId: artifact.id, policy: "test policy", caveat: "test caveat" },
+    artifacts: [artifact], artifactValidation: { valid: 1, total: 1 }
+  } });
+  const result = await replayNextPhase(store, new AgentGateway(new UniversalRegistry(), store), taskId);
+  assert.equal(result.status, "replayed");
+  const checkpoint = await (await import("./task-continuity.js")).getLatestTaskCheckpoint(store, taskId);
+  assert.equal(checkpoint?.artifacts.length, 1);
+  assert.equal(checkpoint?.decisions.some(item => item.decision.includes(artifact.id)), true);
+  assert.equal(checkpoint?.currentStep, "validation");
+});
+
 test("Validation replay finalizes only after a persisted Meta decision", async () => {
   const { store, taskId } = await seeded("validation");
   await store.appendEvent({ taskId, type: "meta_decision_completed", payload: {
