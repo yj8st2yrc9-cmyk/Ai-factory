@@ -104,8 +104,9 @@ function reconstructArtifacts(events: TaskEventRecord[]): ArtifactRecord[] {
 function reconstructPeerReviews(events: TaskEventRecord[], artifactIds: string[]): PeerReviewRecord[] {
   const reviews: PeerReviewRecord[] = [];
   for (const event of events) {
-    if (event.type === "peer_review_results_recorded") {
-      const rows = (event.payload as { structuredPeerReviews?: unknown }).structuredPeerReviews;
+    if (event.type === "peer_review_results_recorded" || event.type === "post_improvement_review_results_recorded") {
+      const data = event.payload as { structuredPeerReviews?: unknown; finalStructuredPeerReviews?: unknown };
+      const rows = event.type === "peer_review_results_recorded" ? data.structuredPeerReviews : data.finalStructuredPeerReviews;
       if (Array.isArray(rows)) reviews.push(...rows as PeerReviewRecord[]);
     }
     if (event.type === "phase_replay_output_recorded") {
