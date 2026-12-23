@@ -233,9 +233,11 @@ test("orchestrator persists versioned checkpoints at start, after generation, an
   const events = await store.getEvents(result.taskId);
   const checkpoints = events.filter(event => event.type === "checkpoint_saved")
     .map(event => (event.payload as any).checkpoint);
-  assert.equal(checkpoints.length, 3);
-  assert.deepEqual(checkpoints.map(item => item.revision), [1, 2, 3]);
-  assert.deepEqual(checkpoints.map(item => item.currentStep), ["generation", "peer_review", "completed"]);
+  assert.equal(checkpoints.length, 6);
+  assert.deepEqual(checkpoints.map(item => item.revision), [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(checkpoints.map(item => item.currentStep), [
+    "generation", "peer_review", "cross_improvement", "post_improvement_review", "meta_decision", "completed"
+  ]);
   assert.equal(checkpoints[0].budget.mode, "zero_cost");
   assert.equal(checkpoints[0].budget.maxSpend, 0);
   assert.equal(checkpoints[2].status, "completed");
