@@ -26,7 +26,7 @@ async function seeded(phase = "generation") {
   await saveTaskCheckpoint(store, {
     schemaVersion: 1, taskId, revision: 1, objective: "Resume the interrupted Effectory task safely.",
     acceptanceCriteria: ["preserve history", "persist replay output"], currentStep: phase,
-    completedSteps: [], pendingSteps: [phase, "meta_decision", "validation"],
+    completedSteps: [], pendingSteps: phase === "meta_decision" ? ["meta_decision", "validation"] : phase === "validation" ? ["validation"] : [phase, "meta_decision", "validation"],
     decisions: [], assumptions: [], artifacts: [], changedFiles: [], tests: [], openRisks: [],
     permissions: ["zero cost only"], budget: { mode: "zero_cost", maxSpend: 0, currency: "EUR", spent: 0 },
     providerState: { workerId: "worker-1", provider: "provider-1", model: "model-1", status: "available" },
@@ -72,10 +72,11 @@ test("replay is hard-scoped to the checkpoint provider and fails closed on paid 
   assert.equal((await store.getEvents(taskId)).some(event => event.type === "phase_replay_output_recorded"), false);
 });
 
-test("replay refuses deterministic Meta and validation phases rather than fabricating a provider call", async () => {
+test("replay runs deterministic Meta and validation phases without a provider call", async () => {
   const { store, taskId } = await seeded("meta_decision");
   const result = await replayNextPhase(store, new AgentGateway(new UniversalRegistry(), store), taskId);
-  assert.equal(result.status, "blocked");
+  assert.equal(result.status, "replayed");
+  if (result.status === "replayed") assert.equal(result.phase, "meta_decision");
   assert.equal((await store.getEvents(taskId)).some(event => event.type === "agent_execution_started"), false);
 });
 
