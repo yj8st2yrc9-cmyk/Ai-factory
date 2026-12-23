@@ -56,7 +56,7 @@ Gateway calls inherit the orchestrator timeout via an AbortSignal. Timeout abort
 ## Phase Replay Engine (23 Dec 2026)
 
 - Authenticated endpoint: `POST /api/tasks/:taskId/replay-next`. It replays only the first pending phase when it matches the checkpoint's current step.
-- Supported provider-backed phases: generation, peer review, cross-improvement, and post-improvement review. Deterministic Meta decision and validation phases are explicitly blocked rather than simulated.
+- Supported provider-backed phases: generation, peer review, cross-improvement, and post-improvement review. The deterministic Meta Decision step reconstructs original and improved artifacts from the event log, validates hashes and lineage, rebuilds structured peer-review records, and runs the existing evidence-gated decision function. The final validation step rechecks artifact integrity and writes the terminal task/checkpoint state; it refuses to finalize if the Meta decision event is absent.
 - The replay prompt is reconstructed from the task event history. Historical event payloads are passed as untrusted data; they are not treated as instructions.
 - Replay is scoped to the exact provider ID in the checkpoint, with zero-cost budget only. No fallback to a different provider identity, paid provider, or unknown-cost provider is permitted.
 - A `phase_replay_started` event is persisted before calling the Gateway. If a process stops after the provider may have run but before a replay output is durably recorded, the same checkpoint is blocked for manual inspection rather than blindly executing twice.
