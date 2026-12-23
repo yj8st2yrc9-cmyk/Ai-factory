@@ -219,10 +219,25 @@ async function advanceCheckpoint(store: TaskStore, checkpoint: TaskCheckpoint, p
 export async function replayNextPhase(store: TaskStore, gateway: AgentGateway, taskId: string): Promise<ReplayResult> {
   const checkpoint = await getLatestTaskCheckpoint(store, taskId);
   if (!checkpoint) return { status: "blocked", reason: "No valid checkpoint exists." };
-  if (checkpoint.status !== "in_progress") return { status: "blocked", reason: "Only in-progress checkpoints can be replayed." };
   const events = await store.getEvents(taskId);
   const terminal = events.some(event => event.type === "task_completed" || event.type === "task_failed");
   if (terminal) return { status: "blocked", reason: "Task has a terminal event; replay will not reopen it." };
+  if (checkpoint.status === "completed") {
+    const meta = [...events].reverse().find(event => event.type === "meta_decision_completed");
+    if (checkpoint.currentStep === "completed" && meta) {
+      const data = meta.payload as { metaDecision?: { status?: string; recommendedArtifactId?: string }; artifactValidation?: { valid?: number; total?: number } };
+      await store.appendEvent({ taskId, type: "task_completed", payload: {
+        metaStatus: data.metaDecision?.status ?? "no_decision",
+        recommendedArtifactId: data.metaDecision?.recommendedArtifactId ?? null,
+        artifactValidation: data.artifactValidation ?? null,
+        replayFinalization: true, recoveredAfterCheckpointCommit: true
+      } });
+      return { status: "replayed", phase: "validation", providerId: "effectory-validation", checkpoint,
+        output: "Recovered the terminal task event from the completed checkpoint." };
+    }
+    return { status: "blocked", reason: "Completed checkpoint has no recoverable Meta decision; manual inspection is required." };
+  }
+  if (checkpoint.status !== "in_progress") return { status: "blocked", reason: "Only in-progress checkpoints can be replayed." };
   const phaseName = checkpoint.pendingSteps[0] ?? checkpoint.currentStep;
   if (phaseName === "meta_decision") return finalizeMetaDecision(store, checkpoint, events);
   if (phaseName === "validation") return finalizeValidation(store, checkpoint, events);
