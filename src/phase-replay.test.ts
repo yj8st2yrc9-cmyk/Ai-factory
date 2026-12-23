@@ -5,6 +5,8 @@ import { UniversalRegistry, type ProviderAdapter } from "./universal-registry.js
 import { InMemoryTaskStore } from "./task-store.js";
 import { saveTaskCheckpoint } from "./task-continuity.js";
 import { replayNextPhase } from "./phase-replay.js";
+import { WorkerScheduler } from "./worker-scheduler.js";
+import { createArtifact } from "./meta-decision.js";
 
 function adapter(id: string, output: string, costStatus: "operator_attested_zero_cost" | "paid" = "operator_attested_zero_cost"): ProviderAdapter {
   return {
@@ -193,4 +195,68 @@ test("replay blocks rather than conflating logical agent, worker and provider id
   assert.equal(result.status, "blocked");
   if (result.status === "blocked") assert.match(result.reason, /logical agent identity/);
   assert.equal((await store.getEvents(taskId)).some(event => event.type === "phase_replay_started"), false);
+});
+
+
+test("end-to-end replay completes generation, peer review, improvement, final review, Meta and validation under one active lease", async () => {
+  const { store, taskId } = await seeded("generation");
+  const generationContent = [
+    "## Evidence", "The implementation plan addresses the objective with a concrete and testable sequence.",
+    "## Assumptions", "The supplied task requirements accurately describe the intended behavior.",
+    "## Risks", "Integration defects and missing runtime configuration remain possible.",
+    "## Validation", "The proposed checks must run before release.",
+    "## Recommendations", "Implement the smallest safe change, then run typecheck, build and tests."
+  ].join("\\n\\n");
+  const improvementContent = [
+    "## Evidence", "The improved plan adds explicit failure handling and durable checkpoints.",
+    "## Assumptions", "The task requirements remain unchanged.",
+    "## Risks", "Provider availability and persistent storage remain operational dependencies.",
+    "## Validation", "Run the complete test suite and inspect persisted task events.",
+    "## Recommendations", "Keep provider calls zero-cost and preserve audit records."
+  ].join("\\n\\n");
+  const generationArtifact = createArtifact({
+    agent: "agent-1", provider: "provider-1", status: "ok", phase: "generation", content: generationContent
+  }, "generation");
+  const reviewOutput = JSON.stringify({ reviews: [{
+    targetArtifactId: generationArtifact.id, criterionAssessments: [{
+      criterion: "preserve history", status: "met", reason: "The plan explicitly preserves durable task history."
+    }], unsupportedClaims: [], criticalFindings: [], confidence: 0.9
+  }] });
+  const registry = new UniversalRegistry(["provider-1"]);
+  registry.register({
+    ...adapter("provider-1", generationContent),
+    generate: async () => ({ content: generationContent }),
+    review: async () => ({ content: reviewOutput }),
+    improve: async () => ({ content: improvementContent })
+  });
+  const scheduler = new WorkerScheduler(store, [{
+    id: "worker-1", provider: "provider-1", model: "test-model",
+    capabilities: ["reasoning", "coding", "review"], enabled: true, availability: "available",
+    costStatus: "operator_attested_zero_cost", currency: "EUR", maxConcurrency: 1
+  }]);
+  const lease = await scheduler.acquire({
+    taskId, requiredCapabilities: ["reasoning", "coding", "review"],
+    idempotencyKey: "e2e-replay-" + taskId, budgetMode: "zero_cost",
+    maxSpend: 0, spent: 0, currency: "EUR"
+  });
+  assert.equal(lease.status, "leased");
+  assert.equal(await scheduler.hasActiveLease(taskId, "worker-1"), true);
+
+  const gateway = new AgentGateway(registry, store);
+  const expectedPhases = ["generation", "peer_review", "cross_improvement", "post_improvement_review", "meta_decision", "validation"];
+  for (const phase of expectedPhases) {
+    const result = await replayNextPhase(store, gateway, taskId);
+    assert.equal(result.status, "replayed", phase + ": " + (result.status === "blocked" || result.status === "failed" ? result.reason : ""));
+    if (result.status === "replayed") assert.equal(result.phase, phase);
+  }
+
+  const checkpoint = await (await import("./task-continuity.js")).getLatestTaskCheckpoint(store, taskId);
+  const events = await store.getEvents(taskId);
+  assert.equal(checkpoint?.status, "completed");
+  assert.deepEqual(checkpoint?.pendingSteps, []);
+  assert.deepEqual(checkpoint?.completedSteps, expectedPhases);
+  assert.equal(events.filter(event => event.type === "phase_replay_output_recorded").length, 4);
+  assert.equal(events.filter(event => event.type === "meta_decision_completed").length, 1);
+  assert.equal(events.filter(event => event.type === "task_completed").length, 1);
+  assert.equal(await scheduler.hasActiveLease(taskId, "worker-1"), true);
 });
