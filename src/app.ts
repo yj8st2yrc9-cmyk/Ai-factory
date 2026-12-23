@@ -6,8 +6,8 @@ import { brains, listAgentProfiles, listUniversalRegistry } from "./registry.js"
 import { planTask } from "./planner.js";
 import { getTaskStore, type TaskStore } from "./task-store.js";
 import type { ChatRequest } from "./types.js";
-import { InMemoryOsintCaseStore, type OsintCaseDraft, type OsintCollectionMethod } from "./osint/cases.js";
-import { OSINT_RESOURCE_CATALOG } from "./osint/catalog.js";
+import { createOsintStore, type OsintCaseStore } from "./osint/persistence.js";
+import { registerOsintRoutes } from "./osint/routes.js";
 import { InMemoryMotionJobStore, type MotionArtifact, type MotionEngine, type MotionJobRequest } from "./motion-jobs.js";
 
 export interface AppDependencies {
@@ -17,7 +17,7 @@ export interface AppDependencies {
   runOrchestration?: typeof orchestrate;
   logger?: boolean;
   motionJobStore?: InMemoryMotionJobStore;
-  osintCaseStore?: InMemoryOsintCaseStore;
+  osintCaseStore?: OsintCaseStore;
 }
 
 /** Build an injectable Fastify app without binding a network port. */
@@ -28,7 +28,7 @@ export function createApp(dependencies: AppDependencies = {}) {
   const runPlan = dependencies.plan ?? planTask;
   const runOrchestration = dependencies.runOrchestration ?? orchestrate;
   const motionJobStore = dependencies.motionJobStore ?? new InMemoryMotionJobStore();
-  const osintCaseStore = dependencies.osintCaseStore ?? new InMemoryOsintCaseStore();
+  const osintCaseStore = dependencies.osintCaseStore ?? createOsintStore();
 
   async function requireApiToken(request: FastifyRequest, reply: FastifyReply) {
     const authorization = checkApiAuthorization(request.headers.authorization, apiToken);
@@ -103,68 +103,10 @@ export function createApp(dependencies: AppDependencies = {}) {
     }
   });
 
-  app.get("/api/osint/catalog", { preHandler: requireApiToken }, async (_request, reply) => {
-    reply.header("cache-control", "no-store");
-    return {
-      status: "reference_only",
-      note: "Catalog entries are not installed or executable integrations.",
-      resources: OSINT_RESOURCE_CATALOG
-    };
-  });
-
-  app.post<{ Body: OsintCaseDraft }>("/api/osint/cases", { preHandler: requireApiToken }, async (request, reply) => {
-    try {
-      const record = osintCaseStore.create(request.body, "authenticated-api-token");
-      reply.header("cache-control", "no-store");
-      return reply.code(201).send({ case: record });
-    } catch (error) {
-      return reply.code(400).send({ error: error instanceof Error ? error.message : "invalid OSINT case" });
-    }
-  });
-
-  app.get<{ Params: { caseId: string } }>("/api/osint/cases/:caseId", { preHandler: requireApiToken }, async (request, reply) => {
-    const record = osintCaseStore.get(request.params.caseId);
-    if (!record) return reply.code(404).send({ error: "OSINT case not found" });
-    reply.header("cache-control", "no-store");
-    return { case: record, audit: osintCaseStore.auditLog(request.params.caseId) };
-  });
-
-  app.get("/api/osint/cases", { preHandler: requireApiToken }, async (_request, reply) => {
-    reply.header("cache-control", "no-store");
-    return { cases: osintCaseStore.list() };
-  });
-
-  app.post<{ Params: { caseId: string } }>("/api/osint/cases/:caseId/approve", { preHandler: requireApiToken }, async (request, reply) => {
-    try {
-      const record = osintCaseStore.approve(request.params.caseId, "authenticated-api-token");
-      reply.header("cache-control", "no-store");
-      return { case: record };
-    } catch (error) {
-      return reply.code(409).send({ error: error instanceof Error ? error.message : "OSINT case approval rejected" });
-    }
-  });
-
-  app.post<{ Params: { caseId: string }; Body: { reason: string } }>("/api/osint/cases/:caseId/revoke", { preHandler: requireApiToken }, async (request, reply) => {
-    try {
-      const record = osintCaseStore.revoke(request.params.caseId, "authenticated-api-token", request.body?.reason ?? "");
-      reply.header("cache-control", "no-store");
-      return { case: record };
-    } catch (error) {
-      return reply.code(409).send({ error: error instanceof Error ? error.message : "OSINT case revocation rejected" });
-    }
-  });
-
-  app.post<{ Params: { caseId: string }; Body: { method: OsintCollectionMethod; targetDomain?: string } }>("/api/osint/cases/:caseId/collection-check", { preHandler: requireApiToken }, async (request, reply) => {
-    const allowedMethods: OsintCollectionMethod[] = ["passive_public_web", "passive_dns", "local_metadata", "public_blockchain", "defensive_threat_intel"];
-    if (!request.body || !allowedMethods.includes(request.body.method)) {
-      return reply.code(400).send({ error: "unsupported OSINT collection method" });
-    }
-    reply.header("cache-control", "no-store");
-    return {
-      permitted: osintCaseStore.canCollect(request.params.caseId, request.body.method, request.body.targetDomain),
-      note: "This is a permission preflight only; it does not collect data or invoke a tool."
-    };
-  });
+  app.register(async scope => {
+    scope.addHook("preHandler", requireApiToken);
+    registerOsintRoutes(scope, osintCaseStore);
+  }, { prefix: "/api/osint" });
 
   app.get("/api/agents", async () => ({ agents: listAgentProfiles() }));
   app.get("/api/brains", async () => ({ brains }));

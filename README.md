@@ -64,6 +64,10 @@ These are separate presentation tools; they do not themselves connect LLM accoun
 
 See [TASK_STORE.md](TASK_STORE.md) for append-only task history, hash-chain integrity, redaction and privacy limits. Authenticated endpoints expose task summaries and bounded event history. By default, history is memory-only. Set `EFFECTORY_TASK_STORE_PATH` only when a private persistent volume is configured. The JSONL store is single-process and is not a substitute for encrypted, multi-user production storage.
 
+## Public-source cases
+
+The [authenticated case API](docs/OSINT_ARCHITECTURE.md) can store scoped public evidence and return a cited JSON report and timeline. Set `EFFECTORY_OSINT_STORE_PATH` to a separate private, single-writer journal for restart recovery. Leave it empty for memory-only use.
+
 ## Meta Brain roadmap
 
 See [META_BRAIN_ROADMAP.md](META_BRAIN_ROADMAP.md) for the staged completion plan. Universal orchestration is the priority; domain modules such as Wall Street follow only after the core passes its exit gates.

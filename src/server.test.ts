@@ -128,7 +128,7 @@ test("OSINT case API enforces draft, approval, scope preflight and revocation", 
     authorizationEvidenceRef: "internal://asset-register/example.org",
     allowedDomains: ["example.org"],
     allowedMethods: ["passive_public_web", "passive_dns"],
-    expiresAt: "2027-01-01T00:00:00.000Z"
+    expiresAt: new Date(Date.now() + 86_400_000).toISOString()
   };
   try {
     const created = await app.inject({ method: "POST", url: "/api/osint/cases", headers: auth, payload });
@@ -178,7 +178,7 @@ test("OSINT API rejects a domain target that is not included in the declared sco
         id: "bad-scope-01", title: "Bad scope", purpose: "Test a bad domain scope.",
         subjectType: "domain", subjectIdentifier: "example.org", authorizationBasis: "owned_asset",
         authorizationEvidenceRef: "internal://asset/example.org", allowedDomains: ["example.net"],
-        allowedMethods: ["passive_dns"], expiresAt: "2027-01-01T00:00:00.000Z"
+        allowedMethods: ["passive_dns"], expiresAt: new Date(Date.now() + 86_400_000).toISOString()
       }
     });
     assert.equal(response.statusCode, 400);

@@ -18,6 +18,42 @@ Status: foundation expanded; **not a complete or autonomous OSINT platform**.
 4. Evidence assessment counts distinct source hostnames and reports low/medium/high heuristic confidence. It never labels a claim fact-verified automatically.
 5. Tests cover catalog categories, source URL restrictions, provenance hashing, duplicate-host handling, corroboration and privacy guardrails.
 
+## Local records and reports
+
+All routes under `/api/osint` require the server bearer token and send `Cache-Control: no-store`. The audit actor is the shared token identity. Use this service with a single trusted operator.
+
+By default records live only in memory. Set `EFFECTORY_OSINT_STORE_PATH=.effectory/cases.jsonl` on a private persistent volume for restart recovery. Use a separate path from `EFFECTORY_TASK_STORE_PATH`. Open only one writing process per file. File permissions are 0600 on creation and append. The journal stores **plaintext** case details, approval history, URLs and public excerpts. Omit secrets, signed URLs and personal data. Protect backups too.
+
+| Route relative to `/api/osint` | Purpose |
+| --- | --- |
+| `POST /cases` | Submit a draft including its ID, purpose, scope, authorization reference and expiry. |
+| `GET /cases` or `GET /cases/:caseId` | List cases or read a case and its audit history. |
+| `POST /cases/:caseId/approve` | Explicitly approve an unexpired draft. |
+| `POST /cases/:caseId/collection-check` | Check method and domain scope without contacting a source. |
+| `POST /cases/:caseId/evidence` | Add one public record from an approved HTTPS domain or its subdomains. |
+| `GET /cases/:caseId/evidence` | Read previously submitted evidence. |
+| `GET /cases/:caseId/report` | Build a cited JSON report with a timeline and source limitations. |
+| `POST /cases/:caseId/revoke` | Supply a reason to block new entries. Older evidence remains readable. |
+
+For a case approved for `passive_public_web` and `example.org`, submit a record like this example to the evidence route.
+
+```json
+{
+  "claim": "A maintenance notice was published",
+  "sourceName": "Service status",
+  "sourceUrl": "https://status.example.org/notice",
+  "sourceType": "official",
+  "observedAt": "2026-12-22T09:00:00Z",
+  "retrievedAt": "2026-12-22T09:05:00Z",
+  "excerpt": "Planned maintenance on Monday.",
+  "sensitivity": "public"
+}
+```
+
+The path determines the case. The server derives the host, hash and evidence ID. A repeated canonical record yields HTTP 409. An out-of-scope source yields HTTP 403. The caller supplies the source and timestamps. Effectory makes no network call and cannot verify that the excerpt is accurate.
+
+On reload, the service checks the SHA-256 chain and replays the transitions into temporary state before exposing any records. A corrupt or incomplete journal blocks reads and writes with HTTP 503. Stop the writer, keep the original file and restore a verified backup before retrying. Hash chaining cannot detect replacement of the entire journal or loss of a valid suffix without an external checkpoint. The journal is intended for bounded datasets and loads into memory.
+
 ## Catalog references
 
 | Area | Project | Status |
@@ -39,10 +75,11 @@ Status: foundation expanded; **not a complete or autonomous OSINT platform**.
 ## Missing before calling OSINT "complete"
 
 - No live OSINT connector is currently registered for these tools.
-- Case/scope control now has an in-memory prototype in `src/osint/cases.ts`: draft -> explicit operator approval -> revoke, expiry, method allowlist, domain allowlist and audit events. Authenticated API routes now expose catalog, case CRUD-style reads, approve/revoke and collection preflight. It is not durable across restarts; audit actor is the shared API-token identity, not an individual user identity.\n- No scheduler or source-specific live adapters.
+- No individual identities or separate approver roles. The authenticated operator can both submit and approve a draft.
+- No scheduler or source-specific live adapters.
 - No live source retrieval, source freshness monitoring, screenshot/archive capture, or automated evidence preservation.
 - No robust independence analysis: distinct hostnames may syndicate the same original report.
-- No entity resolution, graph database, timeline builder, geolocation/image verification pipeline, or analyst review UI.
+- No entity resolution, graph database, geolocation/image verification pipeline, or analyst review UI.
 - No blockchain graph engine or wallet-cluster attribution. Public on-chain links are not proof of common ownership.
 - No production redaction, retention controls, legal review workflow, or chain-of-custody export.
 - No dark-web crawler or market access. Defensive dark-web intelligence is limited to reputable reports and lawful feeds.
@@ -60,14 +97,14 @@ Status: foundation expanded; **not a complete or autonomous OSINT platform**.
 
 ## Next implementation slices
 
-1. Persist case/scope approvals and audit events with integrity protection and restart recovery; replace the shared-token actor label with real operator identity when authentication supports it.
+1. Add distinct identities for submitters and approvers, plus retention controls.
 2. Passive domain adapter with a strict authorized-domain allowlist.
 3. Expand public-source search through the existing Firecrawl connector, subject to API key, grants, cost policy and provider terms; add per-case source capture and citation validation.
 4. Local ExifTool integration in a sandboxed worker, after license and runtime review.
 5. Blockscout read-only adapter for explicitly selected chains, with per-instance quotas and no wallet identity claims.
-6. Evidence graph, timeline and report export after the underlying provenance controls are tested.
+6. Analyst review of timelines and report exports with independent source checks.
 
-The case/scope API performs permission preflight only; it does not collect data or invoke tools. Case state is currently in memory and resets on process restart. No tools in this catalog were installed by this change. No external API, credential, paid service, remote scan or deployment was activated.
+The case and evidence routes only process data supplied by the authenticated operator. No catalog tool, paid API or deployment is activated by these routes.
 
 
 ## Data Intelligence expansion — owner-supplied reference set

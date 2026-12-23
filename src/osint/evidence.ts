@@ -24,32 +24,35 @@ const ID_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{1,127}$/;
 const MAX_EXCERPT_CHARS = 4_000;
 
 function parsePublicHttpsUrl(value: string): URL {
+  if (typeof value !== "string") throw new Error("OSINT_SOURCE_URL_INVALID");
   if (value.length > 2_048) throw new Error("OSINT_SOURCE_URL_TOO_LONG");
   let url: URL;
   try { url = new URL(value); } catch { throw new Error("OSINT_SOURCE_URL_INVALID"); }
-  const host = url.hostname.toLowerCase();
+  const host = url.hostname.toLowerCase().replace(/\.$/, "");
   if (url.protocol !== "https:" || url.username || url.password || !host ||
       host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") ||
       host.includes(":") || /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) {
     throw new Error("OSINT_SOURCE_URL_NOT_PUBLIC_HTTPS");
   }
+  url.hostname = host;
   return url;
 }
 
 function isIsoDate(value: string): boolean {
-  return Number.isFinite(Date.parse(value)) && /^\d{4}-\d{2}-\d{2}T/.test(value);
+  return typeof value === "string" && Number.isFinite(Date.parse(value)) && /^\d{4}-\d{2}-\d{2}T/.test(value);
 }
 
 /** Creates a provenance-preserving evidence record; it performs no network access. */
 export function createOsintEvidence(input: OsintEvidenceInput): OsintEvidenceRecord {
-  if (!ID_PATTERN.test(input.caseId)) throw new Error("OSINT_CASE_ID_INVALID");
-  if (!input.claim.trim() || input.claim.length > 500) throw new Error("OSINT_CLAIM_INVALID");
-  if (!input.sourceName.trim() || input.sourceName.length > 160) throw new Error("OSINT_SOURCE_NAME_INVALID");
+  if (typeof input?.caseId !== "string" || !ID_PATTERN.test(input.caseId)) throw new Error("OSINT_CASE_ID_INVALID");
+  if (typeof input.claim !== "string" || !input.claim.trim() || input.claim.length > 500) throw new Error("OSINT_CLAIM_INVALID");
+  if (!["official", "primary", "secondary", "user_provided"].includes(input.sourceType)) throw new Error("OSINT_SOURCE_TYPE_INVALID");
+  if (typeof input.sourceName !== "string" || !input.sourceName.trim() || input.sourceName.length > 160) throw new Error("OSINT_SOURCE_NAME_INVALID");
   if (!isIsoDate(input.observedAt) || !isIsoDate(input.retrievedAt)) throw new Error("OSINT_TIMESTAMP_INVALID");
-  if (!input.excerpt.trim() || input.excerpt.length > MAX_EXCERPT_CHARS) throw new Error("OSINT_EXCERPT_INVALID");
+  if (typeof input.excerpt !== "string" || !input.excerpt.trim() || input.excerpt.length > MAX_EXCERPT_CHARS) throw new Error("OSINT_EXCERPT_INVALID");
   if (input.sensitivity !== "public") throw new Error("OSINT_SENSITIVITY_NOT_ALLOWED");
   const url = parsePublicHttpsUrl(input.sourceUrl);
-  const canonical = JSON.stringify({
+  const canonical: OsintEvidenceInput = {
     caseId: input.caseId,
     claim: input.claim.trim(),
     sourceName: input.sourceName.trim(),
@@ -59,14 +62,10 @@ export function createOsintEvidence(input: OsintEvidenceInput): OsintEvidenceRec
     retrievedAt: input.retrievedAt,
     excerpt: input.excerpt.trim(),
     sensitivity: input.sensitivity
-  });
-  const contentHash = createHash("sha256").update(canonical).digest("hex");
+  };
+  const contentHash = createHash("sha256").update(JSON.stringify(canonical)).digest("hex");
   return {
-    ...input,
-    claim: input.claim.trim(),
-    sourceName: input.sourceName.trim(),
-    sourceUrl: url.toString(),
-    excerpt: input.excerpt.trim(),
+    ...canonical,
     sourceHost: url.hostname.toLowerCase(),
     contentHash,
     id: "osint-" + contentHash.slice(0, 24)
