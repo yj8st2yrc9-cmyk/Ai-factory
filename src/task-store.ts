@@ -29,7 +29,10 @@ export type TaskEventType =
   | "agent_execution_started"
   | "agent_provider_attempt"
   | "agent_output_recorded"
-  | "agent_execution_blocked";
+  | "agent_execution_blocked"
+  | "phase_replay_started"
+  | "phase_replay_output_recorded"
+  | "phase_replay_blocked";
 
 export interface TaskEventInput {
   taskId: string;
