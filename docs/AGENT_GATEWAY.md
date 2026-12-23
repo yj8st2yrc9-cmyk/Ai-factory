@@ -51,3 +51,14 @@ Gateway calls inherit the orchestrator timeout via an AbortSignal. Timeout abort
 - Response status `prepared` means the recovery handoff and checkpoint are ready, **not** that model execution has started. The endpoint returns `execution: "not_started"`. Actual phase replay is deliberately separate until a resumable phase executor is wired to the Gateway.
 - The endpoint requires an injected Worker Scheduler with current worker descriptors. No default provider inventory is assumed. If no eligible worker exists, recovery returns a blocked result and does not make a provider call.
 - Current phase capability mapping is conservative and deterministic. It is not a semantic planner, and worker leases remain single-process coordination rather than a distributed lock.
+
+
+## Phase Replay Engine (23 Dec 2026)
+
+- Authenticated endpoint: `POST /api/tasks/:taskId/replay-next`. It replays only the first pending phase when it matches the checkpoint's current step.
+- Supported provider-backed phases: generation, peer review, cross-improvement, and post-improvement review. Deterministic Meta decision and validation phases are explicitly blocked rather than simulated.
+- The replay prompt is reconstructed from the task event history. Historical event payloads are passed as untrusted data; they are not treated as instructions.
+- Replay is scoped to the exact provider ID in the checkpoint, with zero-cost budget only. No fallback to a different provider identity, paid provider, or unknown-cost provider is permitted.
+- A `phase_replay_started` event is persisted before calling the Gateway. If a process stops after the provider may have run but before a replay output is durably recorded, the same checkpoint is blocked for manual inspection rather than blindly executing twice.
+- Successful output is persisted as `phase_replay_output_recorded` before advancing the checkpoint revision. The next phase is not started in the same request.
+- Current limitations: the endpoint does not itself acquire or validate a scheduler lease; deployment must call it only after Recovery Manager prepared an authorized handoff. Provider identity must be an exact UniversalRegistry ID. The engine does not yet rebuild the full in-memory artifact graph used by the original orchestrator, and Meta decision/validation finalization remains a separate next block.
