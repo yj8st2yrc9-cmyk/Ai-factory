@@ -60,9 +60,11 @@ test("recovery blocks when only paid or unknown-cost workers are available", asy
 test("recovery does not reopen completed tasks", async () => {
   const store = new InMemoryTaskStore();
   await seedTask(store);
+  const { getLatestTaskCheckpoint } = await import("./task-continuity.js");
+  const latest = await getLatestTaskCheckpoint(store, "recover-1");
+  assert.ok(latest);
   await saveTaskCheckpoint(store, {
-    ...(await import("./task-continuity.js")).getLatestTaskCheckpoint(store, "recover-1")!,
-    revision: 2, status: "completed", currentStep: "completed", pendingSteps: [], nextAction: "No further action"
+    ...latest!, revision: 2, status: "completed", currentStep: "completed", pendingSteps: [], nextAction: "No further action"
   });
   const result = await recoverTask(store, new WorkerScheduler(store, [worker()]), "recover-1");
   assert.equal(result.status, "completed");
