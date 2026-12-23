@@ -18,7 +18,7 @@ export interface TaskCheckpoint {
   openRisks: string[];
   permissions: string[];
   budget: { mode: "zero_cost" | "capped"; maxSpend: number; currency: string; spent: number };
-  providerState: { workerId: string; provider: string; model: string; status: "available" | "quota_exhausted" | "rate_limited" | "unavailable" };
+  providerState: { workerId: string; agentId?: string; provider: string; model: string; status: "available" | "quota_exhausted" | "rate_limited" | "unavailable" };
   status: ContinuityStatus;
   nextAction: string;
   updatedAt: string;
@@ -82,7 +82,7 @@ export async function resumeTask(store: TaskStore, handoff: HandoffResult, provi
   const resumed: TaskCheckpoint = {
     ...latest,
     revision: latest.revision + 1,
-    providerState: { workerId: handoff.toWorker, provider, model, status: "available" },
+    providerState: { workerId: handoff.toWorker, agentId: handoff.toWorker, provider, model, status: "available" },
     status: "in_progress",
     updatedAt: new Date().toISOString()
   };
