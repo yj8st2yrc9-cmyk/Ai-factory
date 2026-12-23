@@ -76,7 +76,7 @@ export async function recoverTask(
     maxSpend: checkpoint.budget.maxSpend,
     spent: checkpoint.budget.spent,
     currency: checkpoint.budget.currency,
-    excludeWorkerIds
+    excludeWorkerIds: excludedWorkerIds
   });
   if (leaseResult.status === "already_active" && leaseResult.lease) {
     return { status: "already_leased", lease: leaseResult.lease, checkpointRevision: checkpoint.revision };
