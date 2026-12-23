@@ -29,7 +29,7 @@ async function seeded(phase = "generation") {
     completedSteps: [], pendingSteps: phase === "meta_decision" ? ["meta_decision", "validation"] : phase === "validation" ? ["validation"] : [phase, "meta_decision", "validation"],
     decisions: [], assumptions: [], artifacts: [], changedFiles: [], tests: [], openRisks: [],
     permissions: ["zero cost only"], budget: { mode: "zero_cost", maxSpend: 0, currency: "EUR", spent: 0 },
-    providerState: { workerId: "worker-1", provider: "provider-1", model: "model-1", status: "available" },
+    providerState: { workerId: "worker-1", agentId: "agent-1", provider: "provider-1", model: "model-1", status: "available" },
     status: "in_progress", nextAction: "Replay " + phase, updatedAt: new Date(0).toISOString()
   });
   return { store, taskId };
@@ -86,7 +86,7 @@ test("replay advances from a durably recorded output without calling the provide
     phase: "generation", checkpointRevision: 1, providerId: "provider-1"
   } });
   await store.appendEvent({ taskId, type: "phase_replay_output_recorded", payload: {
-    phase: "generation", checkpointRevision: 1, providerId: "provider-1", content: "already persisted"
+    phase: "generation", checkpointRevision: 1, agentId: "agent-1", providerId: "provider-1", workerId: "worker-1", content: "already persisted"
   } });
   const result = await replayNextPhase(store, new AgentGateway(new UniversalRegistry(), store), taskId);
   assert.equal(result.status, "replayed");
@@ -173,10 +173,24 @@ test("replay repairs a completed checkpoint missing its terminal task event", as
     acceptanceCriteria: ["preserve history"], currentStep: "completed", completedSteps: ["validation"],
     pendingSteps: [], decisions: [], assumptions: [], artifacts: [], changedFiles: [], tests: [], openRisks: [],
     permissions: ["zero cost only"], budget: { mode: "zero_cost", maxSpend: 0, currency: "EUR", spent: 0 },
-    providerState: { workerId: "worker-1", provider: "provider-1", model: "model-1", status: "available" },
+    providerState: { workerId: "worker-1", agentId: "agent-1", provider: "provider-1", model: "model-1", status: "available" },
     status: "completed", nextAction: "Task finalized", updatedAt: new Date().toISOString()
   });
   const result = await replayNextPhase(store, new AgentGateway(new UniversalRegistry(), store), taskId);
   assert.equal(result.status, "replayed");
   assert.equal((await store.getEvents(taskId)).filter(event => event.type === "task_completed").length, 1);
+});
+
+
+test("replay blocks rather than conflating logical agent, worker and provider identities", async () => {
+  const { store, taskId } = await seeded();
+  const checkpoint = await (await import("./task-continuity.js")).getLatestTaskCheckpoint(store, taskId);
+  assert.ok(checkpoint);
+  const { saveTaskCheckpoint } = await import("./task-continuity.js");
+  await saveTaskCheckpoint(store, { ...checkpoint!, revision: checkpoint!.revision + 1,
+    providerState: { workerId: "worker-1", provider: "provider-1", model: "model-1", status: "available" } });
+  const result = await replayNextPhase(store, new AgentGateway(new UniversalRegistry(["provider-1"]), store), taskId);
+  assert.equal(result.status, "blocked");
+  if (result.status === "blocked") assert.match(result.reason, /logical agent identity/);
+  assert.equal((await store.getEvents(taskId)).some(event => event.type === "phase_replay_started"), false);
 });
