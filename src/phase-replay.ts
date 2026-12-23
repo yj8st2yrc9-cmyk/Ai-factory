@@ -86,14 +86,15 @@ function reconstructArtifacts(events: TaskEventRecord[]): ArtifactRecord[] {
   }
   for (const event of events) {
     if (event.type !== "phase_replay_output_recorded") continue;
-    const row = event.payload as { phase?: string; providerId?: string; content?: string };
-    if (!row.providerId || typeof row.content !== "string" || !row.content.trim()) continue;
+    const row = event.payload as { phase?: string; agentId?: string; providerId?: string; content?: string };
+    const agentId = row.agentId;
+    if (!agentId || !row.providerId || typeof row.content !== "string" || !row.content.trim()) continue;
     if (row.phase === "generation" || row.phase === "cross_improvement") {
       const phase = row.phase === "generation" ? "generation" : "improvement";
       const parent = phase === "improvement"
-        ? [...artifacts.values()].find(item => item.phase === "generation" && item.agent === row.providerId)
+        ? [...artifacts.values()].find(item => item.phase === "generation" && item.agent === agentId)
         : undefined;
-      const agentResult = { agent: row.providerId, provider: row.providerId, status: "ok" as const, phase: phase === "generation" ? "generation" as const : "improvement" as const, content: row.content };
+      const agentResult = { agent: agentId, provider: row.providerId, status: "ok" as const, phase: phase === "generation" ? "generation" as const : "improvement" as const, content: row.content };
       const artifact = createArtifact(agentResult, phase, parent?.id);
       artifacts.set(artifact.id, artifact);
     }
@@ -269,6 +270,8 @@ export async function replayNextPhase(store: TaskStore, gateway: AgentGateway, t
     return { status: "blocked", phase, reason: "Checkpoint currentStep and first pendingSteps entry disagree; refusing to guess." };
   }
   const providerId = checkpoint.providerState.provider;
+  const agentId = checkpoint.providerState.agentId;
+  if (!agentId || !agentId.trim()) return { status: "blocked", phase, reason: "Checkpoint has no explicit logical agent identity; refusing to substitute worker or provider identity." };
   const priorStart = events.find(event => event.type === "phase_replay_started"
     && (event.payload as { phase?: string; checkpointRevision?: number }).phase === phase
     && (event.payload as { checkpointRevision?: number }).checkpointRevision === checkpoint.revision);
@@ -276,8 +279,8 @@ export async function replayNextPhase(store: TaskStore, gateway: AgentGateway, t
     && (event.payload as { phase?: string; checkpointRevision?: number }).phase === phase
     && (event.payload as { checkpointRevision?: number }).checkpointRevision === checkpoint.revision);
   if (priorOutput) {
-    const savedOutput = priorOutput.payload as { content?: unknown; providerId?: unknown };
-    if (typeof savedOutput.content !== "string" || !savedOutput.content.trim() || savedOutput.providerId !== providerId) {
+    const savedOutput = priorOutput.payload as { content?: unknown; providerId?: unknown; agentId?: unknown };
+    if (typeof savedOutput.content !== "string" || !savedOutput.content.trim() || savedOutput.providerId !== providerId || savedOutput.agentId !== agentId) {
       return { status: "blocked", phase, reason: "Recorded replay output is incomplete or has a provider identity mismatch." };
     }
     const advanced = await advanceCheckpoint(store, checkpoint, phase, providerId);
@@ -291,7 +294,7 @@ export async function replayNextPhase(store: TaskStore, gateway: AgentGateway, t
     return { status: "blocked", phase, reason: "Checkpoint does not contain an exact registry provider ID; no provider call was made." };
   }
   await store.appendEvent({ taskId, type: "phase_replay_started", payload: {
-    phase, checkpointRevision: checkpoint.revision, providerId,
+    phase, checkpointRevision: checkpoint.revision, agentId, providerId, workerId: checkpoint.providerState.workerId,
     operation: OPERATION[phase], budgetMode: "zero_cost", maxSpend: 0,
     persistedBeforeProviderCall: true
   } });
@@ -318,7 +321,7 @@ export async function replayNextPhase(store: TaskStore, gateway: AgentGateway, t
     return { status: "failed", phase, reason };
   }
   await store.appendEvent({ taskId, type: "phase_replay_output_recorded", payload: {
-    phase, checkpointRevision: checkpoint.revision, providerId,
+    phase, checkpointRevision: checkpoint.revision, agentId, providerId, workerId: checkpoint.providerState.workerId,
     content: result.output.content, metadata: result.output.metadata ?? {},
     persistedBeforeCheckpointAdvance: true
   } });
