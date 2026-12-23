@@ -33,6 +33,7 @@ export interface AcquireLeaseRequest {
   maxSpend: number;
   spent: number;
   currency: string;
+  excludeWorkerIds?: string[];
 }
 export interface AcquireLeaseResult {
   status: "leased" | "already_active" | "retry_exhausted" | "no_eligible_worker" | "task_terminal";
@@ -47,6 +48,7 @@ function validateRequest(input: AcquireLeaseRequest): void {
   if (!input.taskId.trim() || !input.idempotencyKey.trim()) throw new Error("taskId and idempotencyKey are required");
   if (!input.requiredCapabilities.length || input.requiredCapabilities.some(value => !value.trim())) throw new Error("requiredCapabilities are required");
   if (!input.currency.trim()) throw new Error("currency is required");
+  if (input.excludeWorkerIds && (!Array.isArray(input.excludeWorkerIds) || input.excludeWorkerIds.some(id => typeof id !== "string" || !id.trim()))) throw new Error("excludeWorkerIds must contain non-empty worker IDs");
   if (!Number.isFinite(input.maxSpend) || !Number.isFinite(input.spent) || input.maxSpend < 0 || input.spent < 0 || input.spent > input.maxSpend) throw new Error("invalid budget");
   if (input.budgetMode === "zero_cost" && input.maxSpend !== 0) throw new Error("zero_cost mode requires maxSpend=0");
   if (input.budgetMode === "capped" && input.spent >= input.maxSpend) throw new Error("spend ceiling exhausted");
@@ -86,6 +88,11 @@ export class WorkerScheduler {
     if (ids.some(id => !id.trim()) || new Set(ids).size !== ids.length) throw new Error("worker IDs must be non-empty and unique");
   }
 
+  getWorker(workerId: string): SchedulerWorker | undefined {
+    const worker = this.workers.find(item => item.id === workerId);
+    return worker ? structuredClone(worker) : undefined;
+  }
+
   async acquire(input: AcquireLeaseRequest): Promise<AcquireLeaseResult> {
     return this.exclusive(() => this.acquireLocked(input));
   }
@@ -122,7 +129,8 @@ export class WorkerScheduler {
     const rejectedWorkers: AcquireLeaseResult["rejectedWorkers"] = [];
     const candidates = this.workers.filter(worker => {
       let reason = "";
-      if (!worker.enabled) reason = "disabled";
+      if (input.excludeWorkerIds?.includes(worker.id)) reason = "excluded_after_provider_failure";
+      else if (!worker.enabled) reason = "disabled";
       else if (worker.availability !== "available") reason = worker.availability;
       else if (input.budgetMode === "zero_cost" && !["free_verified", "operator_attested_zero_cost"].includes(worker.costStatus)) reason = "not_verified_zero_cost";
       else if (worker.costStatus === "unknown") reason = "unknown_cost_blocked";
