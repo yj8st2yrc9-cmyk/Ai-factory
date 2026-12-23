@@ -9,6 +9,7 @@ import { planTask } from "./planner.js";
 import { getTaskStore, type TaskStore } from "./task-store.js";
 import { getLatestTaskCheckpoint, handoffTask, resumeTask, type HandoffResult } from "./task-continuity.js";
 import { WorkerScheduler, type AcquireLeaseRequest } from "./worker-scheduler.js";
+import { recoverTask } from "./recovery-manager.js";
 import type { ChatRequest } from "./types.js";
 import { InMemoryOsintCaseStore, type OsintCaseDraft, type OsintCollectionMethod } from "./osint/cases.js";
 import { OSINT_RESOURCE_CATALOG } from "./osint/catalog.js";
@@ -243,6 +244,18 @@ export function createApp(dependencies: AppDependencies = {}) {
     const recovered = await workerScheduler.recoverExpired();
     reply.header("cache-control", "no-store");
     return { recovered };
+  });
+
+  app.post<{ Params: { taskId: string } }>("/api/tasks/:taskId/recover", { preHandler: requireApiToken }, async (request, reply) => {
+    if (!workerScheduler) return reply.code(503).send({ error: "worker scheduler is not configured" });
+    try {
+      const result = await recoverTask(taskStore, workerScheduler, request.params.taskId);
+      reply.header("cache-control", "no-store");
+      const statusCode = result.status === "blocked" || result.status === "not_recoverable" ? 409 : 200;
+      return reply.code(statusCode).send({ recovery: result });
+    } catch (error) {
+      return reply.code(409).send({ error: error instanceof Error ? error.message : "task recovery rejected" });
+    }
   });
 
   app.get<{ Params: { taskId: string } }>("/api/tasks/:taskId/checkpoint", { preHandler: requireApiToken }, async (request, reply) => {
