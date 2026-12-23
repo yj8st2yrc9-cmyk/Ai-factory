@@ -135,3 +135,15 @@ test("terminal tasks cannot receive another worker lease", async () => {
   assert.equal(result.status, "task_terminal");
   assert.equal((await store.getEvents("task-terminal")).filter(e => e.type === "worker_lease_created").length, 0);
 });
+
+test("scheduler validates an unexpired active lease for the assigned worker", async () => {
+  const store = new InMemoryTaskStore();
+  const scheduler = new WorkerScheduler(store, [worker()]);
+  const acquired = await scheduler.acquire({
+    taskId: "lease-guard", requiredCapabilities: ["reasoning"], idempotencyKey: "lease-guard-1",
+    budgetMode: "zero_cost", maxSpend: 0, spent: 0, currency: "EUR"
+  });
+  assert.equal(acquired.status, "leased");
+  assert.equal(await scheduler.hasActiveLease("lease-guard", "worker-a"), true);
+  assert.equal(await scheduler.hasActiveLease("lease-guard", "worker-b"), false);
+});
