@@ -140,7 +140,7 @@ test("scheduler validates an unexpired active lease for the assigned worker", as
   const store = new InMemoryTaskStore();
   const scheduler = new WorkerScheduler(store, [worker()]);
   const acquired = await scheduler.acquire({
-    taskId: "lease-guard", requiredCapabilities: ["reasoning"], idempotencyKey: "lease-guard-1",
+    taskId: "lease-guard", requiredCapabilities: ["text"], idempotencyKey: "lease-guard-1",
     budgetMode: "zero_cost", maxSpend: 0, spent: 0, currency: "EUR"
   });
   assert.equal(acquired.status, "leased");
