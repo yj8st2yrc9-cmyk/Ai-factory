@@ -97,7 +97,7 @@ export async function replayNextPhase(store: TaskStore, gateway: AgentGateway, t
   if (checkpoint.currentStep !== phase) {
     return { status: "blocked", phase, reason: "Checkpoint currentStep and first pendingSteps entry disagree; refusing to guess." };
   }
-  const providerId = checkpoint.providerState.provider;\n  const providerId = checkpoint.providerState.provider;
+  const providerId = checkpoint.providerState.provider;
   const priorStart = events.find(event => event.type === "phase_replay_started"
     && (event.payload as { phase?: string; checkpointRevision?: number }).phase === phase
     && (event.payload as { checkpointRevision?: number }).checkpointRevision === checkpoint.revision);
