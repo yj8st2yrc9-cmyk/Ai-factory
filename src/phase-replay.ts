@@ -103,7 +103,14 @@ export async function replayNextPhase(store: TaskStore, gateway: AgentGateway, t
   const priorOutput = events.find(event => event.type === "phase_replay_output_recorded"
     && (event.payload as { phase?: string; checkpointRevision?: number }).phase === phase
     && (event.payload as { checkpointRevision?: number }).checkpointRevision === checkpoint.revision);
-  if (priorOutput) {\n    const savedOutput = priorOutput.payload as { content?: unknown; providerId?: unknown };\n    if (typeof savedOutput.content !== "string" || !savedOutput.content.trim() || savedOutput.providerId !== providerId) {\n      return { status: "blocked", phase, reason: "Recorded replay output is incomplete or has a provider identity mismatch." };\n    }\n    const advanced = await advanceCheckpoint(store, checkpoint, phase, providerId);\n    return { status: "replayed", phase, providerId, checkpoint: advanced, output: savedOutput.content };\n  }
+  if (priorOutput) {
+    const savedOutput = priorOutput.payload as { content?: unknown; providerId?: unknown };
+    if (typeof savedOutput.content !== "string" || !savedOutput.content.trim() || savedOutput.providerId !== providerId) {
+      return { status: "blocked", phase, reason: "Recorded replay output is incomplete or has a provider identity mismatch." };
+    }
+    const advanced = await advanceCheckpoint(store, checkpoint, phase, providerId);
+    return { status: "replayed", phase, providerId, checkpoint: advanced, output: savedOutput.content };
+  }
   if (priorStart) return { status: "blocked", phase, reason: "A replay attempt for this checkpoint may have reached a provider; manual inspection is required before retry." };
   if (checkpoint.budget.mode !== "zero_cost" || checkpoint.budget.maxSpend !== 0 || checkpoint.budget.spent !== 0) {
     return { status: "blocked", phase, reason: "Replay currently permits only zero-cost checkpoints with zero spend." };
