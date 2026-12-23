@@ -272,3 +272,23 @@ test("orchestrator routes generation through the gateway and records the actual 
   const events = await store.getEvents(result.taskId);
   assert.equal(events.some(event => event.type === "generation_results_recorded"), true);
 });
+
+
+test("gateway execution preserves logical agent identity separately from provider identity", async () => {
+  const store = new InMemoryTaskStore();
+  const result = await orchestrate("Implement and verify a TypeScript feature", undefined, false, {
+    taskStore: store,
+    selectParticipants: () => ({
+      requiredCapabilities: ["reasoning", "coding"],
+      participants: [{ agentId: "logical-agent-7", provider: "provider-x", capabilities: ["reasoning", "coding"],
+        declaredCapabilities: ["reasoning", "coding"], verifiedCapabilities: [], matchedCapabilities: ["coding"],
+        decision: "selected" as const, reason: "Test-only selected participant" }]
+    }),
+    agentGateway: { async execute() { return { status: "success" as const, providerId: "provider-x",
+      output: { content: "## Evidence\\nEvidence.\\n## Assumptions\\nNone.\\n## Risks\\nLow.\\n## Validation\\nNot run." }, attempts: [] }; } } as any
+  });
+  const generated = result.results.find(item => item.status === "ok");
+  assert.equal(generated?.agent, "logical-agent-7");
+  assert.equal(generated?.provider, "provider-x");
+  assert.equal(result.artifacts.some(item => item.agent === "logical-agent-7"), true);
+});
