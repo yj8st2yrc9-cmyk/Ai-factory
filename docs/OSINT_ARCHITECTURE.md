@@ -134,3 +134,12 @@ The owner supplied a 100-tool landscape grouped into ten categories. It is regis
 - Intended repository asset path: `docs/assets/data-analytics-tools-reference.webp`.
 - The source binary is not yet committed. This note preserves its provenance and target path; it must not be represented as an uploaded repository asset until the binary commit is verified.
 
+
+
+## Evidence report and timeline builder — 2026-12-23
+
+- Added `src/osint/report.ts`, a deterministic report builder over already captured evidence records.
+- Reports are scoped to one case, deduplicate identical content hashes while retaining the original evidence count, group exact claim text with evidence references, preserve source URLs/hashes and source types, and build a chronological timeline with separate observed/retrieved events.
+- The report lists source hosts and explicit limitations. Hostname diversity remains a weak independence heuristic; contradictory statements remain separate claims for analyst review.
+- This module performs no network access, source collection, entity resolution, identity attribution, geolocation verification or automated truth determination. It does not claim that OSINT is complete.
+- Added tests for case isolation, deduplication, source traceability, timeline ordering, contradictory-claim preservation and input validation.
