@@ -200,6 +200,10 @@ test("replay blocks rather than conflating logical agent, worker and provider id
 
 test("end-to-end replay completes generation, peer review, improvement, final review, Meta and validation under one active lease", async () => {
   const { store, taskId } = await seeded("generation");
+  const initialCheckpoint = await (await import("./task-continuity.js")).getLatestTaskCheckpoint(store, taskId);
+  assert.ok(initialCheckpoint);
+  await saveTaskCheckpoint(store, { ...initialCheckpoint!, revision: initialCheckpoint!.revision + 1,
+    pendingSteps: ["generation", "peer_review", "cross_improvement", "post_improvement_review", "meta_decision", "validation"] });
   const generationContent = [
     "## Evidence", "The implementation plan addresses the objective with a concrete and testable sequence.",
     "## Assumptions", "The supplied task requirements accurately describe the intended behavior.",
