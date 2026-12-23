@@ -78,3 +78,21 @@ test("replay refuses deterministic Meta and validation phases rather than fabric
   assert.equal(result.status, "blocked");
   assert.equal((await store.getEvents(taskId)).some(event => event.type === "agent_execution_started"), false);
 });
+
+test("replay advances from a durably recorded output without calling the provider again", async () => {
+  const { store, taskId } = await seeded();
+  await store.appendEvent({ taskId, type: "phase_replay_started", payload: {
+    phase: "generation", checkpointRevision: 1, providerId: "provider-1"
+  } });
+  await store.appendEvent({ taskId, type: "phase_replay_output_recorded", payload: {
+    phase: "generation", checkpointRevision: 1, providerId: "provider-1", content: "already persisted"
+  } });
+  const result = await replayNextPhase(store, new AgentGateway(new UniversalRegistry(), store), taskId);
+  assert.equal(result.status, "replayed");
+  if (result.status === "replayed") {
+    assert.equal(result.output, "already persisted");
+    assert.equal(result.checkpoint.revision, 2);
+    assert.equal(result.checkpoint.currentStep, "meta_decision");
+  }
+  assert.equal((await store.getEvents(taskId)).filter(event => event.type === "agent_execution_started").length, 0);
+});
