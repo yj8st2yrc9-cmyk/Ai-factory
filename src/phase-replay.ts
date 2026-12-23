@@ -97,7 +97,8 @@ export async function replayNextPhase(store: TaskStore, gateway: AgentGateway, t
   if (checkpoint.currentStep !== phase) {
     return { status: "blocked", phase, reason: "Checkpoint currentStep and first pendingSteps entry disagree; refusing to guess." };
   }
-  const providerId = checkpoint.providerState.provider;\n  const priorStart = events.find(event => event.type === "phase_replay_started"
+  const providerId = checkpoint.providerState.provider;\n  const providerId = checkpoint.providerState.provider;
+  const priorStart = events.find(event => event.type === "phase_replay_started"
     && (event.payload as { phase?: string; checkpointRevision?: number }).phase === phase
     && (event.payload as { checkpointRevision?: number }).checkpointRevision === checkpoint.revision);
   const priorOutput = events.find(event => event.type === "phase_replay_output_recorded"
@@ -115,7 +116,6 @@ export async function replayNextPhase(store: TaskStore, gateway: AgentGateway, t
   if (checkpoint.budget.mode !== "zero_cost" || checkpoint.budget.maxSpend !== 0 || checkpoint.budget.spent !== 0) {
     return { status: "blocked", phase, reason: "Replay currently permits only zero-cost checkpoints with zero spend." };
   }
-  const providerId = checkpoint.providerState.provider;
   if (!providerId || providerId === "Effectory" || providerId === "multi-agent-orchestrator") {
     return { status: "blocked", phase, reason: "Checkpoint does not contain an exact registry provider ID; no provider call was made." };
   }
@@ -151,5 +151,6 @@ export async function replayNextPhase(store: TaskStore, gateway: AgentGateway, t
     content: result.output.content, metadata: result.output.metadata ?? {},
     persistedBeforeCheckpointAdvance: true
   } });
-  const saved = await advanceCheckpoint(store, checkpoint, phase, providerId);\n  return { status: "replayed", phase, providerId, checkpoint: saved, output: result.output.content };
+  const saved = await advanceCheckpoint(store, checkpoint, phase, providerId);
+  return { status: "replayed", phase, providerId, checkpoint: saved, output: result.output.content };
 }
