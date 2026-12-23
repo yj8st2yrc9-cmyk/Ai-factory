@@ -240,8 +240,9 @@ test("orchestrator persists versioned checkpoints at start, after generation, an
   ]);
   assert.equal(checkpoints[0].budget.mode, "zero_cost");
   assert.equal(checkpoints[0].budget.maxSpend, 0);
-  assert.equal(checkpoints[2].status, "completed");
-  assert.equal(checkpoints[2].pendingSteps.length, 0);
+  assert.equal(checkpoints[2].status, "in_progress");
+  assert.equal(checkpoints[5].status, "completed");
+  assert.equal(checkpoints[5].pendingSteps.length, 0);
 });
 
 
