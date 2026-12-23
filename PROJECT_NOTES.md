@@ -320,3 +320,12 @@ Owner supplied a collection described as “7 free repos from the team behind Cl
 - Parallel work: independent research, model proposals, reviews, isolated code modules, CI jobs and bounded GPU jobs. Serialize same-file/branch edits, DB migrations, same-account writes, shared browser sessions and release/deploy operations.
 - Workflow: PLAN -> PREFLIGHT -> PARALLEL_GENERATE -> SEAL_ARTIFACTS -> PEER_REVIEW -> CROSS_IMPROVE -> VALIDATE -> META_DECIDE -> REMEMBER -> SHIP_GATE.
 - Current status: architecture and machine-readable matrix saved; no new third-party tool installed, connected, credentialed or deployed. No VPS/GPU worker/E2B/Letta/Langfuse instance provisioned.
+
+
+## DeepSeek provider research entry — 2026-12-23
+
+- Added **DeepSeek** as a requested model/provider candidate for Effectory's Research/Analyst workflows.
+- Lifecycle: `catalog_only` / unverified. It is not connected, authenticated, contract-verified or callable in the current runtime.
+- Before an adapter can be enabled, verify current official API/model identifiers, supported operations and context limits, authentication method, pricing and free-tier conditions, rate limits, data handling/retention, regional/legal terms and SDK/API compatibility.
+- Any future adapter must use the existing Universal Registry and Agent Gateway, declare narrow capabilities, pass contract tests, respect operator grants and cost policy, and remain disabled by default until verified.
+- No API key was requested or stored; no account, payment, API request or provider execution was performed.
