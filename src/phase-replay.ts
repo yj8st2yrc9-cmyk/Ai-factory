@@ -8,8 +8,9 @@ import { selectValidArtifacts, validateArtifactSet } from "./validation.js";
 import { verifyEvidenceReferences } from "./evidence.js";
 
 export type ReplayPhase = "generation" | "peer_review" | "cross_improvement" | "post_improvement_review";
+export type ReplayStep = ReplayPhase | "meta_decision" | "validation";
 export type ReplayResult =
-  | { status: "replayed"; phase: ReplayPhase; providerId: string; checkpoint: TaskCheckpoint; output: string }
+  | { status: "replayed"; phase: ReplayStep; providerId: string; checkpoint: TaskCheckpoint; output: string }
   | { status: "blocked"; reason: string; phase?: string }
   | { status: "failed"; phase: ReplayPhase; reason: string };
 
@@ -188,7 +189,7 @@ async function finalizeValidation(store: TaskStore, checkpoint: TaskCheckpoint, 
       replayFinalization: true
     } });
   }
-  return { status: "replayed", phase: "post_improvement_review", providerId: "effectory-validation", checkpoint: saved,
+  return { status: "replayed", phase: "validation", providerId: "effectory-validation", checkpoint: saved,
     output: "Task finalized. Artifact integrity: " + validation.valid + "/" + validation.total + " valid." };
 }
 
