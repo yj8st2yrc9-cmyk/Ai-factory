@@ -21,7 +21,7 @@ test("assessment uses timestamps and depth and never emits an order", () => {
   assert.equal(assessment.tape.hasTimestamps, true);
   assert.equal(assessment.tape.hasDepth, true);
   assert.deepEqual(assessment.specialists.map(item => item.specialist), [...ASSESSMENT_SPECIALISTS]);
-  assert.equal(assessment.specialists.find(item => item.specialist === "SNIPER")?.statement.includes("Abstain"), true);
+  assert.equal(assessment.specialists.find(item => item.specialist === "SNIPER")?.statement.includes("Nessun ordine"), true);
   assert.equal(assessment.risk.reasons.includes("NO_LIVE_ORDERS"), true);
 });
 

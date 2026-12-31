@@ -103,7 +103,7 @@ Oggi: l'assessment scrive un `journalId` e una frase. Il replay scrive fill pape
 | `mehy.floor.v1` | Piano di ricerca, sempre senza ordine |
 | `mehy.belt.v1` | Controlli chiusi su un lead |
 | `mehy.radar.v1` | Payload del Radar |
-| `mehy.brain.v1` | Non esiste ancora. Deve diventare il contratto unico del cervello. |
+| `mehy.brain.v1` | Implementato. `runMehyBrain()` è la pipeline unica. L'assessment e il Radar la chiamano. |
 
 ## Radar
 
@@ -146,10 +146,20 @@ Meta Brain, brain-system, orchestrator e meta-decision coordinano i provider di 
 - Nessun adapter di feed è iniettato nell'assessment.
 - JOURNAL del replay e JOURNAL dell'assessment non sono lo stesso registro.
 
-## Cosa va completato in questo passo
+## Cosa è stato completato
 
-1. Contratto `mehy.brain.v1` e pipeline unica.
-2. Ogni specialista produce un parere con interfaccia comune.
-3. Dove il nastro basta, lo specialista misura. Dove serve un feed, adapter stub pulito.
-4. CHIEF propone, SIGNAL/SNIPER/EXIT raffinano, RISK veta e dimensiona, JOURNAL registra, Radar legge.
-5. Restano fuori: ordini reali, chiavi, wallet, nuove raccolte dati.
+1. Contratto `mehy.brain.v1` e `runMehyBrain()`.
+2. Ogni specialista produce un parere con stance, stato e fatti.
+3. SCOUT, FUNDAMENTAL, WHALE, RUG, SIGNAL, SNIPER ed EXIT misurano il nastro.
+4. MACRO, SHILL e i filing restano stub di feed, senza dati inventati.
+5. CHIEF propone, RISK veta e dimensiona, JOURNAL registra, Radar legge `brain`.
+6. Il floor resta senza ordine live e ora allega anche la decisione del cervello.
+
+## Cosa resta, e perché
+
+- Feed reali di bilanci, macro, social e chain: servono fonti esterne. Gli adapter sono definiti e restano `unavailable`.
+- Trading 212 e Alpaca: servono chiavi e, nel caso Trading 212, possono inviare ordini. Restano spenti.
+- Meta Brain di Effectory non orchestra ancora Mehy. È un collegamento di piattaforma, non un pezzo del nastro.
+- Il paper ledger non riceve ordini dal cervello. È voluto finché l'unica autorità paper non è cablata in modo esplicito.
+- Nessuna UI Radar in questo repository.
+- Nessun ordine reale, nessuna chiave, nessun wallet.

@@ -72,6 +72,8 @@ See [META_BRAIN_ROADMAP.md](META_BRAIN_ROADMAP.md) for the staged completion pla
 
 See [FINANCIAL_MARKETS_INTEGRATION.md](FINANCIAL_MARKETS_INTEGRATION.md) for the Effectory Wall Street architecture and assessment of the 20 proposed repositories.
 
+See [docs/mehy-brain-architecture.md](docs/mehy-brain-architecture.md) for the Mehy brain pipeline: inputs, specialists, CHIEF, SIGNAL/SNIPER/EXIT, RISK, JOURNAL and Radar.
+
 The financial module is planned as an isolated research/backtesting/paper-portfolio service. Meta Brain remains the sole portfolio decision-maker. Broker write access, wallet signing, live orders and real-money execution are disabled by design in the initial phases. Third-party repositories are not installed wholesale; each adapter must pass license, dependency, data-source, security and deterministic validation checks.
 
 `npm run finance:radar` prints the Radar payload from a timestamped synthetic tape with order-book depth. `npm run finance:radar -- --live` records a public Kraken depth-and-trades tape and replays it. `npm run finance:replay` prints paper replay metrics. None of these commands places an order or reads a broker key.

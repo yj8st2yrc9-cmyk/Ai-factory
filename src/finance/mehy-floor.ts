@@ -1,4 +1,5 @@
 import { assessTape, type MehyAssessment } from "./assessment.js";
+import { runMehyBrain, type MehyBrainDecision } from "./brain.js";
 import type { MarketTape } from "./market-tape.js";
 import type { MetaPaperOrder } from "./types.js";
 
@@ -154,6 +155,7 @@ export interface MehyFloorResult {
   notes: SpecialistNote[];
   receipt: typeof FROZEN_NVDA_RECEIPT;
   assessment: MehyAssessment | null;
+  brain: MehyBrainDecision | null;
 }
 
 export function runMehyFloor(input: FloorInput = {
@@ -166,6 +168,7 @@ export function runMehyFloor(input: FloorInput = {
   const tapePresent = Boolean(tape) || input.tapePresent;
   const asOfUtc = input.asOfUtc ?? tape?.events.at(-1)?.timestampUtc ?? "2026-12-31T00:00:00.000Z";
   const assessment = tape ? assessTape(tape, asOfUtc) : null;
+  const brain = tape ? runMehyBrain({ tape, asOfUtc }) : null;
 
   const vetoReasons: string[] = [];
   if (!tapePresent) vetoReasons.push("TAPE_ABSENT");
@@ -243,7 +246,8 @@ export function runMehyFloor(input: FloorInput = {
     metaOrder: null,
     notes,
     receipt: FROZEN_NVDA_RECEIPT,
-    assessment
+    assessment,
+    brain
   };
 }
 

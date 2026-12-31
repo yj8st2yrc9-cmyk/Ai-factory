@@ -1,4 +1,5 @@
 import { assessTape, type MehyAssessment } from "./assessment.js";
+import { runMehyBrain, type MehyBrainDecision } from "./brain.js";
 import { leadFactsFromTape, runBelt } from "./belt.js";
 import { snapshotTape, type TapeSnapshot } from "./market-tape.js";
 import {
@@ -18,6 +19,7 @@ export interface RadarTabReport {
   tapeSource: "synthetic" | "recorded" | "public_ticker";
   tape: TapeSnapshot;
   latestAssessment: MehyAssessment;
+  brain: MehyBrainDecision;
   belt: ReturnType<typeof runBelt>;
   replay: {
     contractVersion: ReplayResult["contractVersion"];
@@ -35,6 +37,7 @@ export interface RadarTabReport {
 export function readRadarTab(tape = buildSyntheticTape()): RadarTabReport {
   const snapshot = snapshotTape(tape);
   const latestAssessment = assessTape(tape, snapshot.asOfUtc);
+  const brain = runMehyBrain({ tape, asOfUtc: snapshot.asOfUtc });
   const replay = replayTape(tape);
   return {
     tab: "Radar",
@@ -46,6 +49,7 @@ export function readRadarTab(tape = buildSyntheticTape()): RadarTabReport {
     tapeSource: tape.source,
     tape: snapshot,
     latestAssessment,
+    brain,
     belt: runBelt([leadFactsFromTape(tape, tape.instrumentId === "SYN-BTC" ? "verification" : "liquid_spot")]),
     replay: {
       contractVersion: replay.contractVersion,
