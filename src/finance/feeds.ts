@@ -1,35 +1,53 @@
 export type FeedStatus = "unavailable" | "ready";
 
-export interface FundamentalSnapshot {
+export interface FeedProvenance {
+  source: string;
+  sourceUrl: string;
+  observedAtUtc: string;
+  retrievedAtUtc: string;
+}
+
+export interface FundamentalSnapshot extends FeedProvenance {
   instrumentId: string;
   asOfUtc: string;
-  source: string;
   revenueUsd: string | null;
   earningsUsd: string | null;
+  latestForm: string | null;
 }
 
-export interface MacroSnapshot {
+export interface MacroSnapshot extends FeedProvenance {
   asOfUtc: string;
-  source: string;
   policyRate: string | null;
   nextEvent: string | null;
+  treasuryBillRate: string | null;
+  ecbDepositRate: string | null;
+  usdPerEur: string | null;
+  cpiIndex: string | null;
 }
 
-export interface SocialSnapshot {
+export interface SocialSnapshot extends FeedProvenance {
   instrumentId: string;
   asOfUtc: string;
-  source: string;
   postCount: number | null;
   campaignSuspected: boolean | null;
+  tone: string | null;
 }
 
-export interface ChainIntegritySnapshot {
+export interface ChainIntegritySnapshot extends FeedProvenance {
   instrumentId: string;
   asOfUtc: string;
-  source: string;
   lpLocked: boolean | null;
   devSupplyShare: string | null;
   topHolderCluster: string | null;
+  tvlUsd: string | null;
+  poolCount: number | null;
+}
+
+export function isFeedStale(observedAtUtc: string, asOfUtc: string, maxAgeMs: number): boolean {
+  const observed = Date.parse(observedAtUtc);
+  const asOf = Date.parse(asOfUtc);
+  if (!Number.isFinite(observed) || !Number.isFinite(asOf)) return true;
+  return asOf - observed > maxAgeMs;
 }
 
 export interface FundamentalFeed {

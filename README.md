@@ -76,7 +76,7 @@ See [docs/mehy-brain-architecture.md](docs/mehy-brain-architecture.md) for the M
 
 The financial module is planned as an isolated research/backtesting/paper-portfolio service. Meta Brain remains the sole portfolio decision-maker. Broker write access, wallet signing, live orders and real-money execution are disabled by design in the initial phases. Third-party repositories are not installed wholesale; each adapter must pass license, dependency, data-source, security and deterministic validation checks.
 
-`npm run finance:radar` prints the Radar payload from a timestamped synthetic tape with order-book depth. `npm run finance:radar -- --live` records a public Kraken depth-and-trades tape and replays it. `npm run finance:replay` prints paper replay metrics. None of these commands places an order or reads a broker key.
+`npm run finance:radar` prints the Radar payload from a timestamped synthetic tape with order-book depth. `npm run finance:radar -- --live` records a public Kraken depth-and-trades tape and replays it. `npm run finance:radar -- --live-feeds` loads keyless public feeds (SEC, Treasury, ECB, BLS, DefiLlama, GDELT if reachable). `npm run finance:replay` prints paper replay metrics. None of these commands places an order or reads a broker key.
 
 ## Zero-cost autonomous development (free tiers only)
 

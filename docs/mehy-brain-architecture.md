@@ -40,18 +40,18 @@ Regole fisse:
 | Ticker pubblico Kraken | osservazione parziale | Implementato. Senza timestamp evento e profondità eseguibile. |
 | Trading 212 | adapter | Non disponibile. Serve chiave e può inviare ordini. |
 | Azioni / Alpaca | adapter | Non disponibile. Manca un nastro azionario senza chiave. |
-| Bilanci, macro, social, chain | feed esterni | Interfacce iniettabili. Default `unavailable`. |
+| Bilanci, macro, social, chain | feed esterni | Adapter pubblici senza chiave. Default dei test: stub o fixture offline. `--live-feeds` carica le fonti vere. |
 
 ## Specialisti
 
 Un solo elenco di 12 moduli, condiviso da floor, assessment e brain:
 
 1. SCOUT — timestamp, spread, profondità.
-2. FUNDAMENTAL — liquidità e volume del nastro; filing solo se il feed è pronto.
-3. MACRO — feed macro; altrimenti si astiene. La volatilità del nastro non è macro.
-4. SHILL — feed social; altrimenti si astiene. I print non dimostrano una campagna.
+2. FUNDAMENTAL — liquidità e volume del nastro; per un ticker USA legge SEC EDGAR companyfacts (ricavi, utili, form, data).
+3. MACRO — Treasury T-bill, tasso BCE, cambio USD/EUR, CPI BLS. Se manca o è stantio, si astiene.
+4. SHILL — GDELT DOC 2.0 quando la fonte risponde; altrimenti si astiene. I print non dimostrano una campagna.
 5. WHALE — print grandi rispetto alla mediana. Nessuna identità di wallet.
-6. RUG — squilibrio del book; sui meme serve il feed chain.
+6. RUG — squilibrio del book; DefiLlama dà prezzo/provenance. LP lock, quota developer e cluster restano sconosciuti se nessuna fonte pubblica li dà.
 7. CHIEF — propone dopo i moduli di contesto. Non scavalca RISK.
 8. SIGNAL — `signal.momentum.v4` e squilibrio buy/sell.
 9. SNIPER — timing paper. Nessun ordine.
@@ -84,9 +84,19 @@ Un solo elenco di 12 moduli, condiviso da floor, assessment e brain:
 - L'orchestratore Effectory, per una richiesta finanziaria, chiama `runMehyFinanceRequest()` sul nastro sintetico.
 - Il cervello produce una decisione paper Meta. `recordPaperDecision()` la scrive solo sul ledger paper.
 
+## Fonti pubbliche collegate
+
+- SEC EDGAR companyfacts e company tickers: funzionano con User-Agent descrittivo, senza chiave.
+- US Treasury Fiscal Data, ECB Data Portal, BLS public API v1: funzionano senza chiave.
+- DefiLlama coins: funziona senza chiave. Non fornisce LP lock né holder cluster.
+- GDELT DOC 2.0: adapter pronto, ma da questo ambiente la connessione fallisce. SHILL resta in astensione live finché la fonte non risponde.
+
+Ogni valore porta fonte, URL, timestamp osservato e timestamp di lettura. Un valore stantio viene scartato.
+
 ## Buchi rimasti, solo esterni
 
-- Feed reali di bilanci, macro, social e chain: servono fonti esterne lecite.
+- LP lock, quota developer e concentrazione holder: nessuna fonte pubblica senza chiave è stata trovata. Restano `null`.
+- GDELT non è raggiungibile da questo ambiente.
 - Trading 212 e Alpaca: servono chiavi; Trading 212 può inviare ordini. Restano spenti.
 - Nessuna UI Radar in questo repository.
 - Nessun ordine reale, nessuna chiave, nessun wallet.

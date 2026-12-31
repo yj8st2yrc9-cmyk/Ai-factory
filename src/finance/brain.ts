@@ -164,12 +164,15 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
     liquidityOk ? "valid" : "review_required",
     liquidityOk ? "support" : "oppose",
     fundamentalFeed
-      ? `FUNDAMENTAL ha un filing ${fundamentalFeed.source}. Liquidità del nastro ${snapshot?.executableDepthUsd ?? "assente"} USD.`
-      : `FUNDAMENTAL non ha filing. Dal nastro: volume scambiato ${tradedNotional} USD, profondità ${snapshot?.executableDepthUsd ?? "assente"} USD. Feed: ${feeds.fundamental.reason}`,
+      ? `FUNDAMENTAL legge ${fundamentalFeed.source} (${fundamentalFeed.sourceUrl}) al ${fundamentalFeed.observedAtUtc}: ricavi ${fundamentalFeed.revenueUsd ?? "n/d"}, utili ${fundamentalFeed.earningsUsd ?? "n/d"}, form ${fundamentalFeed.latestForm ?? "n/d"}. Liquidità del nastro ${snapshot?.executableDepthUsd ?? "assente"} USD.`
+      : `FUNDAMENTAL non ha filing utilizzabile. Dal nastro: volume scambiato ${tradedNotional} USD, profondità ${snapshot?.executableDepthUsd ?? "assente"} USD. Feed: ${feeds.fundamental.reason}`,
     {
       tradedNotionalUsd: tradedNotional,
       executableDepthUsd: snapshot?.executableDepthUsd ?? null,
-      filings: fundamentalFeed ? fundamentalFeed.source : null
+      filings: fundamentalFeed ? fundamentalFeed.source : null,
+      revenueUsd: fundamentalFeed?.revenueUsd ?? null,
+      earningsUsd: fundamentalFeed?.earningsUsd ?? null,
+      observedAtUtc: fundamentalFeed?.observedAtUtc ?? null
     }
   ));
 
@@ -179,9 +182,16 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
     macroFeed ? "valid" : "unavailable",
     macroFeed ? "review" : "abstain",
     macroFeed
-      ? `MACRO legge ${macroFeed.source}: tasso ${macroFeed.policyRate ?? "n/d"}, prossimo evento ${macroFeed.nextEvent ?? "n/d"}.`
+      ? `MACRO legge ${macroFeed.source} al ${macroFeed.observedAtUtc}: BCE ${macroFeed.ecbDepositRate ?? "n/d"}, T-bill ${macroFeed.treasuryBillRate ?? "n/d"}, USD/EUR ${macroFeed.usdPerEur ?? "n/d"}, CPI ${macroFeed.cpiIndex ?? "n/d"}.`
       : `MACRO si astiene: ${feeds.macro.reason} La volatilità del nastro non è un dato macro.`,
-    { policyRate: macroFeed?.policyRate ?? null, nextEvent: macroFeed?.nextEvent ?? null }
+    {
+      policyRate: macroFeed?.policyRate ?? null,
+      nextEvent: macroFeed?.nextEvent ?? null,
+      treasuryBillRate: macroFeed?.treasuryBillRate ?? null,
+      ecbDepositRate: macroFeed?.ecbDepositRate ?? null,
+      cpiIndex: macroFeed?.cpiIndex ?? null,
+      observedAtUtc: macroFeed?.observedAtUtc ?? null
+    }
   ));
 
   const socialFeed = feeds.social.read(tape?.instrumentId ?? "none", asOfUtc);
@@ -190,9 +200,13 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
     socialFeed ? "valid" : "unavailable",
     socialFeed?.campaignSuspected ? "oppose" : socialFeed ? "review" : "abstain",
     socialFeed
-      ? `SHILL legge ${socialFeed.source}: ${socialFeed.postCount ?? 0} post, campagna ${socialFeed.campaignSuspected ? "sospetta" : "non segnalata"}.`
+      ? `SHILL legge ${socialFeed.source} al ${socialFeed.observedAtUtc}: ${socialFeed.postCount ?? 0} articoli, tono ${socialFeed.tone ?? "n/d"}, campagna ${socialFeed.campaignSuspected === null ? "non misurata" : socialFeed.campaignSuspected ? "sospetta" : "non segnalata"}.`
       : `SHILL si astiene: ${feeds.social.reason} I print non dimostrano una campagna.`,
-    { postCount: socialFeed?.postCount === null || socialFeed?.postCount === undefined ? null : String(socialFeed.postCount) }
+    {
+      postCount: socialFeed?.postCount === null || socialFeed?.postCount === undefined ? null : String(socialFeed.postCount),
+      observedAtUtc: socialFeed?.observedAtUtc ?? null,
+      sourceUrl: socialFeed?.sourceUrl ?? null
+    }
   ));
 
   const median = medianSize(trades);
@@ -223,11 +237,13 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
       : thinBook
         ? `RUG vede un book sbilanciato: rapporto lato corto/lungo ${imbalanceBook}.`
         : quote
-          ? `RUG misura il book: rapporto ${imbalanceBook ?? "n/d"}, spread ${quoteSpread(quote)}. ${chain ? `Chain ${chain.source}.` : feeds.chain.reason}`
+          ? `RUG misura il book: rapporto ${imbalanceBook ?? "n/d"}, spread ${quoteSpread(quote)}. ${chain ? `Chain ${chain.source} al ${chain.observedAtUtc}, TVL ${chain.tvlUsd ?? "n/d"}. LP lock, quota developer e cluster restano ${chain.lpLocked === null ? "sconosciuti" : "letti"}.` : feeds.chain.reason}`
           : "RUG non ha un book da misurare.",
     {
       bookImbalance: imbalanceBook,
       lpLocked: chain?.lpLocked === null || chain?.lpLocked === undefined ? null : String(chain.lpLocked),
+      tvlUsd: chain?.tvlUsd ?? null,
+      observedAtUtc: chain?.observedAtUtc ?? null,
       memeBlocked: memeBlocked ? "yes" : "no"
     }
   ));

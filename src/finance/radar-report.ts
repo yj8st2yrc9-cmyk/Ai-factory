@@ -8,6 +8,7 @@ import {
 } from "./public-radar.js";
 import { replayTape, type JournalEntry, type ReplayMetrics, type ReplayResult } from "./replay.js";
 import { buildSyntheticTape } from "./synthetic-tape.js";
+import { DEFAULT_MEHY_FEEDS, type MehyFeeds } from "./feeds.js";
 
 export interface RadarTabReport {
   tab: "Radar";
@@ -34,10 +35,10 @@ export interface RadarTabReport {
  * Payload the Radar tab reads. Uses the recorded-style synthetic tape so the
  * report stays deterministic and does not need a wallet, broker or API key.
  */
-export function readRadarTab(tape = buildSyntheticTape()): RadarTabReport {
+export function readRadarTab(tape = buildSyntheticTape(), feeds: MehyFeeds = DEFAULT_MEHY_FEEDS): RadarTabReport {
   const snapshot = snapshotTape(tape);
-  const brain = runMehyBrain({ tape, asOfUtc: snapshot.asOfUtc });
-  const latestAssessment = assessTape(tape, snapshot.asOfUtc);
+  const brain = runMehyBrain({ tape, asOfUtc: snapshot.asOfUtc, feeds });
+  const latestAssessment = assessTape(tape, snapshot.asOfUtc, undefined, feeds);
   const replay = replayTape(tape);
   return {
     tab: "Radar",
