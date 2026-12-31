@@ -5,6 +5,7 @@ import { readRadarTab } from "./radar-report.js";
 test("Radar tab payload includes tape, assessment, journal metrics and no orders", () => {
   const report = readRadarTab();
   assert.equal(report.tab, "Radar");
+  assert.equal(report.tapeSource, "synthetic");
   assert.equal(report.execution, "none");
   assert.equal(report.paperOnly, true);
   assert.equal(report.trading212.status, "unavailable");

@@ -15,6 +15,7 @@ export interface RadarTabReport {
   paperOnly: true;
   trading212: typeof TRADING212_ADAPTER;
   equities: typeof EQUITY_ADAPTER;
+  tapeSource: "synthetic" | "recorded" | "public_ticker";
   tape: TapeSnapshot;
   latestAssessment: MehyAssessment;
   belt: ReturnType<typeof runBelt>;
@@ -42,9 +43,10 @@ export function readRadarTab(tape = buildSyntheticTape()): RadarTabReport {
     paperOnly: true,
     trading212: TRADING212_ADAPTER,
     equities: EQUITY_ADAPTER,
+    tapeSource: tape.source,
     tape: snapshot,
     latestAssessment,
-    belt: runBelt([leadFactsFromTape(tape, "verification")]),
+    belt: runBelt([leadFactsFromTape(tape, tape.instrumentId === "SYN-BTC" ? "verification" : "liquid_spot")]),
     replay: {
       contractVersion: replay.contractVersion,
       metrics: replay.metrics,

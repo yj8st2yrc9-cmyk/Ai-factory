@@ -74,7 +74,7 @@ See [FINANCIAL_MARKETS_INTEGRATION.md](FINANCIAL_MARKETS_INTEGRATION.md) for the
 
 The financial module is planned as an isolated research/backtesting/paper-portfolio service. Meta Brain remains the sole portfolio decision-maker. Broker write access, wallet signing, live orders and real-money execution are disabled by design in the initial phases. Third-party repositories are not installed wholesale; each adapter must pass license, dependency, data-source, security and deterministic validation checks.
 
-`npm run finance:radar` prints the Radar payload from a timestamped synthetic tape with order-book depth. `npm run finance:replay` prints paper replay metrics. Neither command places an order or reads a broker key.
+`npm run finance:radar` prints the Radar payload from a timestamped synthetic tape with order-book depth. `npm run finance:radar -- --live` records a public Kraken depth-and-trades tape and replays it. `npm run finance:replay` prints paper replay metrics. None of these commands places an order or reads a broker key.
 
 ## Zero-cost autonomous development (free tiers only)
 

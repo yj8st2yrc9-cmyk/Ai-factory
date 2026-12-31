@@ -101,6 +101,8 @@ Specialists assess a tape window through `mehy.assessment.v1` and experiment `si
 
 The Radar surface is `readRadarTab()` / `GET /api/finance/radar` / `npm run finance:radar`. Trading 212 remains unavailable. No API key is read.
 
+`npm run finance:radar -- --live` records a public Kraken tape from the Depth and Trades endpoints. Trade rows keep exchange timestamps. Depth snapshots are stamped with the local observation time because the public book has no snapshot clock. The default Radar API stays on the synthetic tape so tests remain deterministic.
+
 ## Important limits
 
 Open-source software does not provide free, comprehensive, real-time market data by itself. A public repository's license does not grant rights to every model weight, API, market feed or hosted service it uses. Free model quotas are separate from data-provider quotas. More agents increase coverage and scrutiny only when their inputs are independent and correct; correlated models can repeat the same error.
