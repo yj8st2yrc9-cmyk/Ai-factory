@@ -6,6 +6,10 @@ import {
   type AssessmentSpecialist,
   type SignalReading
 } from "./assessment.js";
+import { createJournalRecord, type MehyJournalRecord } from "./journal.js";
+import { buildPaperDecision, type MehyPaperDecision } from "./paper-decision.js";
+import { evaluateRisk } from "./risk.js";
+import { MEHY_SPECIALISTS } from "./specialists.js";
 import {
   addDecimal,
   compareDecimal,
@@ -42,6 +46,7 @@ export interface MehyBrainInput {
   asOfUtc: string;
   context?: Partial<AssessmentContext>;
   feeds?: MehyFeeds;
+  requestedLiveExecution?: boolean;
 }
 
 export interface MehyBrainDecision {
@@ -62,6 +67,14 @@ export interface MehyBrainDecision {
   riskVeto: boolean;
   journalId: string;
   journal: string[];
+  journalRecord: MehyJournalRecord;
+  paperDecision: MehyPaperDecision;
+  feeds: {
+    fundamental: string;
+    macro: string;
+    social: string;
+    chain: string;
+  };
 }
 
 function tradesOf(tape: MarketTape | null, asOfUtc: string): TapeTrade[] {
@@ -286,38 +299,40 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
     { exitNow: exitNow ? "yes" : "no", spreadWidened: spreadWidened ? "yes" : "no" }
   ));
 
-  const riskReasons: string[] = [];
-  if (!tape) riskReasons.push("TAPE_ABSENT");
-  if (tape && tapeWindow(tape, asOfUtc).events.length === 0) riskReasons.push("FINESTRA_VUOTA");
-  if (snapshot && !snapshot.hasTimestamps) riskReasons.push("TIMESTAMP_ASSENTE");
-  if (snapshot && !snapshot.hasDepth) riskReasons.push("PROFONDITA_ASSENTE");
-  if (!quote) riskReasons.push("QUOTE_ASSENTE");
-  if (!trades.length) riskReasons.push("TRADE_ASSENTE");
-  if (quote && compareDecimal(quoteSpread(quote), context.maxSpread) > 0) riskReasons.push("SPREAD_OLTRE_SOGLIA");
-  if (quoteAge !== null && quoteAge > context.maxQuoteAgeMs) riskReasons.push("QUOTE_STALE");
-  if (paperSizeUsd !== "0" && compareDecimal(context.paperNotionalUsd, paperSizeUsd) > 0) {
-    riskReasons.push("SIZE_RIDOTTA_DA_PROFONDITA");
-  }
-  if (paperSizeUsd !== "0" && compareDecimal(paperSizeUsd, context.minPaperNotionalUsd) < 0) {
-    riskReasons.push("SIZE_SOTTO_MINIMO");
-  }
-  if (buyFill && sellFill && (!buyFill.complete || !sellFill.complete)) riskReasons.push("PROFONDITA_INSUFFICIENTE");
-  if (snapshot?.executableDepthUsd && compareDecimal(snapshot.executableDepthUsd, context.minExecutableDepthUsd) < 0) {
-    riskReasons.push("PROFONDITA_SOTTO_MINIMO");
-  }
-  if (context.universe === "meme_high_risk") riskReasons.push("MEME_NON_OPERABILE");
-  if (signal.momentum === null) riskReasons.push("MOMENTUM_INCOMPLETO");
-  if (!sniperReady && scoutOk) riskReasons.push("SNIPER_BOOK_NON_PRONTO");
-  if (opinions.find(item => item.specialist === "RUG")?.stance === "oppose" && !riskReasons.includes("MEME_NON_OPERABILE")) {
-    riskReasons.push("RUG_BOOK_DEBOLE");
-  }
-  if (socialFeed?.campaignSuspected) riskReasons.push("SHILL_CAMPAGNA");
-  riskReasons.push("NO_LIVE_ORDERS");
-
-  const blocking = riskReasons.filter(reason =>
-    reason !== "NO_LIVE_ORDERS" && reason !== "SIZE_RIDOTTA_DA_PROFONDITA"
-  );
-  const riskVeto = blocking.length > 0;
+  const risk = evaluateRisk({
+    tapePresent: Boolean(tape),
+    windowEmpty: Boolean(tape && tapeWindow(tape, asOfUtc).events.length === 0),
+    hasTimestamps: snapshot?.hasTimestamps ?? false,
+    hasDepth: snapshot?.hasDepth ?? false,
+    quotePresent: Boolean(quote),
+    tradePresent: trades.length > 0,
+    spread: quote ? quoteSpread(quote) : null,
+    maxSpread: context.maxSpread,
+    quoteAgeMs: quoteAge,
+    maxQuoteAgeMs: context.maxQuoteAgeMs,
+    executableDepthUsd: snapshot?.executableDepthUsd ?? null,
+    minExecutableDepthUsd: context.minExecutableDepthUsd,
+    paperNotionalUsd: context.paperNotionalUsd,
+    maxDepthShare: context.maxDepthShare,
+    minPaperNotionalUsd: context.minPaperNotionalUsd,
+    buyFillComplete: buyFill ? buyFill.complete : null,
+    sellFillComplete: sellFill ? sellFill.complete : null,
+    universe: context.universe,
+    momentumComplete: signal.momentum !== null,
+    sniperReady: scoutOk ? sniperReady : null,
+    rugOppose: opinions.find(item => item.specialist === "RUG")?.stance === "oppose",
+    shillCampaign: Boolean(socialFeed?.campaignSuspected),
+    currencyUsd: tape?.currency === "USD" || !tape,
+    qualityComplete: tape ? tape.quality === "complete" : false,
+    lpLocked: chain?.lpLocked ?? null,
+    devSupplyShare: chain?.devSupplyShare ?? null,
+    topHolderCluster: chain?.topHolderCluster ?? null,
+    socialPosts: socialFeed?.postCount ?? null,
+    requestedLiveExecution: Boolean(input.requestedLiveExecution)
+  });
+  const riskReasons = risk.reasons;
+  const riskVeto = risk.veto;
+  paperSizeUsd = risk.paperSizeUsd;
   opinions.push(opinion(
     "RISK",
     "valid",
@@ -342,15 +357,30 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
     `action ${action}`,
     "execution none"
   ];
+  const journalId = `journal.${tape?.instrumentId ?? "none"}.${asOfUtc}.${action}`;
+  const journalRecord = createJournalRecord({
+    id: journalId,
+    asOfUtc,
+    source: "brain",
+    instrumentId: tape?.instrumentId ?? "none",
+    action,
+    lines: journal
+  });
   opinions.push(opinion(
     "JOURNAL",
     "valid",
     "support",
     journal.join(" | "),
-    { action, journalId: `journal.${tape?.instrumentId ?? "none"}.${asOfUtc}.${action}` }
+    { action, journalId }
   ));
 
-  return {
+  const ordered = MEHY_SPECIALISTS.map(specialist => {
+    const item = opinions.find(entry => entry.specialist === specialist);
+    if (!item) throw new Error(`Missing specialist opinion: ${specialist}`);
+    return item;
+  });
+
+  const decision: MehyBrainDecision = {
     contractVersion: BRAIN_CONTRACT,
     execution: "none",
     paperOnly: true,
@@ -362,11 +392,31 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
     sizeUsd: "0",
     paperSizeUsd: riskVeto ? "0" : paperSizeUsd,
     chiefProposal,
-    opinions,
+    opinions: ordered,
     signal,
     riskReasons,
     riskVeto,
-    journalId: `journal.${tape?.instrumentId ?? "none"}.${asOfUtc}.${action}`,
-    journal
+    journalId,
+    journal,
+    journalRecord,
+    paperDecision: {
+      contractVersion: "mehy.paper.decision.v1",
+      authority: "meta",
+      mode: "paper",
+      live: false,
+      execution: "none",
+      decisionId: `paper.${journalId}`,
+      action,
+      ledgerOrder: null,
+      liveOrder: null
+    },
+    feeds: {
+      fundamental: feeds.fundamental.status,
+      macro: feeds.macro.status,
+      social: feeds.social.status,
+      chain: feeds.chain.status
+    }
   };
+  decision.paperDecision = buildPaperDecision(decision, tape);
+  return decision;
 }

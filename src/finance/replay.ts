@@ -11,6 +11,7 @@ import {
   type AssessmentContext,
   type MehyAssessment
 } from "./assessment.js";
+import { createJournalRecord, type MehyJournalRecord } from "./journal.js";
 import {
   lastQuote,
   quoteMid,
@@ -39,6 +40,7 @@ export interface JournalEntry {
   asOfUtc: string;
   action: MehyAssessment["action"];
   assessment: MehyAssessment;
+  record: MehyJournalRecord;
   paperFill: PaperSimFill | null;
   cashUsd: string;
   positionSize: string;
@@ -199,6 +201,15 @@ export function replayTape(tape: MarketTape, config: ReplayConfig = DEFAULT_REPL
       asOfUtc: quote.timestampUtc,
       action: assessment.action,
       assessment,
+      record: createJournalRecord({
+        id: assessment.journalId,
+        asOfUtc: quote.timestampUtc,
+        source: "replay",
+        instrumentId: tape.instrumentId,
+        action: assessment.action,
+        lines: assessment.journal.lines,
+        paperFillNote: paperFill ? note : null
+      }),
       paperFill,
       cashUsd: cash,
       positionSize,
@@ -224,6 +235,15 @@ export function replayTape(tape: MarketTape, config: ReplayConfig = DEFAULT_REPL
         asOfUtc: last.timestampUtc,
         action: "PAPER_EXIT_CANDIDATE",
         assessment: assessments[assessments.length - 1],
+        record: createJournalRecord({
+          id: `journal.${tape.instrumentId}.${last.timestampUtc}.REPLAY_MARK_CLOSE`,
+          asOfUtc: last.timestampUtc,
+          source: "replay",
+          instrumentId: tape.instrumentId,
+          action: "PAPER_EXIT_CANDIDATE",
+          lines: assessments[assessments.length - 1].journal.lines,
+          paperFillNote: paperFill ? "Replay marked the remaining paper position closed on the last quote. No live order." : null
+        }),
         paperFill,
         cashUsd: cash,
         positionSize,

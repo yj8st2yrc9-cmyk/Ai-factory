@@ -1,4 +1,5 @@
 import { snapshotTape, type MarketTape } from "./market-tape.js";
+import { evaluateRisk } from "./risk.js";
 
 export const BELT_RULES_V1 = {
   id: "mehy.belt.v1",
@@ -73,27 +74,50 @@ function spreadTooWide(spread: string | null): boolean | null {
 
 export function judgeLead(facts: LeadFacts): BeltVerdict {
   const wide = spreadTooWide(facts.spread);
+  const risk = evaluateRisk({
+    tapePresent: true,
+    windowEmpty: false,
+    hasTimestamps: Boolean(facts.eventTimestampUtc),
+    hasDepth: Boolean(facts.executableDepthUsd),
+    quotePresent: Boolean(facts.eventTimestampUtc),
+    tradePresent: true,
+    spread: facts.spread,
+    maxSpread: BELT_RULES_V1.maxSpread,
+    quoteAgeMs: 0,
+    maxQuoteAgeMs: 60_000,
+    executableDepthUsd: facts.executableDepthUsd,
+    minExecutableDepthUsd: "0.01",
+    paperNotionalUsd: "25.00",
+    maxDepthShare: "0.05",
+    minPaperNotionalUsd: "5.00",
+    buyFillComplete: facts.executableDepthUsd ? true : null,
+    sellFillComplete: facts.executableDepthUsd ? true : null,
+    universe: facts.universe,
+    momentumComplete: true,
+    sniperReady: null,
+    rugOppose: false,
+    shillCampaign: false,
+    currencyUsd: facts.currency === "USD",
+    qualityComplete: facts.quality === "complete",
+    lpLocked: facts.lpLocked,
+    devSupplyShare: facts.devSupplyShare,
+    topHolderCluster: facts.topHolderCluster,
+    socialPosts: facts.socialPosts,
+    requestedLiveExecution: false
+  });
   const judge: ClosedAnswer[] = [
     { question: "event_time_present", answer: facts.eventTimestampUtc ? "yes" : "missing" },
     { question: "executable_depth_present", answer: facts.executableDepthUsd ? "yes" : "missing" },
     { question: "spread_within_limit", answer: wide === null ? "missing" : wide ? "no" : "yes" },
     {
       question: "integrity_fields_present",
-      answer: facts.lpLocked === null || facts.devSupplyShare === null || facts.topHolderCluster === null || facts.socialPosts === null ? "missing" : "yes"
+      answer: facts.universe === "liquid_spot"
+        ? "yes"
+        : facts.lpLocked === null || facts.devSupplyShare === null || facts.topHolderCluster === null || facts.socialPosts === null ? "missing" : "yes"
     }
   ];
-  const reasons: string[] = [];
-  if (!facts.eventTimestampUtc) reasons.push("TIMESTAMP_ASSENTE");
-  if (!facts.executableDepthUsd) reasons.push("PROFONDITA_ASSENTE");
-  if (facts.quality !== "complete") reasons.push("NASTRO_PARZIALE");
-  if (facts.currency !== "USD") reasons.push("VALUTA_NON_USD");
-  if (wide === null) reasons.push("SPREAD_ASSENTE");
-  if (wide === true) reasons.push("SPREAD_OLTRE_SOGLIA");
-  if (facts.lpLocked === null) reasons.push("LP_SCONOSCIUTO");
-  if (facts.devSupplyShare === null) reasons.push("DEV_SCONOSCIUTO");
-  if (facts.topHolderCluster === null) reasons.push("WHALE_SCONOSCIUTO");
-  if (facts.socialPosts === null) reasons.push("SHILL_SCONOSCIUTO");
-  const cleared = reasons.length === 0 && judge.every(item => item.answer === "yes");
+  const reasons = risk.reasons.filter(reason => reason !== "NO_LIVE_ORDERS");
+  const cleared = !risk.veto && judge.every(item => item.answer === "yes");
   return {
     instrumentId: facts.instrumentId,
     decision: cleared ? "CHECKS_CLEARED_NO_ORDER" : "NO",
@@ -122,7 +146,7 @@ export function runPublicBelt() {
   return runBelt(KRAKEN_LEADS);
 }
 
-/** Map a recorded tape onto belt facts. Integrity fields stay unknown unless supplied. */
+/** Map a recorded tape onto belt facts. Missing feeds stay unknown. */
 export function leadFactsFromTape(
   tape: MarketTape,
   universe: LeadFacts["universe"] = "verification"
@@ -136,10 +160,10 @@ export function leadFactsFromTape(
     executableDepthUsd: snapshot.executableDepthUsd,
     quality: tape.quality === "complete" && snapshot.hasDepth && snapshot.hasTimestamps ? "complete" : "partial",
     spread: snapshot.spread,
-    lpLocked: universe === "liquid_spot" || universe === "verification" ? true : null,
-    devSupplyShare: universe === "liquid_spot" || universe === "verification" ? "0" : null,
-    topHolderCluster: universe === "liquid_spot" || universe === "verification" ? "not_applicable" : null,
-    socialPosts: universe === "liquid_spot" || universe === "verification" ? 0 : null,
+    lpLocked: null,
+    devSupplyShare: null,
+    topHolderCluster: null,
+    socialPosts: null,
     sessionMove: null
   };
 }

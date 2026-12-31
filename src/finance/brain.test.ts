@@ -15,6 +15,10 @@ test("brain pipeline collects every specialist and never emits an order", () => 
     "SCOUT", "FUNDAMENTAL", "MACRO", "SHILL", "WHALE", "RUG",
     "CHIEF", "SIGNAL", "SNIPER", "EXIT", "RISK", "JOURNAL"
   ]);
+  assert.equal(decision.journalRecord.contractVersion, "mehy.journal.v1");
+  assert.equal(decision.paperDecision.live, false);
+  assert.equal(decision.paperDecision.liveOrder, null);
+  assert.equal(decision.feeds.fundamental, "unavailable");
   assert.equal(decision.opinions.find(item => item.specialist === "SCOUT")?.stance, "support");
   assert.equal(decision.opinions.find(item => item.specialist === "FUNDAMENTAL")?.status, "valid");
   assert.equal(decision.opinions.find(item => item.specialist === "MACRO")?.stance, "abstain");

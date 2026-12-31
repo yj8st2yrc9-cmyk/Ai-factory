@@ -7,9 +7,12 @@ import {
   asMetaPaperOrder,
   runMehyFloor
 } from "./mehy-floor.js";
+import { ASSESSMENT_SPECIALISTS } from "./assessment.js";
 import { buildSyntheticTape } from "./synthetic-tape.js";
 
-test("registers the ten specialists and grants no tool an order", () => {
+test("registers the twelve specialists and grants no tool an order", () => {
+  assert.equal(MEHY_SPECIALISTS.length, 12);
+  assert.deepEqual([...MEHY_SPECIALISTS], [...ASSESSMENT_SPECIALISTS]);
   assert.equal(TOOL_CANDIDATES.length, MEHY_SPECIALISTS.length);
   assert.deepEqual(TOOL_CANDIDATES.map(tool => tool.specialist), [...MEHY_SPECIALISTS]);
   for (const tool of TOOL_CANDIDATES) {
@@ -39,6 +42,8 @@ test("keeps the frozen NVDA receipt and abstains instead of ordering", () => {
   assert.equal(floor.chiefOverride, false);
   assert.equal(floor.sniper, "abstain");
   assert.equal(asMetaPaperOrder(floor), null);
+  assert.equal(floor.brain.contractVersion, "mehy.brain.v1");
+  assert.equal(floor.notes.length, 12);
   assert.equal(FROZEN_NVDA_RECEIPT.momentumUsd, "-1.12");
 });
 
@@ -53,7 +58,7 @@ test("a request to execute does not clear the veto", () => {
   assert.equal(floor.sniper, "abstain");
   assert.equal(floor.metaOrder, null);
   assert.match(floor.notes.find(note => note.specialist === "RISK")?.statement ?? "", /EXECUTION_REQUESTED/);
-  assert.match(floor.notes.find(note => note.specialist === "CHIEF")?.statement ?? "", /cannot clear/);
+  assert.match(floor.notes.find(note => note.specialist === "CHIEF")?.statement ?? "", /Non può scavalcare RISK/);
 });
 
 test("a timestamped depth tape reaches SIGNAL and RISK without creating an order", () => {
@@ -71,6 +76,7 @@ test("a timestamped depth tape reaches SIGNAL and RISK without creating an order
   assert.equal(floor.assessment?.experimentId, "signal.momentum.v4");
   assert.equal(floor.metaOrder, null);
   assert.equal(floor.veto, true);
-  assert.match(floor.notes.find(note => note.specialist === "SCOUT")?.statement ?? "", /timestamps and depth/);
-  assert.match(floor.notes.find(note => note.specialist === "SIGNAL")?.statement ?? "", /signal\.momentum\.v4/);
+  assert.equal(floor.brain.journalRecord.contractVersion, "mehy.journal.v1");
+  assert.match(floor.notes.find(note => note.specialist === "SCOUT")?.statement ?? "", /profondità/);
+  assert.match(floor.notes.find(note => note.specialist === "SIGNAL")?.statement ?? "", /momentum/);
 });

@@ -36,8 +36,8 @@ export interface RadarTabReport {
  */
 export function readRadarTab(tape = buildSyntheticTape()): RadarTabReport {
   const snapshot = snapshotTape(tape);
-  const latestAssessment = assessTape(tape, snapshot.asOfUtc);
   const brain = runMehyBrain({ tape, asOfUtc: snapshot.asOfUtc });
+  const latestAssessment = assessTape(tape, snapshot.asOfUtc);
   const replay = replayTape(tape);
   return {
     tab: "Radar",

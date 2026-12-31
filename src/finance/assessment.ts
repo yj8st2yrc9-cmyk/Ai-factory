@@ -3,6 +3,8 @@ import {
   subtractDecimal
 } from "./decimal.js";
 import { runMehyBrain } from "./brain.js";
+import type { MehyFeeds } from "./feeds.js";
+import type { MehyJournalRecord } from "./journal.js";
 import {
   snapshotTape,
   type MarketTape,
@@ -13,22 +15,8 @@ import {
 export const ASSESSMENT_CONTRACT = "mehy.assessment.v1" as const;
 export const MOMENTUM_EXPERIMENT = "signal.momentum.v4" as const;
 
-export const ASSESSMENT_SPECIALISTS = [
-  "SCOUT",
-  "FUNDAMENTAL",
-  "MACRO",
-  "SHILL",
-  "WHALE",
-  "RUG",
-  "RISK",
-  "CHIEF",
-  "SIGNAL",
-  "SNIPER",
-  "EXIT",
-  "JOURNAL"
-] as const;
-
-export type AssessmentSpecialist = (typeof ASSESSMENT_SPECIALISTS)[number];
+export { MEHY_SPECIALISTS as ASSESSMENT_SPECIALISTS, type MehySpecialist as AssessmentSpecialist } from "./specialists.js";
+import { MEHY_SPECIALISTS as ASSESSMENT_SPECIALISTS, type MehySpecialist as AssessmentSpecialist } from "./specialists.js";
 
 export type AssessmentAction =
   | "NO_TRADE"
@@ -111,6 +99,7 @@ export interface MehyAssessment {
   signal: SignalReading;
   risk: RiskReading;
   journalId: string;
+  journal: MehyJournalRecord;
 }
 
 function tradesInWindow(events: readonly TapeEvent[]): TapeTrade[] {
@@ -148,17 +137,19 @@ export function readMomentum(events: readonly TapeEvent[], lookbackTrades: numbe
 export function assessTape(
   tape: MarketTape | null,
   asOfUtc: string,
-  context: AssessmentContext = DEFAULT_ASSESSMENT_CONTEXT
+  context: AssessmentContext = DEFAULT_ASSESSMENT_CONTEXT,
+  feeds?: MehyFeeds
 ): MehyAssessment {
-  return assessmentFromBrain(tape, asOfUtc, context);
+  return assessmentFromBrain(tape, asOfUtc, context, feeds);
 }
 
 function assessmentFromBrain(
   tape: MarketTape | null,
   asOfUtc: string,
-  context: AssessmentContext
+  context: AssessmentContext,
+  feeds?: MehyFeeds
 ): MehyAssessment {
-  const brain = runMehyBrain({ tape, asOfUtc, context });
+  const brain = runMehyBrain({ tape, asOfUtc, context, feeds });
   const snapshot = tape ? snapshotTape(tape, asOfUtc) : null;
   const specialists: SpecialistAssessment[] = ASSESSMENT_SPECIALISTS.map(specialist => {
     const item = brain.opinions.find(opinion => opinion.specialist === specialist);
@@ -191,6 +182,7 @@ function assessmentFromBrain(
     },
     signal: brain.signal,
     risk: { veto: brain.riskVeto, reasons: brain.riskReasons },
-    journalId: brain.journalId
+    journalId: brain.journalId,
+    journal: { ...brain.journalRecord, source: "assessment" }
   };
 }
