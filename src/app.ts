@@ -15,6 +15,7 @@ import type { ChatRequest } from "./types.js";
 import { InMemoryOsintCaseStore, type OsintCaseDraft, type OsintCollectionMethod } from "./osint/cases.js";
 import { OSINT_RESOURCE_CATALOG } from "./osint/catalog.js";
 import { InMemoryMotionJobStore, type MotionArtifact, type MotionEngine, type MotionJobRequest } from "./motion-jobs.js";
+import { readRadarTab } from "./finance/radar-report.js";
 
 export interface AppDependencies {
   apiToken?: string;
@@ -51,6 +52,11 @@ export function createApp(dependencies: AppDependencies = {}) {
   }
 
   app.get("/health", async () => ({ status: "ok", service: "effectory-ai-factory" }));
+
+  app.get("/api/finance/radar", { preHandler: requireApiToken }, async (_request, reply) => {
+    reply.header("cache-control", "no-store");
+    return readRadarTab();
+  });
 
   app.post<{ Body: MotionJobRequest }>("/api/motion/jobs", { preHandler: requireApiToken }, async (request, reply) => {
     try {

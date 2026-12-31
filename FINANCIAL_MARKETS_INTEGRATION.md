@@ -91,6 +91,16 @@ The following is a first-pass technical triage, not a security audit. Re-check e
 - Every decision stores proposals, peer reviews, dissent, chosen action, rejected alternatives and later outcome.
 - The system can choose NO TRADE and explain why.
 
+## Market tape, replay and Radar
+
+The research floor now accepts a recorded tape (`mehy.tape.v1`) with UTC timestamps, trades and multi-level order-book depth. JSON and CSV loaders reject missing timestamps, crossed books and out-of-order events. A deterministic synthetic tape is used for tests.
+
+Specialists assess a tape window through `mehy.assessment.v1` and experiment `signal.momentum.v4`. SIGNAL reads only trades at or before the as-of timestamp. RISK vetoes missing depth, stale quotes, wide spreads and the meme universe. SNIPER still abstains. No assessment creates an order.
+
+`replayTape` walks the tape chronologically, journals every assessment, and reports hit rate, max drawdown and average slippage from walking the book. Simulated paper fills stay inside the harness.
+
+The Radar surface is `readRadarTab()` / `GET /api/finance/radar` / `npm run finance:radar`. Trading 212 remains unavailable. No API key is read.
+
 ## Important limits
 
 Open-source software does not provide free, comprehensive, real-time market data by itself. A public repository's license does not grant rights to every model weight, API, market feed or hosted service it uses. Free model quotas are separate from data-provider quotas. More agents increase coverage and scrutiny only when their inputs are independent and correct; correlated models can repeat the same error.
