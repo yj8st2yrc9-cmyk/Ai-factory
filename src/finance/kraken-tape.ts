@@ -9,6 +9,12 @@ import {
   type TapeTrade,
   type TradeSide
 } from "./market-tape.js";
+import {
+  createKrakenFetchState,
+  fetchKrakenPublicJson,
+  type KrakenFetchOptions,
+  type KrakenFetchState
+} from "./kraken-fetch.js";
 import { RADAR_UNIVERSE, type RadarInstrument } from "./public-radar.js";
 
 export const KRAKEN_TAPE_ADAPTER = {
@@ -54,6 +60,39 @@ export interface RecordKrakenTapeOptions {
   fetchImpl?: typeof fetch;
   now?: () => string;
   sleep?: (ms: number) => Promise<void>;
+  retries?: number;
+  minGapMs?: number;
+}
+
+export interface RecordingGap {
+  instrumentId: string;
+  observedAtUtc: string;
+  kind: "depth" | "trades" | "late_snapshot";
+  reason: string;
+}
+
+export interface RecordedInstrumentTape {
+  instrumentId: string;
+  universe: RadarInstrument["universe"];
+  tape: MarketTape | null;
+  gaps: RecordingGap[];
+}
+
+export interface KrakenWindowRecording {
+  contractVersion: "mehy.tape.window.v1";
+  venue: "kraken";
+  execution: "none";
+  startedAtUtc: string;
+  endedAtUtc: string;
+  snapshotIntervalMs: number;
+  instruments: RecordedInstrumentTape[];
+}
+
+export interface RecordKrakenWindowOptions extends RecordKrakenTapeOptions {
+  instrumentIds?: string[];
+  durationMs?: number;
+  snapshotIntervalMs?: number;
+  maxSnapshots?: number;
 }
 
 function instrumentById(instrumentId: string): RadarInstrument {
@@ -142,6 +181,29 @@ export function tradesFromKraken(
   });
 }
 
+export function krakenTradesLastId(payload: KrakenTradesPayload): string | null {
+  const last = payload.result.last;
+  return typeof last === "string" && last.trim() ? last : null;
+}
+
+function tradeKey(trade: Omit<TapeTrade, "sequence">): string {
+  return `${trade.timestampUtc}|${trade.price}|${trade.size}|${trade.side}`;
+}
+
+export function mergeTradeLists(
+  batches: Array<Array<Omit<TapeTrade, "sequence">>>
+): Array<Omit<TapeTrade, "sequence">> {
+  const seen = new Set<string>();
+  const merged: Array<Omit<TapeTrade, "sequence">> = [];
+  for (const trade of batches.flat()) {
+    const key = tradeKey(trade);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    merged.push(trade);
+  }
+  return merged;
+}
+
 function sortEvents(events: Array<Omit<TapeQuote, "sequence"> | Omit<TapeTrade, "sequence">>): TapeEvent[] {
   return [...events]
     .sort((left, right) => {
@@ -175,14 +237,18 @@ export function buildTapeFromKrakenRecording(
   });
 }
 
-async function readJson<T>(response: Response, label: string): Promise<T> {
-  if (!response.ok) throw new Error(`Kraken ${label} HTTP ${response.status}`);
-  return await response.json() as T;
-}
-
 async function defaultSleep(ms: number): Promise<void> {
   if (ms <= 0) return;
   await new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function fetchOptions(options: RecordKrakenTapeOptions): KrakenFetchOptions {
+  return {
+    fetchImpl: options.fetchImpl,
+    sleep: options.sleep ?? defaultSleep,
+    retries: options.retries,
+    minGapMs: options.minGapMs
+  };
 }
 
 /**
@@ -195,7 +261,6 @@ export async function recordKrakenPublicTape(options: RecordKrakenTapeOptions = 
   const depthCount = options.depthCount ?? 10;
   const snapshots = options.snapshots ?? 3;
   const intervalMs = options.intervalMs ?? 1000;
-  const fetchImpl = options.fetchImpl ?? fetch;
   const now = options.now ?? (() => new Date().toISOString());
   const sleep = options.sleep ?? defaultSleep;
 
@@ -206,22 +271,162 @@ export async function recordKrakenPublicTape(options: RecordKrakenTapeOptions = 
     throw new Error("snapshots must be an integer from 1 to 12");
   }
 
-  const tradesResponse = await fetchImpl(
-    `https://api.kraken.com/0/public/Trades?pair=${instrument.krakenPair}`
+  const state = createKrakenFetchState();
+  const trades = await fetchKrakenPublicJson<KrakenTradesPayload>(
+    `https://api.kraken.com/0/public/Trades?pair=${instrument.krakenPair}`,
+    state,
+    fetchOptions(options)
   );
-  const trades = await readJson<KrakenTradesPayload>(tradesResponse, "trades");
 
   const depths: DepthSnapshot[] = [];
   for (let index = 0; index < snapshots; index += 1) {
-    const depthResponse = await fetchImpl(
-      `https://api.kraken.com/0/public/Depth?pair=${instrument.krakenPair}&count=${depthCount}`
+    const payload = await fetchKrakenPublicJson<KrakenDepthPayload>(
+      `https://api.kraken.com/0/public/Depth?pair=${instrument.krakenPair}&count=${depthCount}`,
+      state,
+      fetchOptions(options)
     );
     depths.push({
       observedAtUtc: now(),
-      payload: await readJson<KrakenDepthPayload>(depthResponse, "depth")
+      payload
     });
     if (index < snapshots - 1) await sleep(intervalMs);
   }
 
   return buildTapeFromKrakenRecording(instrument.instrumentId, trades, depths);
+}
+
+function instrumentsFor(ids?: string[]): RadarInstrument[] {
+  if (!ids || ids.length === 0) return [...RADAR_UNIVERSE];
+  return ids.map(instrumentById);
+}
+
+/**
+ * Records a public window across Radar instruments. Failed depth or trade
+ * calls become gaps instead of invented quotes. No API key is read.
+ */
+export async function recordKrakenPublicWindow(
+  options: RecordKrakenWindowOptions = {}
+): Promise<KrakenWindowRecording> {
+  const instruments = instrumentsFor(options.instrumentIds);
+  const depthCount = options.depthCount ?? 8;
+  const snapshotIntervalMs = options.snapshotIntervalMs ?? 20_000;
+  const durationMs = options.durationMs ?? 22 * 60_000;
+  const maxSnapshots = options.maxSnapshots ?? 90;
+  const now = options.now ?? (() => new Date().toISOString());
+  const sleep = options.sleep ?? defaultSleep;
+  const startedAtUtc = now();
+  const startedMs = Date.parse(startedAtUtc);
+  const state: KrakenFetchState = createKrakenFetchState();
+  const fetchOpts = fetchOptions(options);
+
+  if (!Number.isInteger(depthCount) || depthCount < 1 || depthCount > 50) {
+    throw new Error("depthCount must be an integer from 1 to 50");
+  }
+  if (!Number.isInteger(maxSnapshots) || maxSnapshots < 1 || maxSnapshots > 120) {
+    throw new Error("maxSnapshots must be an integer from 1 to 120");
+  }
+
+  const depths = new Map<string, DepthSnapshot[]>();
+  const tradeBatches = new Map<string, Array<Array<Omit<TapeTrade, "sequence">>>>();
+  const lastIds = new Map<string, string>();
+  const gaps: RecordingGap[] = [];
+  for (const instrument of instruments) {
+    depths.set(instrument.instrumentId, []);
+    tradeBatches.set(instrument.instrumentId, []);
+  }
+
+  let snapshots = 0;
+  while (snapshots < maxSnapshots) {
+    const roundStarted = Date.now();
+    const observedAtUtc = now();
+    for (const instrument of instruments) {
+      try {
+        const payload = await fetchKrakenPublicJson<KrakenDepthPayload>(
+          `https://api.kraken.com/0/public/Depth?pair=${instrument.krakenPair}&count=${depthCount}`,
+          state,
+          fetchOpts
+        );
+        depths.get(instrument.instrumentId)?.push({ observedAtUtc: now(), payload });
+      } catch (error) {
+        gaps.push({
+          instrumentId: instrument.instrumentId,
+          observedAtUtc,
+          kind: "depth",
+          reason: error instanceof Error ? error.message : "depth fetch failed"
+        });
+      }
+
+      try {
+        const since = lastIds.get(instrument.instrumentId);
+        const url = since
+          ? `https://api.kraken.com/0/public/Trades?pair=${instrument.krakenPair}&since=${since}`
+          : `https://api.kraken.com/0/public/Trades?pair=${instrument.krakenPair}`;
+        const payload = await fetchKrakenPublicJson<KrakenTradesPayload>(url, state, fetchOpts);
+        tradeBatches.get(instrument.instrumentId)?.push(tradesFromKraken(payload, instrument));
+        const last = krakenTradesLastId(payload);
+        if (last) lastIds.set(instrument.instrumentId, last);
+      } catch (error) {
+        gaps.push({
+          instrumentId: instrument.instrumentId,
+          observedAtUtc,
+          kind: "trades",
+          reason: error instanceof Error ? error.message : "trades fetch failed"
+        });
+      }
+    }
+
+    snapshots += 1;
+    const elapsed = Date.now() - startedMs;
+    if (elapsed >= durationMs) break;
+    const spent = Date.now() - roundStarted;
+    if (spent > snapshotIntervalMs * 1.5) {
+      gaps.push({
+        instrumentId: "*",
+        observedAtUtc: now(),
+        kind: "late_snapshot",
+        reason: `Snapshot round took ${spent}ms`
+      });
+    }
+    await sleep(Math.max(0, snapshotIntervalMs - spent));
+  }
+
+  const endedAtUtc = now();
+  return {
+    contractVersion: "mehy.tape.window.v1",
+    venue: "kraken",
+    execution: "none",
+    startedAtUtc,
+    endedAtUtc,
+    snapshotIntervalMs,
+    instruments: instruments.map(instrument => {
+      const instrumentGaps = gaps.filter(gap => gap.instrumentId === instrument.instrumentId || gap.instrumentId === "*");
+      const instrumentDepths = depths.get(instrument.instrumentId) ?? [];
+      const trades = mergeTradeLists(tradeBatches.get(instrument.instrumentId) ?? []);
+      if (instrumentDepths.length === 0 || trades.length === 0) {
+        return {
+          instrumentId: instrument.instrumentId,
+          universe: instrument.universe,
+          tape: null,
+          gaps: instrumentGaps
+        };
+      }
+      const tape = validateTape({
+        contractVersion: TAPE_CONTRACT,
+        instrumentId: instrument.instrumentId,
+        venue: "kraken",
+        currency: "USD",
+        source: "recorded",
+        quality: instrumentGaps.length === 0 ? "complete" : "partial",
+        events: sortEvents([...trades, ...instrumentDepths.map(snapshot =>
+          quoteFromKrakenDepth(snapshot.payload, instrument, snapshot.observedAtUtc)
+        )])
+      });
+      return {
+        instrumentId: instrument.instrumentId,
+        universe: instrument.universe,
+        tape,
+        gaps: instrumentGaps
+      };
+    })
+  };
 }
