@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { judgeLead, runPublicBelt, type LeadFacts } from "./belt.js";
+import { judgeLead, leadFactsFromTape, runPublicBelt, type LeadFacts } from "./belt.js";
+import { buildSyntheticTape } from "./synthetic-tape.js";
 
 const complete: LeadFacts = {
   instrumentId: "SYN-COMPLETE",
@@ -26,4 +27,15 @@ test("rejects the public tape and does not order a complete lead", () => {
   const cleared = judgeLead(complete);
   assert.equal(cleared.decision, "CHECKS_CLEARED_NO_ORDER");
   assert.equal(cleared.order, null);
+});
+
+test("a complete synthetic tape supplies timestamp and executable depth to the belt", () => {
+  const facts = leadFactsFromTape(buildSyntheticTape());
+  assert.ok(facts.eventTimestampUtc);
+  assert.ok(facts.executableDepthUsd);
+  assert.equal(facts.quality, "complete");
+  const verdict = judgeLead(facts);
+  assert.equal(verdict.decision, "CHECKS_CLEARED_NO_ORDER");
+  assert.equal(verdict.order, null);
+  assert.equal(verdict.sizeUsd, "0");
 });

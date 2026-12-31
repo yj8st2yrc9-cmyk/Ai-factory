@@ -7,6 +7,7 @@ import {
   asMetaPaperOrder,
   runMehyFloor
 } from "./mehy-floor.js";
+import { buildSyntheticTape } from "./synthetic-tape.js";
 
 test("registers the ten specialists and grants no tool an order", () => {
   assert.equal(TOOL_CANDIDATES.length, MEHY_SPECIALISTS.length);
@@ -53,4 +54,23 @@ test("a request to execute does not clear the veto", () => {
   assert.equal(floor.metaOrder, null);
   assert.match(floor.notes.find(note => note.specialist === "RISK")?.statement ?? "", /EXECUTION_REQUESTED/);
   assert.match(floor.notes.find(note => note.specialist === "CHIEF")?.statement ?? "", /cannot clear/);
+});
+
+test("a timestamped depth tape reaches SIGNAL and RISK without creating an order", () => {
+  const tape = buildSyntheticTape();
+  const floor = runMehyFloor({
+    symbol: tape.instrumentId,
+    tapePresent: true,
+    costBreakdownPresent: true,
+    requestedExecution: false,
+    tape,
+    asOfUtc: tape.events[40].timestampUtc
+  });
+  assert.equal(floor.assessment?.tape.hasTimestamps, true);
+  assert.equal(floor.assessment?.tape.hasDepth, true);
+  assert.equal(floor.assessment?.experimentId, "signal.momentum.v4");
+  assert.equal(floor.metaOrder, null);
+  assert.equal(floor.veto, true);
+  assert.match(floor.notes.find(note => note.specialist === "SCOUT")?.statement ?? "", /timestamps and depth/);
+  assert.match(floor.notes.find(note => note.specialist === "SIGNAL")?.statement ?? "", /signal\.momentum\.v4/);
 });

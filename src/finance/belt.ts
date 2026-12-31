@@ -1,3 +1,5 @@
+import { snapshotTape, type MarketTape } from "./market-tape.js";
+
 export const BELT_RULES_V1 = {
   id: "mehy.belt.v1",
   maxSpread: "0.005",
@@ -118,4 +120,26 @@ export function runBelt(leads: readonly LeadFacts[]) {
 
 export function runPublicBelt() {
   return runBelt(KRAKEN_LEADS);
+}
+
+/** Map a recorded tape onto belt facts. Integrity fields stay unknown unless supplied. */
+export function leadFactsFromTape(
+  tape: MarketTape,
+  universe: LeadFacts["universe"] = "verification"
+): LeadFacts {
+  const snapshot = snapshotTape(tape);
+  return {
+    instrumentId: tape.instrumentId,
+    universe,
+    currency: tape.currency,
+    eventTimestampUtc: snapshot.lastQuote?.timestampUtc ?? snapshot.lastTrade?.timestampUtc ?? null,
+    executableDepthUsd: snapshot.executableDepthUsd,
+    quality: tape.quality === "complete" && snapshot.hasDepth && snapshot.hasTimestamps ? "complete" : "partial",
+    spread: snapshot.spread,
+    lpLocked: universe === "liquid_spot" || universe === "verification" ? true : null,
+    devSupplyShare: universe === "liquid_spot" || universe === "verification" ? "0" : null,
+    topHolderCluster: universe === "liquid_spot" || universe === "verification" ? "not_applicable" : null,
+    socialPosts: universe === "liquid_spot" || universe === "verification" ? 0 : null,
+    sessionMove: null
+  };
 }

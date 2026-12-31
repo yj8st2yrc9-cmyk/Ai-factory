@@ -1,3 +1,5 @@
+import { assessTape, type MehyAssessment } from "./assessment.js";
+import type { MarketTape } from "./market-tape.js";
 import type { MetaPaperOrder } from "./types.js";
 
 export const MEHY_SPECIALISTS = [
@@ -132,6 +134,8 @@ export interface FloorInput {
   tapePresent: boolean;
   costBreakdownPresent: boolean;
   requestedExecution: boolean;
+  tape?: MarketTape | null;
+  asOfUtc?: string;
 }
 
 export interface SpecialistNote {
@@ -149,6 +153,7 @@ export interface MehyFloorResult {
   metaOrder: null;
   notes: SpecialistNote[];
   receipt: typeof FROZEN_NVDA_RECEIPT;
+  assessment: MehyAssessment | null;
 }
 
 export function runMehyFloor(input: FloorInput = {
@@ -157,8 +162,15 @@ export function runMehyFloor(input: FloorInput = {
   costBreakdownPresent: false,
   requestedExecution: false
 }): MehyFloorResult {
+  const tape = input.tape ?? null;
+  const tapePresent = Boolean(tape) || input.tapePresent;
+  const asOfUtc = input.asOfUtc ?? tape?.events.at(-1)?.timestampUtc ?? "2026-12-31T00:00:00.000Z";
+  const assessment = tape ? assessTape(tape, asOfUtc) : null;
+
   const vetoReasons: string[] = [];
-  if (!input.tapePresent) vetoReasons.push("TAPE_ABSENT");
+  if (!tapePresent) vetoReasons.push("TAPE_ABSENT");
+  if (tape && assessment && !assessment.tape.hasTimestamps) vetoReasons.push("TIMESTAMP_ASSENTE");
+  if (tape && assessment && !assessment.tape.hasDepth) vetoReasons.push("PROFONDITA_ASSENTE");
   if (!input.costBreakdownPresent) vetoReasons.push("COSTS_ABSENT");
   if (input.requestedExecution) vetoReasons.push("EXECUTION_REQUESTED");
   vetoReasons.push("NO_LIVE_ORDERS");
@@ -166,15 +178,19 @@ export function runMehyFloor(input: FloorInput = {
   const notes: SpecialistNote[] = [
     {
       specialist: "SCOUT",
-      status: input.tapePresent ? "valid" : "review_required",
-      statement: input.tapePresent
-        ? "A tape was declared. This floor still does not treat one venue as the market."
-        : "NVDA tape is absent. No pool and no quote was invented."
+      status: assessment?.tape.hasTimestamps && assessment.tape.hasDepth ? "valid" : "review_required",
+      statement: assessment?.tape.hasTimestamps && assessment.tape.hasDepth
+        ? `Tape ${assessment.instrumentId} carries timestamps and depth ${assessment.tape.executableDepthUsd} USD. This floor still does not treat one venue as the market.`
+        : tapePresent
+          ? "A tape was declared. This floor still does not treat one venue as the market."
+          : "NVDA tape is absent. No pool and no quote was invented."
     },
     {
       specialist: "SIGNAL",
       status: "review_required",
-      statement: `Receipt only: momentum ${FROZEN_NVDA_RECEIPT.momentumUsd}, passive ${FROZEN_NVDA_RECEIPT.passiveUsd}, cash ${FROZEN_NVDA_RECEIPT.cashUsd}. Not a validation.`
+      statement: assessment?.signal.momentum
+        ? `Receipt only: momentum ${FROZEN_NVDA_RECEIPT.momentumUsd}, passive ${FROZEN_NVDA_RECEIPT.passiveUsd}, cash ${FROZEN_NVDA_RECEIPT.cashUsd}. Tape ${assessment.experimentId} reading ${assessment.signal.momentum}. Not a validation.`
+        : `Receipt only: momentum ${FROZEN_NVDA_RECEIPT.momentumUsd}, passive ${FROZEN_NVDA_RECEIPT.passiveUsd}, cash ${FROZEN_NVDA_RECEIPT.cashUsd}. Not a validation.`
     },
     {
       specialist: "WHALE",
@@ -226,7 +242,8 @@ export function runMehyFloor(input: FloorInput = {
     sniper: "abstain",
     metaOrder: null,
     notes,
-    receipt: FROZEN_NVDA_RECEIPT
+    receipt: FROZEN_NVDA_RECEIPT,
+    assessment
   };
 }
 
