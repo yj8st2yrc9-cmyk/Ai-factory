@@ -1,0 +1,54 @@
+{
+  "fundamental": {
+    "instrumentId": "AAPL",
+    "asOfUtc": "2026-11-01T00:00:00.000Z",
+    "source": "sec.edgar.companyfacts",
+    "sourceUrl": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000320193.json",
+    "observedAtUtc": "2026-11-01T00:00:00.000Z",
+    "retrievedAtUtc": "2026-12-31T18:40:00.000Z",
+    "revenueUsd": "1000000000",
+    "earningsUsd": "200000000",
+    "latestForm": "10-K"
+  },
+  "macro": {
+    "asOfUtc": "2026-12-31T00:00:00.000Z",
+    "source": "treasury+ecb+bls",
+    "sourceUrl": "https://api.fiscaldata.treasury.gov/",
+    "observedAtUtc": "2026-12-31T00:00:00.000Z",
+    "retrievedAtUtc": "2026-12-31T18:40:00.000Z",
+    "policyRate": "2.00",
+    "nextEvent": "CPI 2026-M11",
+    "treasuryBillRate": "4.101",
+    "ecbDepositRate": "2.00",
+    "usdPerEur": "1.0585",
+    "cpiIndex": "336.040"
+  },
+  "social": [
+    {
+      "instrumentId": "SYN-BTC",
+      "asOfUtc": "2026-12-31T12:11:49.000Z",
+      "source": "gdelt.doc.v2",
+      "sourceUrl": "https://api.gdeltproject.org/api/v2/doc/doc",
+      "observedAtUtc": "2026-12-31T12:11:49.000Z",
+      "retrievedAtUtc": "2026-12-31T12:11:49.000Z",
+      "postCount": 7,
+      "campaignSuspected": null,
+      "tone": null
+    }
+  ],
+  "chain": [
+    {
+      "instrumentId": "SYN-BTC",
+      "asOfUtc": "2026-12-31T12:11:49.000Z",
+      "source": "defillama.coins",
+      "sourceUrl": "https://coins.llama.fi/prices/current/coingecko:bitcoin",
+      "observedAtUtc": "2026-12-31T12:11:49.000Z",
+      "retrievedAtUtc": "2026-12-31T12:11:49.000Z",
+      "lpLocked": null,
+      "devSupplyShare": null,
+      "topHolderCluster": null,
+      "tvlUsd": null,
+      "poolCount": null
+    }
+  ]
+}

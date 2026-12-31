@@ -14,6 +14,7 @@ import { verifyEvidenceReferences } from "./evidence.js";
 import { collectAgentPerformanceHistory } from "./performance-history.js";
 import { saveTaskCheckpoint, type TaskCheckpoint } from "./task-continuity.js";
 import type { AgentGateway } from "./agent-gateway.js";
+import { runMehyFinanceRequest, isMehyFinanceRequest } from "./finance/meta-bridge.js";
 
 export async function runOne(id: AgentId, prompt: string, phase: NonNullable<AgentResult["phase"]>, agentOverride?: Agent, timeoutMs = config.timeoutMs): Promise<AgentResult> {
   const agent = agentOverride ?? getAgent(id);
@@ -454,9 +455,12 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
   });
 
 
+  const mehy = isMehyFinanceRequest(message) ? runMehyFinanceRequest(message) : null;
+
   return {
     taskId: canonicalBrief.taskId,
-    answer: finalAnswer,
+    answer: mehy ? `${finalAnswer}\n\n## Mehy paper brain\n${mehy.summary}` : finalAnswer,
+    mehy,
     requiredCapabilities: selection.requiredCapabilities,
     performanceHistory: {
       source: performanceHistory.source,

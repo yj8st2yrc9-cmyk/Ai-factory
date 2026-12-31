@@ -37,6 +37,35 @@ test("health route remains public", async () => {
   } finally { await app.close(); }
 });
 
+test("Radar API is authenticated and returns paper-only tape metrics", async () => {
+  const app = createApp({ apiToken: "test-token", logger: false });
+  try {
+    const denied = await app.inject({ method: "GET", url: "/api/finance/radar" });
+    assert.equal(denied.statusCode, 401);
+    const response = await app.inject({ method: "GET", url: "/api/finance/radar", headers: auth });
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.headers["cache-control"], "no-store");
+    const body = response.json();
+    assert.equal(body.tab, "Radar");
+    assert.equal(body.execution, "none");
+    assert.equal(body.latestAssessment.contractVersion, "mehy.assessment.v1");
+    assert.equal(body.replay.metrics.hitRate !== undefined, true);
+    assert.deepEqual(body.orders, []);
+  } finally { await app.close(); }
+});
+
+test("Radar page is public, Italian and read-only", async () => {
+  const app = createApp({ apiToken: "test-token", logger: false });
+  try {
+    const page = await app.inject({ method: "GET", url: "/radar" });
+    assert.equal(page.statusCode, 200);
+    assert.match(page.headers["content-type"] ?? "", /text\/html/);
+    assert.match(page.body, /Solo simulazione - nessun ordine reale/);
+    assert.match(page.body, /Feed sintetici/);
+    assert.doesNotMatch(page.body, /<button/i);
+  } finally { await app.close(); }
+});
+
 test("protected routes fail closed when token is not configured", async () => {
   const app = createApp({ apiToken: "", logger: false });
   try {

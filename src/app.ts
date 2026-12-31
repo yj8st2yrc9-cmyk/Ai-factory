@@ -15,6 +15,10 @@ import type { ChatRequest } from "./types.js";
 import { InMemoryOsintCaseStore, type OsintCaseDraft, type OsintCollectionMethod } from "./osint/cases.js";
 import { OSINT_RESOURCE_CATALOG } from "./osint/catalog.js";
 import { InMemoryMotionJobStore, type MotionArtifact, type MotionEngine, type MotionJobRequest } from "./motion-jobs.js";
+import { readRadarTab } from "./finance/radar-report.js";
+import { loadLiveMehyFeeds } from "./finance/live-feeds.js";
+import { mapRadarScreen, renderRadarHtml } from "./finance/radar-view.js";
+import type { MehyFeeds } from "./finance/feeds.js";
 
 export interface AppDependencies {
   apiToken?: string;
@@ -26,6 +30,8 @@ export interface AppDependencies {
   osintCaseStore?: InMemoryOsintCaseStore;
   workerScheduler?: WorkerScheduler;
   agentGateway?: AgentGateway;
+  liveFeeds?: boolean;
+  loadFeeds?: () => Promise<MehyFeeds>;
 }
 
 /** Build an injectable Fastify app without binding a network port. */
@@ -51,6 +57,37 @@ export function createApp(dependencies: AppDependencies = {}) {
   }
 
   app.get("/health", async () => ({ status: "ok", service: "effectory-ai-factory" }));
+
+  const liveFeedsEnabled = dependencies.liveFeeds ?? process.env.MEHY_LIVE_FEEDS === "true";
+  let cachedLiveFeeds: MehyFeeds | null = null;
+
+  function requestedInstrument(query: unknown, fallback?: string): string | undefined {
+    if (!query || typeof query !== "object" || !("strumento" in query)) return fallback;
+    const value = (query as { strumento?: unknown }).strumento;
+    return typeof value === "string" && value.length > 0 && value.length < 24 ? value : fallback;
+  }
+
+  async function radarReport(instrumentId?: string) {
+    if (!liveFeedsEnabled) return readRadarTab(undefined, undefined, "synthetic", instrumentId);
+    cachedLiveFeeds ??= await (dependencies.loadFeeds ?? loadLiveMehyFeeds)();
+    return readRadarTab(undefined, cachedLiveFeeds, "live", instrumentId);
+  }
+
+  app.get("/api/finance/radar", { preHandler: requireApiToken }, async (request, reply) => {
+    reply.header("cache-control", "no-store");
+    return radarReport(requestedInstrument(request.query));
+  });
+
+  app.get("/radar/data", async (request, reply) => {
+    reply.header("cache-control", "no-store");
+    return radarReport(requestedInstrument(request.query, "BTC-USD"));
+  });
+
+  app.get("/radar", async (request, reply) => {
+    reply.header("cache-control", "no-store");
+    reply.type("text/html; charset=utf-8");
+    return renderRadarHtml(mapRadarScreen(await radarReport(requestedInstrument(request.query, "BTC-USD"))));
+  });
 
   app.post<{ Body: MotionJobRequest }>("/api/motion/jobs", { preHandler: requireApiToken }, async (request, reply) => {
     try {
