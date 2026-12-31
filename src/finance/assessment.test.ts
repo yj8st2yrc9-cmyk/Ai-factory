@@ -64,4 +64,21 @@ test("rising synthetic tape can become a paper long candidate without an order",
   assert.equal(assessment.action, "PAPER_LONG_CANDIDATE");
   assert.ok(assessment.signal.momentum);
   assert.equal(assessment.order, null);
+  assert.equal(assessment.sizeUsd, "0");
+  assert.ok(Number(assessment.paperSizeUsd) > 0);
+});
+
+test("RISK caps paper size from executable depth and still emits no order", () => {
+  const tape = buildSyntheticTape();
+  const asOf = tape.events[40].timestampUtc;
+  const assessment = assessTape(tape, asOf, {
+    ...DEFAULT_ASSESSMENT_CONTEXT,
+    paperNotionalUsd: "100000.00",
+    maxDepthShare: "0.01",
+    minPaperNotionalUsd: "5.00"
+  });
+  assert.equal(assessment.order, null);
+  assert.equal(assessment.sizeUsd, "0");
+  assert.equal(assessment.risk.reasons.includes("SIZE_RIDOTTA_DA_PROFONDITA"), true);
+  assert.ok(Number(assessment.paperSizeUsd) < 100000);
 });

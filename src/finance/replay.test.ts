@@ -40,6 +40,7 @@ test("replay reports hit rate, drawdown and depth slippage on the synthetic tape
   const fills = result.journal.filter(entry => entry.paperFill);
   assert.equal(fills.every(entry => entry.paperFill?.complete === true), true);
   assert.equal(fills.every(entry => entry.paperFill?.vwap && entry.paperFill.mid), true);
+  assert.equal(fills.every(entry => /slippage/.test(entry.note) && /No live order/.test(entry.note)), true);
 });
 
 test("meme universe replay stays flat", () => {
@@ -55,7 +56,9 @@ test("meme universe replay stays flat", () => {
       momentumEntry: "0.008",
       momentumExit: "-0.004",
       maxQuoteAgeMs: 60_000,
-      inPaperPosition: false
+      inPaperPosition: false,
+      maxDepthShare: "0.05",
+      minPaperNotionalUsd: "5.00"
     }
   });
   assert.equal(result.metrics.paperEntries, 0);

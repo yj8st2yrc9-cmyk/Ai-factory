@@ -150,10 +150,14 @@ export function replayTape(tape: MarketTape, config: ReplayConfig = DEFAULT_REPL
     assessments.push(assessment);
 
     let paperFill: PaperSimFill | null = null;
-    let note = "No paper fill. Assessment retained.";
+    let note = `${tape.instrumentId} ${assessment.action} at ${quote.timestampUtc}. Momentum ${assessment.signal.momentum ?? "unavailable"}. RISK ${assessment.risk.reasons.join(", ")}. No paper fill.`;
+
+    const paperNotional = compareDecimal(assessment.paperSizeUsd, "0") > 0
+      ? assessment.paperSizeUsd
+      : config.context.paperNotionalUsd;
 
     if (!inPaperPosition && assessment.action === "PAPER_LONG_CANDIDATE") {
-      paperFill = simulateFill(tape, quote.timestampUtc, "buy", config.context.paperNotionalUsd, config.feeBps);
+      paperFill = simulateFill(tape, quote.timestampUtc, "buy", paperNotional, config.feeBps);
       if (paperFill) {
         const totalCost = addDecimal(paperFill.filledNotionalUsd, paperFill.feeUsd, 8);
         if (compareDecimal(totalCost, cash) <= 0) {
@@ -162,7 +166,7 @@ export function replayTape(tape: MarketTape, config: ReplayConfig = DEFAULT_REPL
           entryCost = totalCost;
           paperEntries += 1;
           slippages.push(paperFill.slippage);
-          note = `Paper buy walked ${paperFill.filledSize} at VWAP ${paperFill.vwap}. No live order.`;
+          note = `${tape.instrumentId} paper buy ${paperFill.filledSize} at VWAP ${paperFill.vwap}, slippage ${paperFill.slippage}, fee ${paperFill.feeUsd}. Size from depth ${paperNotional} USD. No live order.`;
         } else {
           paperFill = null;
           note = "Paper cash was insufficient. No fill.";
@@ -180,7 +184,7 @@ export function replayTape(tape: MarketTape, config: ReplayConfig = DEFAULT_REPL
         entryCost = "0";
         paperExits += 1;
         slippages.push(paperFill.slippage);
-        note = `Paper sell walked the bid book at VWAP ${paperFill.vwap}. No live order.`;
+        note = `${tape.instrumentId} paper sell ${paperFill.filledSize} at VWAP ${paperFill.vwap}, slippage ${paperFill.slippage}, fee ${paperFill.feeUsd}. Cash ${cash}. No live order.`;
       }
     }
 

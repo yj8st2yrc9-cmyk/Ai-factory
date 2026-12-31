@@ -1,6 +1,7 @@
 import {
   compareDecimal,
   divideDecimal,
+  multiplyDecimal,
   subtractDecimal
 } from "./decimal.js";
 import {
@@ -53,6 +54,8 @@ export interface AssessmentContext {
   momentumExit: string;
   maxQuoteAgeMs: number;
   inPaperPosition: boolean;
+  maxDepthShare: string;
+  minPaperNotionalUsd: string;
 }
 
 export const DEFAULT_ASSESSMENT_CONTEXT: AssessmentContext = {
@@ -64,7 +67,9 @@ export const DEFAULT_ASSESSMENT_CONTEXT: AssessmentContext = {
   momentumEntry: "0.008",
   momentumExit: "-0.004",
   maxQuoteAgeMs: 60_000,
-  inPaperPosition: false
+  inPaperPosition: false,
+  maxDepthShare: "0.05",
+  minPaperNotionalUsd: "5.00"
 };
 
 export interface SpecialistAssessment {
@@ -99,6 +104,7 @@ export interface MehyAssessment {
   action: AssessmentAction;
   order: null;
   sizeUsd: "0";
+  paperSizeUsd: string;
   specialists: SpecialistAssessment[];
   tape: {
     present: boolean;
@@ -155,6 +161,7 @@ export function assessTape(
   asOfUtc: string,
   context: AssessmentContext = DEFAULT_ASSESSMENT_CONTEXT
 ): MehyAssessment {
+  const resolved: AssessmentContext = { ...DEFAULT_ASSESSMENT_CONTEXT, ...context };
   const reasons: string[] = [];
   if (!tape) reasons.push("TAPE_ABSENT");
 
@@ -163,8 +170,9 @@ export function assessTape(
   const quote = window ? lastQuote(window.events) : null;
   const trade = window ? lastTrade(window.events) : null;
   const signal = window
-    ? readMomentum(window.events, context.momentumLookbackTrades)
-    : readMomentum([], context.momentumLookbackTrades);
+    ? readMomentum(window.events, resolved.momentumLookbackTrades)
+    : readMomentum([], resolved.momentumLookbackTrades);
+  let paperSizeUsd = "0";
 
   if (tape && window && window.events.length === 0) reasons.push("FINESTRA_VUOTA");
   if (snapshot && !snapshot.hasTimestamps) reasons.push("TIMESTAMP_ASSENTE");
@@ -174,30 +182,37 @@ export function assessTape(
 
   if (quote) {
     const spread = quoteSpread(quote);
-    if (compareDecimal(spread, context.maxSpread) > 0) reasons.push("SPREAD_OLTRE_SOGLIA");
+    if (compareDecimal(spread, resolved.maxSpread) > 0) reasons.push("SPREAD_OLTRE_SOGLIA");
     const age = quoteAgeMs(asOfUtc, quote.timestampUtc);
-    if (age !== null && age > context.maxQuoteAgeMs) reasons.push("QUOTE_STALE");
-    const buyFill = walkBook(quote, "buy", context.paperNotionalUsd);
-    const sellFill = walkBook(quote, "sell", context.paperNotionalUsd);
+    if (age !== null && age > resolved.maxQuoteAgeMs) reasons.push("QUOTE_STALE");
+    if (snapshot?.executableDepthUsd) {
+      const depthCap = multiplyDecimal(snapshot.executableDepthUsd, resolved.maxDepthShare, 8);
+      paperSizeUsd = compareDecimal(resolved.paperNotionalUsd, depthCap) <= 0 ? resolved.paperNotionalUsd : depthCap;
+      if (compareDecimal(paperSizeUsd, resolved.minPaperNotionalUsd) < 0) reasons.push("SIZE_SOTTO_MINIMO");
+      if (compareDecimal(resolved.paperNotionalUsd, depthCap) > 0) reasons.push("SIZE_RIDOTTA_DA_PROFONDITA");
+    }
+    const sizedNotional = compareDecimal(paperSizeUsd, "0") > 0 ? paperSizeUsd : resolved.paperNotionalUsd;
+    const buyFill = walkBook(quote, "buy", sizedNotional);
+    const sellFill = walkBook(quote, "sell", sizedNotional);
     if (!buyFill.complete || !sellFill.complete) reasons.push("PROFONDITA_INSUFFICIENTE");
-    if (snapshot?.executableDepthUsd && compareDecimal(snapshot.executableDepthUsd, context.minExecutableDepthUsd) < 0) {
+    if (snapshot?.executableDepthUsd && compareDecimal(snapshot.executableDepthUsd, resolved.minExecutableDepthUsd) < 0) {
       reasons.push("PROFONDITA_SOTTO_MINIMO");
     }
   }
 
-  if (context.universe === "meme_high_risk") reasons.push("MEME_NON_OPERABILE");
+  if (resolved.universe === "meme_high_risk") reasons.push("MEME_NON_OPERABILE");
   if (signal.momentum === null) reasons.push("MOMENTUM_INCOMPLETO");
 
   reasons.push("NO_LIVE_ORDERS");
-  const marketReasons = reasons.filter(reason => reason !== "NO_LIVE_ORDERS");
+  const marketReasons = reasons.filter(reason => reason !== "NO_LIVE_ORDERS" && reason !== "SIZE_RIDOTTA_DA_PROFONDITA");
   const veto = marketReasons.length > 0;
 
   let action: AssessmentAction = "NO_TRADE";
-  if (!veto && context.inPaperPosition && signal.momentum && compareDecimal(signal.momentum, context.momentumExit) <= 0) {
+  if (!veto && resolved.inPaperPosition && signal.momentum && compareDecimal(signal.momentum, resolved.momentumExit) <= 0) {
     action = "PAPER_EXIT_CANDIDATE";
-  } else if (!veto && context.inPaperPosition) {
+  } else if (!veto && resolved.inPaperPosition) {
     action = "HOLD";
-  } else if (!veto && signal.momentum && compareDecimal(signal.momentum, context.momentumEntry) >= 0) {
+  } else if (!veto && signal.momentum && compareDecimal(signal.momentum, resolved.momentumEntry) >= 0) {
     action = "PAPER_LONG_CANDIDATE";
   } else if (!veto) {
     action = "HOLD";
@@ -235,15 +250,15 @@ export function assessTape(
     },
     {
       specialist: "RUG",
-      status: context.universe === "meme_high_risk" ? "review_required" : "unavailable",
-      statement: context.universe === "meme_high_risk"
+      status: resolved.universe === "meme_high_risk" ? "review_required" : "unavailable",
+      statement: resolved.universe === "meme_high_risk"
         ? "Meme universe stays blocked: LP lock, developer share and holder cluster are unknown."
         : "Digital-asset rug checks stay idle on this liquid tape."
     },
     {
       specialist: "RISK",
       status: "valid",
-      statement: `Veto ${veto ? "active" : "clear for paper candidate only"}: ${reasons.join(", ")}. Thresholds are not relaxed.`
+      statement: `Veto ${veto ? "active" : "clear for paper candidate only"}: ${reasons.join(", ")}. Paper size ${paperSizeUsd} USD from depth share ${resolved.maxDepthShare}. Thresholds are not relaxed.`
     },
     {
       specialist: "CHIEF",
@@ -254,7 +269,7 @@ export function assessTape(
       specialist: "SIGNAL",
       status: signal.momentum === null ? "review_required" : "valid",
       statement: signal.momentum === null
-        ? `${MOMENTUM_EXPERIMENT} needs ${context.momentumLookbackTrades} timestamped trades.`
+        ? `${MOMENTUM_EXPERIMENT} needs ${resolved.momentumLookbackTrades} timestamped trades.`
         : `${MOMENTUM_EXPERIMENT} momentum ${signal.momentum} from ${signal.firstTradeUtc} to ${signal.lastTradeUtc}.`
     },
     {
@@ -265,14 +280,14 @@ export function assessTape(
     {
       specialist: "EXIT",
       status: "valid",
-      statement: context.inPaperPosition
+      statement: resolved.inPaperPosition
         ? `Paper position open. Exit candidate uses momentum ${signal.momentum ?? "unavailable"} and does not send a close order.`
         : "No paper position. Realized and unrealized stay separate."
     },
     {
       specialist: "JOURNAL",
       status: "valid",
-      statement: `Assessment ${action} recorded with execution none.`
+      statement: `Assessment ${action} on ${tape?.instrumentId ?? "none"} at ${asOfUtc}: momentum ${signal.momentum ?? "unavailable"}, depth ${snapshot?.executableDepthUsd ?? "unavailable"}, paper size ${paperSizeUsd}, reasons ${reasons.join(", ")}. Execution none.`
     }
   ];
 
@@ -289,6 +304,7 @@ export function assessTape(
     action,
     order: null,
     sizeUsd: "0",
+    paperSizeUsd: veto ? "0" : paperSizeUsd,
     specialists,
     tape: {
       present: Boolean(tape),
