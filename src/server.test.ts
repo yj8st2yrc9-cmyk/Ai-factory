@@ -54,6 +54,18 @@ test("Radar API is authenticated and returns paper-only tape metrics", async () 
   } finally { await app.close(); }
 });
 
+test("Radar page is public, Italian and read-only", async () => {
+  const app = createApp({ apiToken: "test-token", logger: false });
+  try {
+    const page = await app.inject({ method: "GET", url: "/radar" });
+    assert.equal(page.statusCode, 200);
+    assert.match(page.headers["content-type"] ?? "", /text\/html/);
+    assert.match(page.body, /Solo simulazione - nessun ordine reale/);
+    assert.match(page.body, /Feed sintetici/);
+    assert.doesNotMatch(page.body, /<button/i);
+  } finally { await app.close(); }
+});
+
 test("protected routes fail closed when token is not configured", async () => {
   const app = createApp({ apiToken: "", logger: false });
   try {

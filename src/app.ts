@@ -16,6 +16,9 @@ import { InMemoryOsintCaseStore, type OsintCaseDraft, type OsintCollectionMethod
 import { OSINT_RESOURCE_CATALOG } from "./osint/catalog.js";
 import { InMemoryMotionJobStore, type MotionArtifact, type MotionEngine, type MotionJobRequest } from "./motion-jobs.js";
 import { readRadarTab } from "./finance/radar-report.js";
+import { loadLiveMehyFeeds } from "./finance/live-feeds.js";
+import { mapRadarScreen, renderRadarHtml } from "./finance/radar-view.js";
+import type { MehyFeeds } from "./finance/feeds.js";
 
 export interface AppDependencies {
   apiToken?: string;
@@ -27,6 +30,8 @@ export interface AppDependencies {
   osintCaseStore?: InMemoryOsintCaseStore;
   workerScheduler?: WorkerScheduler;
   agentGateway?: AgentGateway;
+  liveFeeds?: boolean;
+  loadFeeds?: () => Promise<MehyFeeds>;
 }
 
 /** Build an injectable Fastify app without binding a network port. */
@@ -53,9 +58,29 @@ export function createApp(dependencies: AppDependencies = {}) {
 
   app.get("/health", async () => ({ status: "ok", service: "effectory-ai-factory" }));
 
+  const liveFeedsEnabled = dependencies.liveFeeds ?? process.env.MEHY_LIVE_FEEDS === "true";
+  let cachedLiveFeeds: MehyFeeds | null = null;
+
+  async function radarReport() {
+    if (!liveFeedsEnabled) return readRadarTab();
+    cachedLiveFeeds ??= await (dependencies.loadFeeds ?? loadLiveMehyFeeds)();
+    return readRadarTab(undefined, cachedLiveFeeds, "live");
+  }
+
   app.get("/api/finance/radar", { preHandler: requireApiToken }, async (_request, reply) => {
     reply.header("cache-control", "no-store");
-    return readRadarTab();
+    return radarReport();
+  });
+
+  app.get("/radar/data", async (_request, reply) => {
+    reply.header("cache-control", "no-store");
+    return radarReport();
+  });
+
+  app.get("/radar", async (_request, reply) => {
+    reply.header("cache-control", "no-store");
+    reply.type("text/html; charset=utf-8");
+    return renderRadarHtml(mapRadarScreen(await radarReport()));
   });
 
   app.post<{ Body: MotionJobRequest }>("/api/motion/jobs", { preHandler: requireApiToken }, async (request, reply) => {

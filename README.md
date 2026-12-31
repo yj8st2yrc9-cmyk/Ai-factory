@@ -30,7 +30,8 @@ npm run dev
 
 The server exposes:
 - `GET /health`
-- `GET /api/finance/radar` requires `Authorization: Bearer <EFFECTORY_API_TOKEN>` and returns the paper-only Radar payload: tape snapshot, `mehy.assessment.v1` and replay metrics.
+- `GET /radar` is the read-only Italian Radar screen. `GET /radar/data` returns the same paper payload. `GET /api/finance/radar` requires `Authorization: Bearer <EFFECTORY_API_TOKEN>`.
+- Start live public feeds with `MEHY_LIVE_FEEDS=true npm run dev`. Without that flag the screen uses synthetic feeds.
 - `GET /api/agents`
 - `GET /api/brains`
 - `GET /api/registry`

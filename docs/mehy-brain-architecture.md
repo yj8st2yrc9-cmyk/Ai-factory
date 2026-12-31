@@ -73,7 +73,7 @@ Un solo elenco di 12 moduli, condiviso da floor, assessment e brain:
 | `mehy.replay.v1` | Replay paper |
 | `mehy.floor.v1` | Piano di ricerca, nessun ordine live |
 | `mehy.belt.v1` | Vista lead che chiama RISK |
-| `mehy.radar.v1` | Payload Radar |
+| `mehy.radar.v1` | Payload Radar, mostrato anche da `GET /radar` |
 
 ## Collegamenti interni
 
@@ -98,5 +98,5 @@ Ogni valore porta fonte, URL, timestamp osservato e timestamp di lettura. Un val
 - LP lock, quota developer e concentrazione holder: nessuna fonte pubblica senza chiave è stata trovata. Restano `null`.
 - GDELT non è raggiungibile da questo ambiente.
 - Trading 212 e Alpaca: servono chiavi; Trading 212 può inviare ordini. Restano spenti.
-- Nessuna UI Radar in questo repository.
+- La UI Radar è `GET /radar` dopo `npm run dev`. Mostra snapshot, decisione, 12 specialisti, feed, JOURNAL e replay. Resta in sola lettura. `MEHY_LIVE_FEEDS=true` accende l'indicatore dei feed live.
 - Nessun ordine reale, nessuna chiave, nessun wallet.
