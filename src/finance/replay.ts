@@ -12,6 +12,7 @@ import {
   type MehyAssessment
 } from "./assessment.js";
 import { createJournalRecord, type MehyJournalRecord } from "./journal.js";
+import type { MehyFeeds } from "./feeds.js";
 import {
   lastQuote,
   quoteMid,
@@ -128,7 +129,7 @@ function simulateFill(
  * Chronological paper replay. Assessments see only events at or before asOfUtc.
  * Simulated fills walk the recorded book. No broker, wallet or live order exists.
  */
-export function replayTape(tape: MarketTape, config: ReplayConfig = DEFAULT_REPLAY_CONFIG): ReplayResult {
+export function replayTape(tape: MarketTape, config: ReplayConfig = DEFAULT_REPLAY_CONFIG, feeds?: MehyFeeds): ReplayResult {
   const quotes = tape.events.filter(event => event.kind === "quote");
   const assessments: MehyAssessment[] = [];
   const journal: JournalEntry[] = [];
@@ -148,7 +149,7 @@ export function replayTape(tape: MarketTape, config: ReplayConfig = DEFAULT_REPL
     const assessment = assessTape(tape, quote.timestampUtc, {
       ...config.context,
       inPaperPosition
-    });
+    }, feeds);
     assessments.push(assessment);
 
     let paperFill: PaperSimFill | null = null;

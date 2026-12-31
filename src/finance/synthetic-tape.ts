@@ -22,27 +22,33 @@ function mulberry32(seed: number): () => number {
 }
 
 function priceText(value: number): string {
-  return value.toFixed(2);
+  if (value >= 1) return value.toFixed(2);
+  if (value >= 0.01) return value.toFixed(4);
+  if (value >= 0.0001) return value.toFixed(8);
+  return value.toFixed(12);
 }
 
-function sizeText(value: number): string {
-  return value.toFixed(4);
+function sizeText(value: number, decimals = 4): string {
+  const text = value.toFixed(decimals);
+  return Number(text) > 0 ? text : value.toPrecision(6);
 }
 
 function shiftIso(startUtc: string, seconds: number): string {
   return new Date(Date.parse(startUtc) + seconds * 1000).toISOString();
 }
 
-function bookAround(mid: number, random: () => number): { bid: string; ask: string; bids: BookLevel[]; asks: BookLevel[] } {
-  const halfSpread = 0.04 + random() * 0.03;
+function bookAround(mid: number, random: () => number, scale: number): { bid: string; ask: string; bids: BookLevel[]; asks: BookLevel[] } {
+  const halfSpread = (0.04 + random() * 0.03) * scale;
+  const step = 0.08 * scale;
   const bid = mid - halfSpread;
   const ask = mid + halfSpread;
   const bids: BookLevel[] = [];
   const asks: BookLevel[] = [];
   for (let level = 0; level < 5; level += 1) {
-    const size = 0.35 + random() * 0.8 + level * 0.15;
-    bids.push({ price: priceText(bid - level * 0.08), size: sizeText(size) });
-    asks.push({ price: priceText(ask + level * 0.08), size: sizeText(size * 0.95) });
+    const size = (0.35 + random() * 0.8 + level * 0.15) / scale;
+    const decimals = scale === 1 ? 4 : 8;
+    bids.push({ price: priceText(bid - level * step), size: sizeText(size, decimals) });
+    asks.push({ price: priceText(ask + level * step), size: sizeText(size * 0.95, decimals) });
   }
   return { bid: priceText(bid), ask: priceText(ask), bids, asks };
 }
@@ -52,20 +58,21 @@ function bookAround(mid: number, random: () => number): { bid: string; ask: stri
  * The path rises, then mean-reverts, so a momentum replay can enter and exit
  * without using future events.
  */
-export function buildSyntheticTape(seed = 20261231): MarketTape {
+export function buildSyntheticTape(seed = 20261231, instrumentId = SYNTHETIC_TAPE_ID, startMid = 100): MarketTape {
   const random = mulberry32(seed);
   const events: TapeEvent[] = [];
-  let mid = 100;
+  const scale = startMid / 100;
+  let mid = startMid;
   let sequence = 1;
 
   for (let step = 0; step < 48; step += 1) {
-    const drift = step < 24 ? 0.18 : -0.16;
-    mid = Math.max(90, mid + drift + (random() - 0.5) * 0.08);
+    const drift = (step < 24 ? 0.18 : -0.16) * scale;
+    mid = Math.max(startMid * 0.9, mid + drift + (random() - 0.5) * 0.08 * scale);
     const quoteTime = shiftIso(SYNTHETIC_START_UTC, step * 15);
-    const book = bookAround(mid, random);
+    const book = bookAround(mid, random, scale);
     events.push({
       kind: "quote",
-      instrumentId: SYNTHETIC_TAPE_ID,
+      instrumentId,
       venue: SYNTHETIC_VENUE,
       timestampUtc: quoteTime,
       sequence,
@@ -79,12 +86,12 @@ export function buildSyntheticTape(seed = 20261231): MarketTape {
     const tradePrice = step % 2 === 0 ? book.ask : book.bid;
     events.push({
       kind: "trade",
-      instrumentId: SYNTHETIC_TAPE_ID,
+      instrumentId,
       venue: SYNTHETIC_VENUE,
       timestampUtc: shiftIso(SYNTHETIC_START_UTC, step * 15 + 4),
       sequence,
       price: tradePrice,
-      size: sizeText(0.02 + random() * 0.05),
+      size: sizeText((0.02 + random() * 0.05) / scale, scale === 1 ? 4 : 8),
       side: step % 2 === 0 ? "buy" : "sell"
     });
     sequence += 1;
@@ -92,13 +99,31 @@ export function buildSyntheticTape(seed = 20261231): MarketTape {
 
   return validateTape({
     contractVersion: TAPE_CONTRACT,
-    instrumentId: SYNTHETIC_TAPE_ID,
+    instrumentId,
     venue: SYNTHETIC_VENUE,
     currency: "USD",
     source: "synthetic",
     quality: "complete",
     events
   });
+}
+
+const RADAR_SYNTHETIC_MARKETS: Record<string, { seed: number; mid: number }> = {
+  "BTC-USD": { seed: 20261231, mid: 97240 },
+  "ETH-USD": { seed: 20261232, mid: 3418 },
+  "SOL-USD": { seed: 20261233, mid: 188.4 },
+  "DOGE-USD": { seed: 20261234, mid: 0.1642 },
+  "PEPE-USD": { seed: 20261235, mid: 0.0000124 },
+  "BONK-USD": { seed: 20261236, mid: 0.0000218 },
+  "WIF-USD": { seed: 20261237, mid: 1.84 }
+};
+
+export const RADAR_SCREEN_INSTRUMENTS = ["BTC-USD", "ETH-USD", "SOL-USD", "DOGE-USD", "PEPE-USD", "BONK-USD", "WIF-USD"] as const;
+
+export function buildRadarSyntheticTape(instrumentId: string): MarketTape {
+  const market = RADAR_SYNTHETIC_MARKETS[instrumentId];
+  if (!market) return buildSyntheticTape();
+  return buildSyntheticTape(market.seed, instrumentId, market.mid);
 }
 
 export function syntheticTapeJson(seed = 20261231): string {

@@ -98,5 +98,5 @@ Ogni valore porta fonte, URL, timestamp osservato e timestamp di lettura. Un val
 - LP lock, quota developer e concentrazione holder: nessuna fonte pubblica senza chiave è stata trovata. Restano `null`.
 - GDELT non è raggiungibile da questo ambiente.
 - Trading 212 e Alpaca: servono chiavi; Trading 212 può inviare ordini. Restano spenti.
-- La UI Radar è `GET /radar` dopo `npm run dev`. Mostra snapshot, decisione, 12 specialisti, feed, JOURNAL e replay. Resta in sola lettura. `MEHY_LIVE_FEEDS=true` accende l'indicatore dei feed live.
+- La UI Radar è `GET /radar` dopo `npm run dev`. Le schede strumento aprono BTC, ETH, SOL e gli altri del Radar su nastri sintetici paper. Resta in sola lettura. `MEHY_LIVE_FEEDS=true` accende l'indicatore dei feed live.
 - Nessun ordine reale, nessuna chiave, nessun wallet.

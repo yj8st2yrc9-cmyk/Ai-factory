@@ -61,26 +61,32 @@ export function createApp(dependencies: AppDependencies = {}) {
   const liveFeedsEnabled = dependencies.liveFeeds ?? process.env.MEHY_LIVE_FEEDS === "true";
   let cachedLiveFeeds: MehyFeeds | null = null;
 
-  async function radarReport() {
-    if (!liveFeedsEnabled) return readRadarTab();
-    cachedLiveFeeds ??= await (dependencies.loadFeeds ?? loadLiveMehyFeeds)();
-    return readRadarTab(undefined, cachedLiveFeeds, "live");
+  function requestedInstrument(query: unknown, fallback?: string): string | undefined {
+    if (!query || typeof query !== "object" || !("strumento" in query)) return fallback;
+    const value = (query as { strumento?: unknown }).strumento;
+    return typeof value === "string" && value.length > 0 && value.length < 24 ? value : fallback;
   }
 
-  app.get("/api/finance/radar", { preHandler: requireApiToken }, async (_request, reply) => {
+  async function radarReport(instrumentId?: string) {
+    if (!liveFeedsEnabled) return readRadarTab(undefined, undefined, "synthetic", instrumentId);
+    cachedLiveFeeds ??= await (dependencies.loadFeeds ?? loadLiveMehyFeeds)();
+    return readRadarTab(undefined, cachedLiveFeeds, "live", instrumentId);
+  }
+
+  app.get("/api/finance/radar", { preHandler: requireApiToken }, async (request, reply) => {
     reply.header("cache-control", "no-store");
-    return radarReport();
+    return radarReport(requestedInstrument(request.query));
   });
 
-  app.get("/radar/data", async (_request, reply) => {
+  app.get("/radar/data", async (request, reply) => {
     reply.header("cache-control", "no-store");
-    return radarReport();
+    return radarReport(requestedInstrument(request.query, "BTC-USD"));
   });
 
-  app.get("/radar", async (_request, reply) => {
+  app.get("/radar", async (request, reply) => {
     reply.header("cache-control", "no-store");
     reply.type("text/html; charset=utf-8");
-    return renderRadarHtml(mapRadarScreen(await radarReport()));
+    return renderRadarHtml(mapRadarScreen(await radarReport(requestedInstrument(request.query, "BTC-USD"))));
   });
 
   app.post<{ Body: MotionJobRequest }>("/api/motion/jobs", { preHandler: requireApiToken }, async (request, reply) => {

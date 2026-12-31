@@ -3,58 +3,117 @@ import type { RadarTabReport } from "./radar-report.js";
 
 export interface RadarSpecialistView {
   name: string;
-  stance: string;
-  status: string;
-  statement: string;
-  facts: string;
-  feedNote: string | null;
+  pill: "favorevole" | "contrario" | "neutrale" | "non disponibile";
+  summary: string;
+  details: string;
 }
 
 export interface RadarFeedCard {
   title: string;
+  mark: string;
   value: string;
   source: string;
   observedAtUtc: string;
   freshness: "fresco" | "stantio" | "non disponibile";
 }
 
+export interface RadarBookLevelView {
+  price: string;
+  size: string;
+  width: number;
+}
+
 export interface RadarScreenModel {
   banner: string;
   feedLabel: string;
   instrumentId: string;
+  instruments: string[];
   venue: string;
   asOfUtc: string;
-  lastPrice: string;
-  spread: string;
-  depthUsd: string;
-  bidDepthUsd: string;
-  askDepthUsd: string;
-  book: string;
   freshness: "fresco" | "stantio" | "sconosciuto";
-  chiefProposal: string;
-  action: string;
-  riskVeto: string;
-  riskSize: string;
-  riskReasons: string;
+  decision: string;
+  decisionTone: "hold" | "buy" | "sell" | "flat";
+  chiefLine: string;
+  riskLine: string;
+  sizeLine: string;
+  agreementLine: string;
+  price: string;
+  spread: string;
+  depth: string;
+  momentum: string;
+  hitRate: string;
+  drawdown: string;
+  slippage: string;
+  sparkline: string;
+  bids: RadarBookLevelView[];
+  asks: RadarBookLevelView[];
   specialists: RadarSpecialistView[];
   feeds: RadarFeedCard[];
   journal: Array<{ asOfUtc: string; action: string; note: string }>;
-  hitRate: string;
-  maxDrawdown: string;
-  slippage: string;
 }
 
-const STANCE_IT: Record<string, string> = {
-  support: "a favore",
-  oppose: "contrario",
-  abstain: "astensione",
-  review: "revisione"
+const RISK_IT: Record<string, string> = {
+  TAPE_ABSENT: "Manca il nastro di mercato",
+  FINESTRA_VUOTA: "La finestra osservata è vuota",
+  TIMESTAMP_ASSENTE: "Mancano i timestamp",
+  PROFONDITA_ASSENTE: "Manca la profondità del book",
+  QUOTE_ASSENTE: "Manca la quota",
+  TRADE_ASSENTE: "Mancano gli scambi",
+  NASTRO_PARZIALE: "Il nastro è incompleto",
+  VALUTA_NON_USD: "La valuta non è in dollari",
+  SPREAD_ASSENTE: "Lo spread non è disponibile",
+  SPREAD_OLTRE_SOGLIA: "Lo spread supera la soglia",
+  QUOTE_STALE: "La quota è troppo vecchia",
+  SIZE_RIDOTTA_DA_PROFONDITA: "La size paper è ridotta dalla profondità disponibile",
+  SIZE_SOTTO_MINIMO: "La size paper è sotto il minimo",
+  PROFONDITA_INSUFFICIENTE: "La profondità non copre la size paper",
+  PROFONDITA_SOTTO_MINIMO: "La profondità è sotto il minimo",
+  MEME_NON_OPERABILE: "L'universo meme resta non operabile",
+  MOMENTUM_INCOMPLETO: "Il momentum non è completo",
+  SNIPER_BOOK_NON_PRONTO: "Il book paper non è pronto",
+  RUG_BOOK_DEBOLE: "Il book è troppo sbilanciato",
+  SHILL_CAMPAGNA: "È segnalata una campagna social",
+  LP_SCONOSCIUTO: "Il lock della liquidità non è noto",
+  DEV_SCONOSCIUTO: "La quota developer non è nota",
+  WHALE_SCONOSCIUTO: "La concentrazione holder non è nota",
+  SHILL_SCONOSCIUTO: "Il volume social non è noto",
+  EXECUTION_REQUESTED: "Una richiesta di esecuzione live resta bloccata",
+  NO_LIVE_ORDERS: "Nessun ordine reale è consentito"
 };
 
-const STATUS_IT: Record<string, string> = {
-  valid: "valido",
-  review_required: "da rivedere",
-  unavailable: "non disponibile"
+const FACT_IT: Record<string, string> = {
+  eventCount: "Eventi",
+  spread: "Spread",
+  executableDepthUsd: "Profondità USD",
+  tradedNotionalUsd: "Volume scambiato USD",
+  filings: "Fonte filing",
+  revenueUsd: "Ricavi USD",
+  earningsUsd: "Utili USD",
+  observedAtUtc: "Osservato",
+  policyRate: "Tasso di policy",
+  nextEvent: "Prossimo evento",
+  treasuryBillRate: "Tasso T-bill",
+  ecbDepositRate: "Tasso BCE",
+  cpiIndex: "Indice CPI",
+  postCount: "Articoli",
+  sourceUrl: "Fonte",
+  medianSize: "Size mediana",
+  lastSize: "Ultima size",
+  largePrint: "Print grande",
+  bookImbalance: "Equilibrio book",
+  lpLocked: "LP bloccata",
+  tvlUsd: "TVL USD",
+  memeBlocked: "Blocco meme",
+  proposal: "Proposta",
+  momentum: "Momentum",
+  imbalance: "Squilibrio",
+  ready: "Book pronto",
+  paperSizeUsd: "Size paper USD",
+  exitNow: "Uscita ora",
+  spreadWidened: "Spread allargato",
+  veto: "Veto",
+  action: "Azione",
+  journalId: "Registro"
 };
 
 function badgeFreshness(asOfUtc: string, nowUtc: string): RadarScreenModel["freshness"] {
@@ -63,89 +122,166 @@ function badgeFreshness(asOfUtc: string, nowUtc: string): RadarScreenModel["fres
   return age <= 15 * 60_000 ? "fresco" : "stantio";
 }
 
-function unavailable(value: string | null | undefined): string {
-  return value && value.trim() ? value : "non disponibile";
-}
-
 function feedFreshness(observedAtUtc: string | undefined, asOfUtc: string, maxAgeMs: number): RadarFeedCard["freshness"] {
   if (!observedAtUtc) return "non disponibile";
   return isFeedStale(observedAtUtc, asOfUtc, maxAgeMs) ? "stantio" : "fresco";
 }
 
-function bookLine(report: RadarTabReport): string {
-  const quote = report.tape.lastQuote;
-  if (!quote) return "non disponibile";
-  const bids = quote.bids.slice(0, 3).map(level => `${level.price}×${level.size}`).join(", ");
-  const asks = quote.asks.slice(0, 3).map(level => `${level.price}×${level.size}`).join(", ");
-  return `bid ${bids || "non disponibile"} · ask ${asks || "non disponibile"}`;
+function groupThousands(whole: string): string {
+  return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 }
 
-function specialistFeedNote(name: string, facts: Record<string, string | null>): string | null {
-  if (name === "FUNDAMENTAL" && !facts.filings) return "Feed fondamentali: non disponibile";
-  if (name === "MACRO" && !facts.observedAtUtc) return "Feed macro: non disponibile";
-  if (name === "SHILL" && !facts.sourceUrl) return "Feed social: non disponibile";
-  if (name === "RUG" && !facts.observedAtUtc) return "Feed chain: non disponibile";
-  return null;
+export function formatDecimal(value: string | null | undefined, decimals: number): string {
+  if (!value || !/^-?\d+(\.\d+)?$/.test(value)) return "non disponibile";
+  const negative = value.startsWith("-");
+  const [wholeRaw, fractionRaw = ""] = value.replace("-", "").split(".");
+  const whole = groupThousands(wholeRaw.replace(/^0+(?=\d)/, "") || "0");
+  const fraction = decimals > 0 ? `,${(fractionRaw + "0".repeat(decimals)).slice(0, decimals)}` : "";
+  return `${negative ? "-" : ""}${whole}${fraction}`;
 }
 
-function italianJournalNote(note: string): string {
-  return note
-    .replaceAll("No paper fill.", "Nessun fill paper.")
-    .replaceAll(" at ", " alle ");
+export function formatPercent(value: string | null | undefined, decimals = 2): string {
+  if (!value || !/^-?\d+(\.\d+)?$/.test(value)) return "non disponibile";
+  const negative = value.startsWith("-");
+  const [whole = "0", fraction = ""] = value.replace("-", "").split(".");
+  const digits = `${whole}${fraction.padEnd(2 + decimals, "0")}`;
+  const cut = whole.length + 2;
+  const scaledWhole = digits.slice(0, cut).replace(/^0+(?=\d)/, "") || "0";
+  const scaledFraction = digits.slice(cut, cut + decimals).padEnd(decimals, "0");
+  return `${negative ? "-" : ""}${groupThousands(scaledWhole)},${scaledFraction}%`;
 }
 
-function italianStatement(statement: string): string {
-  return statement
-    .replaceAll("No filing or statement feed is attached.", "Nessun feed di filing o bilancio è collegato.")
-    .replaceAll("No macro calendar or rates feed is attached.", "Nessun feed di calendario macro o tassi è collegato.")
-    .replaceAll("No social or news corpus is attached.", "Nessun corpus social o di notizie è collegato.")
-    .replaceAll("No chain integrity feed is attached.", "Nessun feed di integrità chain è collegato.");
+function priceDecimals(value: string): number {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return 2;
+  if (numeric >= 1000) return 2;
+  if (numeric >= 1) return 2;
+  if (numeric >= 0.01) return 4;
+  return 8;
 }
 
 function displayUtc(value: string): string {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(value)) return value;
-  return `${value.slice(0, 10)} ${value.slice(11, 19)} UTC`;
+  return `${value.slice(8, 10)}/${value.slice(5, 7)} ${value.slice(11, 16)} UTC`;
+}
+
+function decisionOf(action: string): { label: string; tone: RadarScreenModel["decisionTone"] } {
+  if (action === "PAPER_LONG_CANDIDATE") return { label: "BUY paper", tone: "buy" };
+  if (action === "PAPER_EXIT_CANDIDATE") return { label: "SELL paper", tone: "sell" };
+  if (action === "HOLD") return { label: "HOLD paper", tone: "hold" };
+  return { label: "NO TRADE paper", tone: "flat" };
+}
+
+function chiefLine(proposal: string): string {
+  if (proposal === "HOLD") return "CHIEF propone di restare in attesa.";
+  if (proposal === "NO_TRADE") return "CHIEF propone di non operare.";
+  if (proposal === "PAPER_LONG_CANDIDATE") return "CHIEF propone un ingresso paper.";
+  if (proposal === "PAPER_EXIT_CANDIDATE") return "CHIEF propone un'uscita paper.";
+  return `CHIEF propone ${proposal}.`;
+}
+
+function pillOf(stance: string, unavailable: boolean): RadarSpecialistView["pill"] {
+  if (unavailable) return "non disponibile";
+  if (stance === "support") return "favorevole";
+  if (stance === "oppose") return "contrario";
+  return "neutrale";
+}
+
+function italianStatement(statement: string): string {
+  let text = statement
+    .replaceAll("No filing or statement feed is attached.", "Nessun feed di filing o bilancio è collegato.")
+    .replaceAll("No macro calendar or rates feed is attached.", "Nessun feed di calendario macro o tassi è collegato.")
+    .replaceAll("No social or news corpus is attached.", "Nessun corpus social o di notizie è collegato.")
+    .replaceAll("No chain integrity feed is attached.", "Nessun feed di integrità chain è collegato.");
+  for (const [code, label] of Object.entries(RISK_IT)) text = text.replaceAll(code, label);
+  return text;
+}
+
+function oneLine(statement: string): string {
+  const clean = italianStatement(statement)
+    .replace(/-?\d+\.\d{5,}/g, match => formatDecimal(match, Math.abs(Number(match)) >= 1 ? 2 : 4))
+    .replace(/\s+/g, " ")
+    .trim();
+  return clean.length > 140 ? `${clean.slice(0, 137)}…` : clean;
+}
+
+function sparkline(prices: string[]): string {
+  const values = prices.map(Number).filter(value => Number.isFinite(value));
+  if (values.length < 2) return "";
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = max - min || 1;
+  return values.map((value, index) => {
+    const x = (index / (values.length - 1)) * 160;
+    const y = 36 - ((value - min) / span) * 32;
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  }).join(" ");
+}
+
+function bookLevels(levels: Array<{ price: string; size: string }>, maxSize: number): RadarBookLevelView[] {
+  return levels.slice(0, 5).map(level => ({
+    price: formatDecimal(level.price, priceDecimals(level.price)),
+    size: formatDecimal(level.size, 4),
+    width: maxSize > 0 ? Math.max(8, Math.round((Number(level.size) / maxSize) * 100)) : 8
+  }));
 }
 
 export function mapRadarScreen(report: RadarTabReport, nowUtc = new Date().toISOString()): RadarScreenModel {
-  const lastPrice = report.tape.lastTrade?.price ?? report.tape.mid ?? "non disponibile";
   const asOf = report.tape.asOfUtc;
+  const decision = decisionOf(report.brain.action);
+  const quote = report.tape.lastQuote;
+  const sizes = [...(quote?.bids ?? []), ...(quote?.asks ?? [])].map(level => Number(level.size));
+  const maxSize = sizes.length ? Math.max(...sizes) : 0;
+  const supportCount = report.brain.opinions.filter(opinion => opinion.stance === "support").length;
+  const lastPrice = report.tape.lastTrade?.price ?? report.tape.mid;
+
   return {
     banner: "Solo simulazione - nessun ordine reale",
     feedLabel: report.feedMode === "live" ? "Feed live" : "Feed sintetici",
     instrumentId: report.tape.instrumentId,
+    instruments: report.instruments.length ? report.instruments : [report.tape.instrumentId],
     venue: report.tape.venue,
     asOfUtc: displayUtc(asOf),
-    lastPrice,
-    spread: unavailable(report.tape.spread),
-    depthUsd: unavailable(report.tape.executableDepthUsd),
-    bidDepthUsd: unavailable(report.tape.bidDepthUsd),
-    askDepthUsd: unavailable(report.tape.askDepthUsd),
-    book: bookLine(report),
     freshness: badgeFreshness(asOf, nowUtc),
-    chiefProposal: report.brain.chiefProposal,
-    action: report.brain.action,
-    riskVeto: report.brain.riskVeto ? "veto" : "nessun veto paper",
-    riskSize: report.brain.paperSizeUsd,
-    riskReasons: report.brain.riskReasons.join(", "),
+    decision: decision.label,
+    decisionTone: decision.tone,
+    chiefLine: chiefLine(report.brain.chiefProposal),
+    riskLine: report.brain.riskVeto
+      ? `RISK blocca la decisione paper. ${report.brain.riskReasons.map(reason => RISK_IT[reason] ?? reason).join(". ")}.`
+      : `RISK non pone un veto paper. ${report.brain.riskReasons.map(reason => RISK_IT[reason] ?? reason).join(". ")}.`,
+    sizeLine: `Size paper ${formatDecimal(report.brain.paperSizeUsd, 2)} USD`,
+    agreementLine: `Accordo specialisti: ${supportCount} su ${report.brain.opinions.length} favorevoli`,
+    price: lastPrice ? formatDecimal(lastPrice, priceDecimals(lastPrice)) : "non disponibile",
+    spread: formatPercent(report.tape.spread, 3),
+    depth: report.tape.executableDepthUsd ? `${formatDecimal(report.tape.executableDepthUsd, 2)} USD` : "non disponibile",
+    momentum: formatPercent(report.brain.signal.momentum, 2),
+    hitRate: formatPercent(report.replay.metrics.hitRate, 1),
+    drawdown: formatPercent(report.replay.metrics.maxDrawdown, 2),
+    slippage: formatPercent(report.replay.metrics.averageSlippage, 3),
+    sparkline: sparkline(report.recentPrices),
+    bids: bookLevels(quote?.bids ?? [], maxSize),
+    asks: bookLevels(quote?.asks ?? [], maxSize),
     specialists: report.brain.opinions.map(opinion => {
-      const feedNote = specialistFeedNote(opinion.specialist, opinion.facts);
+      const unavailable = opinion.status === "unavailable"
+        || (opinion.specialist === "FUNDAMENTAL" && !opinion.facts.filings)
+        || (opinion.specialist === "MACRO" && !opinion.facts.observedAtUtc)
+        || (opinion.specialist === "SHILL" && !opinion.facts.sourceUrl)
+        || (opinion.specialist === "RUG" && !opinion.facts.observedAtUtc);
       return {
         name: opinion.specialist,
-        stance: STANCE_IT[opinion.stance] ?? opinion.stance,
-        status: feedNote ? "non disponibile" : (STATUS_IT[opinion.status] ?? opinion.status),
-        statement: italianStatement(opinion.statement),
-        facts: Object.entries(opinion.facts)
-          .map(([key, value]) => `${key}: ${value ?? "non disponibile"}`)
-          .join(" · "),
-        feedNote
+        pill: pillOf(opinion.stance, unavailable),
+        summary: oneLine(opinion.statement),
+        details: Object.entries(opinion.facts)
+          .map(([key, value]) => `${FACT_IT[key] ?? key}: ${value ?? "non disponibile"}`)
+          .join(" · ")
       };
     }),
     feeds: [
       {
         title: "Fondamentali",
+        mark: "SEC",
         value: report.feeds.fundamental
-          ? `ricavi ${unavailable(report.feeds.fundamental.revenueUsd)} · utili ${unavailable(report.feeds.fundamental.earningsUsd)} · form ${unavailable(report.feeds.fundamental.latestForm)}`
+          ? `Ricavi ${formatDecimal(report.feeds.fundamental.revenueUsd, 0)} · Utili ${formatDecimal(report.feeds.fundamental.earningsUsd, 0)}`
           : "non disponibile",
         source: report.feeds.fundamental?.source ?? "non disponibile",
         observedAtUtc: report.feeds.fundamental ? displayUtc(report.feeds.fundamental.observedAtUtc) : "non disponibile",
@@ -153,8 +289,9 @@ export function mapRadarScreen(report: RadarTabReport, nowUtc = new Date().toISO
       },
       {
         title: "Macro",
+        mark: "BCE",
         value: report.feeds.macro
-          ? `BCE ${unavailable(report.feeds.macro.ecbDepositRate)} · T-bill ${unavailable(report.feeds.macro.treasuryBillRate)} · USD/EUR ${unavailable(report.feeds.macro.usdPerEur)} · CPI ${unavailable(report.feeds.macro.cpiIndex)}`
+          ? `BCE ${formatDecimal(report.feeds.macro.ecbDepositRate, 2)} · T-bill ${formatDecimal(report.feeds.macro.treasuryBillRate, 2)} · CPI ${formatDecimal(report.feeds.macro.cpiIndex, 2)}`
           : "non disponibile",
         source: report.feeds.macro?.source ?? "non disponibile",
         observedAtUtc: report.feeds.macro ? displayUtc(report.feeds.macro.observedAtUtc) : "non disponibile",
@@ -162,8 +299,9 @@ export function mapRadarScreen(report: RadarTabReport, nowUtc = new Date().toISO
       },
       {
         title: "Social",
+        mark: "NEWS",
         value: report.feeds.social
-          ? `articoli ${report.feeds.social.postCount ?? "non disponibile"} · tono ${unavailable(report.feeds.social.tone)}`
+          ? `${report.feeds.social.postCount ?? "non disponibile"} articoli · tono ${report.feeds.social.tone ?? "non disponibile"}`
           : "non disponibile",
         source: report.feeds.social?.source ?? "non disponibile",
         observedAtUtc: report.feeds.social ? displayUtc(report.feeds.social.observedAtUtc) : "non disponibile",
@@ -171,8 +309,9 @@ export function mapRadarScreen(report: RadarTabReport, nowUtc = new Date().toISO
       },
       {
         title: "Chain",
+        mark: "TVL",
         value: report.feeds.chain
-          ? `TVL ${unavailable(report.feeds.chain.tvlUsd)} · LP lock ${report.feeds.chain.lpLocked === null ? "non disponibile" : String(report.feeds.chain.lpLocked)}`
+          ? `TVL ${formatDecimal(report.feeds.chain.tvlUsd, 0)} · LP ${report.feeds.chain.lpLocked === null ? "non disponibile" : report.feeds.chain.lpLocked ? "bloccata" : "non bloccata"}`
           : "non disponibile",
         source: report.feeds.chain?.source ?? "non disponibile",
         observedAtUtc: report.feeds.chain ? displayUtc(report.feeds.chain.observedAtUtc) : "non disponibile",
@@ -181,12 +320,12 @@ export function mapRadarScreen(report: RadarTabReport, nowUtc = new Date().toISO
     ],
     journal: report.replay.journal.map(entry => ({
       asOfUtc: displayUtc(entry.asOfUtc),
-      action: entry.action,
-      note: italianJournalNote(entry.note)
-    })),
-    hitRate: report.replay.metrics.hitRate ?? "non disponibile",
-    maxDrawdown: report.replay.metrics.maxDrawdown,
-    slippage: report.replay.metrics.averageSlippage ?? "non disponibile"
+      action: decisionOf(entry.action).label,
+      note: italianStatement(entry.note)
+        .replaceAll("No paper fill.", "Nessun fill paper.")
+        .replaceAll("No live order.", "Nessun ordine reale.")
+        .replaceAll(" at ", " alle ")
+    }))
   };
 }
 
@@ -198,22 +337,57 @@ function escapeHtml(value: string): string {
     .replaceAll('"', "&quot;");
 }
 
+function instrumentHref(instrumentId: string): string {
+  return `/radar?strumento=${encodeURIComponent(instrumentId)}`;
+}
+
 export function renderRadarHtml(model: RadarScreenModel): string {
+  const tabs = model.instruments.map(instrument => {
+    const current = instrument === model.instrumentId;
+    const label = instrument.replace("-USD", "");
+    return `<a class="tab${current ? " current" : ""}" href="${instrumentHref(instrument)}"${current ? ' aria-current="page"' : ""}>${escapeHtml(label)}</a>`;
+  }).join("");
+  const kpis = [
+    ["Prezzo", model.price],
+    ["Spread", model.spread],
+    ["Profondità", model.depth],
+    ["Momentum", model.momentum],
+    ["Hit rate", model.hitRate],
+    ["Drawdown", model.drawdown],
+    ["Slippage", model.slippage]
+  ].map(([label, value]) => `<div class="kpi"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`).join("");
+  const bookRows = Math.max(model.bids.length, model.asks.length);
+  const book = Array.from({ length: bookRows }, (_, index) => {
+    const bid = model.bids[index];
+    const ask = model.asks[index];
+    return `<div class="book-row">
+      <span>${bid ? escapeHtml(bid.size) : ""}</span>
+      <span class="bar bid" style="width:${bid?.width ?? 0}%"></span>
+      <strong>${bid ? escapeHtml(bid.price) : ""}</strong>
+      <strong>${ask ? escapeHtml(ask.price) : ""}</strong>
+      <span class="bar ask" style="width:${ask?.width ?? 0}%"></span>
+      <span>${ask ? escapeHtml(ask.size) : ""}</span>
+    </div>`;
+  }).join("");
   const specialists = model.specialists.map(item => `
-    <article class="card">
-      <header><strong>${escapeHtml(item.name)}</strong> <span class="badge">${escapeHtml(item.stance)}</span> <span class="badge muted">${escapeHtml(item.status)}</span></header>
-      <p>${escapeHtml(item.statement)}</p>
-      ${item.feedNote ? `<p class="warn">${escapeHtml(item.feedNote)}</p>` : ""}
-      <p class="facts">${escapeHtml(item.facts || "non disponibile")}</p>
+    <article class="card specialist">
+      <header><strong>${escapeHtml(item.name)}</strong><span class="pill ${item.pill.replace(" ", "-")}">${escapeHtml(item.pill)}</span></header>
+      <p>${escapeHtml(item.summary)}</p>
+      <details><summary>Dettagli</summary><p>${escapeHtml(item.details || "non disponibile")}</p></details>
     </article>`).join("");
   const feeds = model.feeds.map(feed => `
-    <article class="card">
-      <header><strong>${escapeHtml(feed.title)}</strong> <span class="badge">${escapeHtml(feed.freshness)}</span></header>
-      <p>${escapeHtml(feed.value)}</p>
-      <p class="facts">${escapeHtml(feed.source)} · ${escapeHtml(feed.observedAtUtc)}</p>
+    <article class="card feed">
+      <div class="mark" aria-hidden="true">${escapeHtml(feed.mark)}</div>
+      <div>
+        <header><strong>${escapeHtml(feed.title)}</strong><span class="pill">${escapeHtml(feed.freshness)}</span></header>
+        <p>${escapeHtml(feed.value)}</p>
+        <p class="muted">${escapeHtml(feed.source)} · ${escapeHtml(feed.observedAtUtc)}</p>
+      </div>
     </article>`).join("");
-  const journal = model.journal.map(entry => `
-    <li><time>${escapeHtml(entry.asOfUtc)}</time> <strong>${escapeHtml(entry.action)}</strong><div>${escapeHtml(entry.note)}</div></li>`).join("");
+  const journalItem = (entry: { asOfUtc: string; action: string; note: string }) =>
+    `<li><time>${escapeHtml(entry.asOfUtc)}</time><strong>${escapeHtml(entry.action)}</strong><p>${escapeHtml(entry.note)}</p></li>`;
+  const latest = model.journal.slice(-5).reverse();
+  const earlier = model.journal.slice(0, -5).reverse();
 
   return `<!doctype html>
 <html lang="it">
@@ -222,77 +396,87 @@ export function renderRadarHtml(model: RadarScreenModel): string {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Radar Mehy</title>
   <style>
-    :root { color-scheme: dark; --bg:#0e1218; --card:#171e28; --line:#2a3544; --text:#e8eef6; --muted:#9aabc0; --warn:#f0b429; }
+    :root { color-scheme: dark; --bg:#0b1016; --card:#151d28; --line:#2c3a4d; --text:#f3f6fb; --muted:#b7c3d4; --hold:#f0c14b; --buy:#3dDC97; --sell:#ff7b72; --flat:#9aa8ba; }
     * { box-sizing: border-box; }
-    body { margin:0; font: 16px/1.45 system-ui, sans-serif; background:var(--bg); color:var(--text); }
-    main { max-width: 1100px; margin: 0 auto; padding: 16px; }
-    .banner { background:#3a2410; color:#ffd89a; border:1px solid #8a5a16; padding:12px 14px; border-radius:12px; font-weight:700; }
-    h1 { font-size: 1.6rem; margin: 16px 0 8px; }
-    h2 { font-size: 1.05rem; margin: 0 0 8px; }
-    .row { display:flex; flex-wrap:wrap; gap:8px; margin: 8px 0 16px; }
-    .badge { display:inline-block; border:1px solid var(--line); border-radius:999px; padding:2px 8px; font-size:.8rem; }
-    .muted, .facts { color: var(--muted); }
-    .warn { color: var(--warn); }
-    .grid, .feeds, .specialists { display:grid; grid-template-columns: 1fr; gap:12px; }
-    .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; }
-    .metrics { display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:8px; }
-    .metric strong { display:block; font-size:1.05rem; overflow-wrap:break-word; }
-    .book { margin-top:10px; color:var(--muted); overflow-wrap:anywhere; }
-    ol { padding-left: 18px; }
-    li { margin: 0 0 10px; }
-    time { color: var(--muted); }
+    body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 "Segoe UI", system-ui, sans-serif; }
+    main { width:min(1120px, calc(100% - 24px)); margin:0 auto; padding:16px 0 32px; }
+    .banner { background:#3d2a12; color:#ffe2ad; border:1px solid #8d6230; border-radius:14px; padding:12px 14px; font-weight:700; }
+    header.top { display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px; align-items:end; margin:16px 0; }
+    h1 { margin:0; font-size:1.8rem; letter-spacing:-0.03em; }
+    h2 { margin:22px 0 10px; font-size:1.05rem; }
+    .meta { display:flex; flex-wrap:wrap; gap:8px; }
+    .chip, .pill, .tab { border:1px solid var(--line); border-radius:999px; padding:4px 10px; font-size:.82rem; }
+    .tabs { display:flex; gap:8px; overflow-x:auto; padding-bottom:4px; }
+    .tab { color:var(--text); text-decoration:none; background:#101722; }
+    .tab.current { background:#1d3b38; border-color:#3dDC97; }
+    .tab:focus-visible, summary:focus-visible { outline:2px solid #7dd3c7; outline-offset:2px; }
+    .hero, .card, .kpi { background:var(--card); border:1px solid var(--line); border-radius:18px; }
+    .hero { padding:18px; display:grid; gap:8px; }
+    .decision { font-size:clamp(2rem, 6vw, 3.2rem); font-weight:750; letter-spacing:-0.04em; margin:0; }
+    .decision.hold { color:var(--hold); } .decision.buy { color:var(--buy); } .decision.sell { color:var(--sell); } .decision.flat { color:var(--flat); }
+    .kpis { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px; margin-top:12px; }
+    .kpi { padding:12px; } .kpi span, .muted, time { color:var(--muted); } .kpi strong { display:block; font-size:1.15rem; margin-top:4px; }
+    .spark { display:block; width:100%; height:56px; margin-top:8px; }
+    .book { padding:14px; overflow:hidden; } .book-row { display:grid; grid-template-columns:48px minmax(42px,1fr) auto auto minmax(42px,1fr) 48px; gap:6px; align-items:center; margin:7px 0; font-variant-numeric:tabular-nums; font-size:.8rem; }
+    .bar { display:block; height:12px; min-width:8px; border-radius:99px; } .bar.bid { background:#2fbf86; justify-self:end; } .bar.ask { background:#e35d52; }
+    .grid { display:grid; gap:10px; } .card { padding:14px; } .specialist header, .feed header { display:flex; justify-content:space-between; gap:8px; align-items:center; }
+    .pill.favorevole { color:#b7f7d8; border-color:#1f8f68; } .pill.contrario { color:#ffd0cb; border-color:#b42318; } .pill.neutrale { color:#f6e2a8; border-color:#8d6230; } .pill.non-disponibile { color:var(--muted); }
+    details { margin-top:8px; } summary { cursor:pointer; color:#d5e4f5; }
+    .feed { display:grid; grid-template-columns:52px 1fr; gap:12px; align-items:start; }
+    .mark { width:52px; height:52px; border-radius:14px; display:grid; place-items:center; background:#1c2836; font-weight:700; font-size:.78rem; }
+    ol.timeline { list-style:none; padding:0; margin:0; } ol.timeline li { border-left:2px solid #2c3a4d; padding:0 0 14px 14px; }
     @media (min-width: 768px) {
-      .grid.two { grid-template-columns: 1.1fr .9fr; }
-      .metrics { grid-template-columns: repeat(4, minmax(0,1fr)); }
-      .feeds, .specialists { grid-template-columns: 1fr 1fr; }
+      .kpis { grid-template-columns:repeat(4, minmax(0,1fr)); }
+      .grid.specialists, .grid.feeds { grid-template-columns:1fr 1fr; }
     }
+    @media (min-width: 980px) {
+      .layout { display:grid; grid-template-columns:1.15fr .85fr; gap:12px; }
+    }
+    @media (min-width: 1024px) { .grid.specialists { grid-template-columns:repeat(3, minmax(0,1fr)); } }
   </style>
 </head>
 <body>
   <main>
     <div class="banner">${escapeHtml(model.banner)}</div>
-    <h1>Radar Mehy</h1>
-    <div class="row">
-      <span class="badge">${escapeHtml(model.feedLabel)}</span>
-      <span class="badge">${escapeHtml(model.instrumentId)}</span>
-      <span class="badge">${escapeHtml(model.freshness)}</span>
-      <span class="badge muted">${escapeHtml(model.venue)} · ${escapeHtml(model.asOfUtc)}</span>
-    </div>
-    <section class="grid two">
-      <article class="card">
-        <h2>Snapshot</h2>
-        <div class="metrics">
-          <div class="metric"><span class="muted">Ultimo prezzo</span><strong>${escapeHtml(model.lastPrice)}</strong></div>
-          <div class="metric"><span class="muted">Spread</span><strong>${escapeHtml(model.spread)}</strong></div>
-          <div class="metric"><span class="muted">Profondità USD</span><strong>${escapeHtml(model.depthUsd)}</strong></div>
-          <div class="metric"><span class="muted">Timestamp</span><strong>${escapeHtml(model.asOfUtc)}</strong></div>
-        </div>
-        <p class="book">Bid ${escapeHtml(model.bidDepthUsd)} USD · Ask ${escapeHtml(model.askDepthUsd)} USD</p>
-        <p class="book">${escapeHtml(model.book)}</p>
-      </article>
-      <article class="card">
-        <h2>Decisione del cervello</h2>
-        <p>CHIEF propone <strong>${escapeHtml(model.chiefProposal)}</strong>. Azione <strong>${escapeHtml(model.action)}</strong>.</p>
-        <p>RISK: ${escapeHtml(model.riskVeto)}. Size paper ${escapeHtml(model.riskSize)} USD.</p>
-        <p class="facts">${escapeHtml(model.riskReasons)}</p>
-      </article>
-    </section>
-    <h2 style="margin-top:16px">Feed</h2>
-    <section class="feeds">${feeds}</section>
-    <section class="card" style="margin-top:12px">
-      <h2>Replay paper</h2>
-      <div class="metrics">
-        <div class="metric"><span class="muted">Hit rate</span><strong>${escapeHtml(model.hitRate)}</strong></div>
-        <div class="metric"><span class="muted">Max drawdown</span><strong>${escapeHtml(model.maxDrawdown)}</strong></div>
-        <div class="metric"><span class="muted">Slippage</span><strong>${escapeHtml(model.slippage)}</strong></div>
+    <header class="top">
+      <div>
+        <h1>Radar Mehy</h1>
+        <p class="muted">${escapeHtml(model.instrumentId)} · ${escapeHtml(model.venue)}</p>
       </div>
+      <div class="meta">
+        <span class="chip">${escapeHtml(model.feedLabel)}</span>
+        <span class="chip">${escapeHtml(model.freshness)}</span>
+        <span class="chip">Aggiornato ${escapeHtml(model.asOfUtc)}</span>
+      </div>
+    </header>
+    <nav class="tabs" aria-label="Strumenti">${tabs}</nav>
+    <section class="layout" style="margin-top:12px">
+      <article class="hero">
+        <p class="muted">Decisione del cervello</p>
+        <p class="decision ${model.decisionTone}">${escapeHtml(model.decision)}</p>
+        <p>${escapeHtml(model.chiefLine)}</p>
+        <p>${escapeHtml(model.riskLine)}</p>
+        <p>${escapeHtml(model.sizeLine)} · ${escapeHtml(model.agreementLine)}</p>
+      </article>
+      <article class="card book">
+        <h2 style="margin-top:0">Book</h2>
+        ${book || "<p>non disponibile</p>"}
+      </article>
     </section>
-    <h2 style="margin-top:16px">Specialisti</h2>
-    <section class="specialists">${specialists}</section>
-    <section class="card" style="margin-top:12px">
-      <h2>JOURNAL</h2>
-      <ol>${journal || "<li>non disponibile</li>"}</ol>
-    </section>
+    <section class="kpis">${kpis}</section>
+    <article class="card" style="margin-top:10px">
+      <span class="muted">Prezzi recenti del nastro</span>
+      ${model.sparkline ? `<svg class="spark" viewBox="0 0 160 40" preserveAspectRatio="none" role="img" aria-label="Andamento dei prezzi recenti"><polyline fill="none" stroke="#7dd3c7" stroke-width="2" points="${model.sparkline}"></polyline></svg>` : "<p>non disponibile</p>"}
+    </article>
+    <h2>Feed</h2>
+    <section class="grid feeds">${feeds}</section>
+    <h2>Specialisti</h2>
+    <section class="grid specialists">${specialists}</section>
+    <h2>JOURNAL</h2>
+    <article class="card">
+      <ol class="timeline">${latest.map(journalItem).join("") || "<li>non disponibile</li>"}</ol>
+      ${earlier.length ? `<details><summary>mostra tutto</summary><ol class="timeline">${earlier.map(journalItem).join("")}</ol></details>` : ""}
+    </article>
   </main>
 </body>
 </html>`;

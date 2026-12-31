@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readRadarTab } from "./radar-report.js";
-import { mapRadarScreen, renderRadarHtml } from "./radar-view.js";
+import { formatDecimal, formatPercent, mapRadarScreen, renderRadarHtml } from "./radar-view.js";
 import { createFixtureFeeds } from "./live-feeds.js";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -17,23 +17,34 @@ test("maps the Radar payload into an Italian read-only screen model", () => {
   assert.equal(model.freshness, "fresco");
   assert.equal(model.feeds[0]?.value, "non disponibile");
   assert.equal(model.feeds[1]?.freshness, "non disponibile");
-  assert.equal(model.specialists.find(item => item.name === "MACRO")?.status, "non disponibile");
-  assert.match(model.book, /bid /);
-  assert.ok(model.journal.length > 0);
+  assert.equal(model.specialists.find(item => item.name === "MACRO")?.pill, "non disponibile");
+  assert.ok(model.sparkline.length > 0);
+  assert.ok(model.bids.length > 0);
+  assert.ok(model.journal.length > 5);
+  assert.equal(formatDecimal("97240.5", 2), "97.240,50");
+  assert.equal(formatPercent("1", 1), "100,0%");
   assert.equal(report.orders.length, 0);
 });
 
-test("renders the Radar page without trade controls", () => {
+test("renders the Radar page without trade controls or raw risk codes", () => {
   const fixture = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "fixtures/feed-snapshots.json"), "utf8"));
-  const report = readRadarTab(undefined, createFixtureFeeds(fixture), "live");
+  const report = readRadarTab(undefined, createFixtureFeeds(fixture), "live", "BTC-USD");
   const html = renderRadarHtml(mapRadarScreen(report, report.tape.asOfUtc));
   assert.match(html, /Solo simulazione - nessun ordine reale/);
   assert.match(html, /Feed live/);
+  assert.match(html, /HOLD paper|BUY paper|SELL paper|NO TRADE paper/);
+  assert.match(html, /BTC/);
+  assert.match(html, /ETH/);
+  assert.match(html, /SOL/);
   assert.match(html, /SCOUT/);
   assert.match(html, /JOURNAL/);
-  assert.match(html, /BCE 2.00/);
-  assert.match(html, /non disponibile/);
-  assert.match(html, /bid /);
+  assert.match(html, /mostra tutto/);
+  assert.match(html, /BCE 2,00/);
+  assert.match(html, /polyline/);
+  assert.match(html, /favorevole|contrario|neutrale|non disponibile/);
+  assert.doesNotMatch(html, /NO_LIVE_ORDERS|SIZE_RIDOTTA_DA_PROFONDITA/);
   assert.doesNotMatch(html, /<button/i);
-  assert.doesNotMatch(html, /compra|vendi|place order/i);
+  assert.doesNotMatch(html, /place order/i);
+  assert.equal(report.tape.instrumentId, "BTC-USD");
+  assert.equal(report.orders.length, 0);
 });
