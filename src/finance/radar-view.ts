@@ -53,6 +53,8 @@ export interface RadarScreenModel {
   indicatorLine: string;
   tearSheetLine: string;
   lensLine: string;
+  peerLine: string;
+  lessonLine: string;
   sparkline: string;
   bids: RadarBookLevelView[];
   asks: RadarBookLevelView[];
@@ -304,6 +306,14 @@ export function mapRadarScreen(report: RadarTabReport, nowUtc = new Date().toISO
       ? `Sharpe ${report.replay.tearSheet.sharpe ? formatDecimal(report.replay.tearSheet.sharpe, 2) : "non disponibile"} · DD ${formatPercent(report.replay.tearSheet.maxDrawdown, 2)}`
       : "non disponibile",
     lensLine: report.brain.lenses?.map(lens => `${lens.name}: ${lens.stance}`).join(" · ") || "non disponibile",
+    peerLine: report.brain.revisions?.length
+      ? report.brain.revisions.map(item => `${item.specialist} ${item.fromStance}→${item.toStance}`).join(" · ")
+      : report.brain.peerReviews?.length
+        ? `${report.brain.peerReviews.length} review, nessuna revisione`
+        : "non disponibile",
+    lessonLine: report.brain.activeLessons?.length
+      ? report.brain.activeLessons.map(item => `${item.domain} ×${item.count}`).join(" · ")
+      : "non disponibile",
     sparkline: marketReady ? sparkline(report.recentPrices) : "",
     bids: bookLevels(quote?.bids ?? [], maxSize),
     asks: bookLevels(quote?.asks ?? [], maxSize),
@@ -407,7 +417,9 @@ export function renderRadarHtml(model: RadarScreenModel): string {
     ["Dibattito", model.debateLine],
     ["Indicatori", model.indicatorLine],
     ["Tear sheet", model.tearSheetLine],
-    ["Lenti", model.lensLine]
+    ["Lenti", model.lensLine],
+    ["Peer review", model.peerLine],
+    ["Lezioni", model.lessonLine]
   ].map(([label, value]) => `<div class="kpi"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`).join("");
   const bookRows = Math.max(model.bids.length, model.asks.length);
   const book = Array.from({ length: bookRows }, (_, index) => {
