@@ -2,6 +2,25 @@ import type { JournalLesson } from "./journal.js";
 import type { AssessmentSpecialist } from "./assessment.js";
 
 export const LESSON_RECURRENCE_MIN = 3;
+export const LESSON_EXCESS_MARGIN = 0.001;
+
+export function scoreLessonBenchmark(tradeReturn: number | null, holdReturn: number | null): {
+  excessVsFlat: string | null;
+  excessVsHold: string | null;
+  benchmark: "beat" | "market" | "non disponibile";
+} {
+  if (tradeReturn === null || holdReturn === null || !Number.isFinite(tradeReturn) || !Number.isFinite(holdReturn)) {
+    return { excessVsFlat: null, excessVsHold: null, benchmark: "non disponibile" };
+  }
+  const excessVsFlat = tradeReturn;
+  const excessVsHold = tradeReturn - holdReturn;
+  const beat = excessVsFlat >= LESSON_EXCESS_MARGIN && excessVsHold >= LESSON_EXCESS_MARGIN;
+  return {
+    excessVsFlat: excessVsFlat.toFixed(8),
+    excessVsHold: excessVsHold.toFixed(8),
+    benchmark: beat ? "beat" : "market"
+  };
+}
 
 export interface ClosedLesson {
   instrumentId: string;
@@ -34,6 +53,7 @@ export function activeLessons(
   for (const item of lessons) {
     if (item.instrumentId !== instrumentId) continue;
     if (!(item.closedAtUtc < asOfUtc)) continue;
+    if (item.lesson.benchmark !== "beat") continue;
     const domain = domainOf(item.lesson);
     const key = `${instrumentId}|${domain}|${item.lesson.lesson}`;
     const current = counts.get(key);

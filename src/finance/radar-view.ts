@@ -333,7 +333,7 @@ export function mapRadarScreen(report: RadarTabReport, nowUtc = new Date().toISO
       ? `rischio ${report.brain.portfolioRisk.openRisk} · tetto ${report.brain.portfolioRisk.totalCap} · correlazione ${report.brain.portfolioRisk.correlation ?? "non disponibile"}`
       : "non disponibile",
     lessonLine: report.brain.activeLessons?.length
-      ? report.brain.activeLessons.map(item => `${item.domain} ×${item.count}`).join(" · ")
+      ? report.brain.activeLessons.map(item => `${item.domain} ×${item.count} · ha battuto il mercato`).join(" · ")
       : "non disponibile",
     sparkline: marketReady ? sparkline(report.recentPrices) : "",
     bids: bookLevels(quote?.bids ?? [], maxSize),

@@ -26,7 +26,10 @@ test("a lesson stays inactive until it recurs and ignores trades closed at or af
     worstPointR: "0.2",
     context: "SYN-BTC uscita",
     ruleFollowed: true,
-    lesson: "Uscita paper registrata: confrontare fill atteso e fill osservato."
+    lesson: "Uscita paper registrata: confrontare fill atteso e fill osservato.",
+    excessVsFlat: "0.01000000",
+    excessVsHold: "0.00400000",
+    benchmark: "beat" as const
   };
   const closed: ClosedLesson[] = [1, 2, 3].map(index => ({
     instrumentId: "SYN-BTC",

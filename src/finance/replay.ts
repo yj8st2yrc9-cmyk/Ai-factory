@@ -12,7 +12,7 @@ import {
   type MehyAssessment
 } from "./assessment.js";
 import { createJournalRecord, type JournalLesson, type MehyJournalRecord } from "./journal.js";
-import type { ClosedLesson } from "./lessons.js";
+import { scoreLessonBenchmark, type ClosedLesson } from "./lessons.js";
 import { setOpenRisk } from "./portfolio-risk.js";
 import { runWalkForward, type WalkForwardResult } from "./walkforward.js";
 import type { TapeTrade } from "./market-tape.js";
@@ -144,6 +144,23 @@ function simulateFill(
   };
 }
 
+function midAtOrBefore(tape: MarketTape, utc: string): number | null {
+  const quote = [...tape.events].reverse().find(event => event.kind === "quote" && event.timestampUtc <= utc);
+  if (!quote || quote.kind !== "quote") return null;
+  const mid = Number(quoteMid(quote));
+  return Number.isFinite(mid) && mid > 0 ? mid : null;
+}
+
+function lessonBenchmark(tape: MarketTape, entryUtc: string | null, exitUtc: string, entryPrice: string | null, exitPrice: string | null) {
+  const start = entryUtc ? midAtOrBefore(tape, entryUtc) : null;
+  const end = midAtOrBefore(tape, exitUtc);
+  const entry = entryPrice ? Number(entryPrice) : null;
+  const exit = exitPrice ? Number(exitPrice) : null;
+  const tradeReturn = entry && exit && entry > 0 ? exit / entry - 1 : null;
+  const holdReturn = start && end ? end / start - 1 : null;
+  return scoreLessonBenchmark(tradeReturn, holdReturn);
+}
+
 function assertNoPeeking(tape: MarketTape, decisionUtc: string): void {
   const visible = tapeWindowBefore(tape, decisionUtc).events;
   for (const event of visible) {
@@ -176,6 +193,7 @@ export function replayTape(tape: MarketTape, config: ReplayConfig = DEFAULT_REPL
   const equityCurve: string[] = [config.startingCashUsd];
   let barsInPosition = 0;
   let entryPrice: string | null = null;
+  let entryUtc: string | null = null;
   let peakPrice: string | null = null;
   let worstPrice: string | null = null;
   let stopPrice: string | null = null;
@@ -216,6 +234,7 @@ export function replayTape(tape: MarketTape, config: ReplayConfig = DEFAULT_REPL
           positionSize = paperFill.filledSize;
           entryCost = totalCost;
           entryPrice = paperFill.vwap;
+          entryUtc = quote.timestampUtc;
           peakPrice = paperFill.vwap;
           worstPrice = paperFill.vwap;
           stopPrice = assessment.positionStopPrice ?? positionStopPrice(paperFill.vwap, null);
@@ -292,7 +311,10 @@ export function replayTape(tape: MarketTape, config: ReplayConfig = DEFAULT_REPL
         ruleFollowed: true,
         lesson: paperFill.side === "buy"
           ? "Ingresso paper registrato con fill, slippage minimo e stop -15%."
-          : "Uscita paper registrata: confrontare fill atteso e fill osservato."
+          : "Uscita paper registrata: confrontare fill atteso e fill osservato.",
+        ...(paperFill.side === "sell"
+          ? lessonBenchmark(tape, entryUtc, quote.timestampUtc, entryPrice, paperFill.vwap)
+          : { excessVsFlat: null, excessVsHold: null, benchmark: "non disponibile" as const })
       } : null
     });
     const closed = journal.at(-1)?.lesson;
@@ -353,7 +375,8 @@ export function replayTape(tape: MarketTape, config: ReplayConfig = DEFAULT_REPL
           worstPointR: null,
           context: `${tape.instrumentId} chiusura mark-to-market`,
           ruleFollowed: true,
-          lesson: "La posizione paper residua è stata chiusa sull'ultima quota. Nessun ordine live."
+          lesson: "La posizione paper residua è stata chiusa sull'ultima quota. Nessun ordine live.",
+          ...lessonBenchmark(tape, entryUtc, last.timestampUtc, entryPrice, paperFill.vwap)
         }
       });
     }
