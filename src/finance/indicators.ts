@@ -91,6 +91,9 @@ export function readIndicators(trades: readonly TapeTrade[], quotes: readonly Ta
       ranges.push(Math.max(high - low, Math.abs(high - prev), Math.abs(low - prev)));
     }
     atr = mean(ranges.slice(-14));
+  } else if (closes.length >= 2) {
+    const ranges = closes.slice(1).map((price, index) => Math.abs(price - closes[index]));
+    atr = mean(ranges.slice(-14));
   }
   let vwapNum = 0;
   let vwapDen = 0;

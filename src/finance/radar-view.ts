@@ -300,7 +300,9 @@ export function mapRadarScreen(report: RadarTabReport, nowUtc = new Date().toISO
     costLine: report.brain.costs?.totalRate ? formatPercent(report.brain.costs.totalRate, 3) : "non disponibile",
     debateLine: report.brain.debate?.summary ?? "non disponibile",
     indicatorLine: report.brain.indicators?.rsi ? `RSI ${formatDecimal(report.brain.indicators.rsi, 1)} · ATR ${report.brain.indicators.atr ? formatDecimal(report.brain.indicators.atr, 2) : "non disponibile"}` : "non disponibile",
-    tearSheetLine: report.replay.tearSheet?.sharpe ? `Sharpe ${formatDecimal(report.replay.tearSheet.sharpe, 2)} · Sortino ${report.replay.tearSheet.sortino ? formatDecimal(report.replay.tearSheet.sortino, 2) : "non disponibile"}` : "non disponibile",
+    tearSheetLine: report.replay.tearSheet
+      ? `Sharpe ${report.replay.tearSheet.sharpe ? formatDecimal(report.replay.tearSheet.sharpe, 2) : "non disponibile"} · DD ${formatPercent(report.replay.tearSheet.maxDrawdown, 2)}`
+      : "non disponibile",
     lensLine: report.brain.lenses?.map(lens => `${lens.name}: ${lens.stance}`).join(" · ") || "non disponibile",
     sparkline: marketReady ? sparkline(report.recentPrices) : "",
     bids: bookLevels(quote?.bids ?? [], maxSize),
