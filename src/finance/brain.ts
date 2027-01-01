@@ -8,7 +8,7 @@ import {
 } from "./assessment.js";
 import { createJournalRecord, type MehyJournalRecord } from "./journal.js";
 import { buildPaperDecision, type MehyPaperDecision } from "./paper-decision.js";
-import { evaluateRisk, hardStopPrice } from "./risk.js";
+import { drawdownBrake, evaluateRisk, positionStopPrice } from "./risk.js";
 import { MEHY_SPECIALISTS } from "./specialists.js";
 import { buildCostBreakdown, type CostBreakdown } from "./costs.js";
 import { quoteMicroprice } from "./microprice.js";
@@ -91,6 +91,8 @@ export interface MehyBrainDecision {
   debate: DebateResult;
   lenses: InvestorLens[];
   indicators: IndicatorReading;
+  positionStopPrice: string | null;
+  exitBlockedReason: string | null;
 }
 
 function visibleEvents(tape: MarketTape | null, asOfUtc: string) {
@@ -371,8 +373,9 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
   const spreadWidened = Boolean(
     quote && previousQuote && compareDecimal(quoteSpread(quote), multiplyDecimal(quoteSpread(previousQuote), "2", 8)) > 0
   );
-  const mark = quote?.bid ?? lastTrade?.price ?? null;
-  const stopPrice = context.paperEntryPrice ? hardStopPrice(context.paperEntryPrice) : null;
+  const mark = quote?.bid ?? null;
+  const stopPrice = context.paperStopPrice
+    ?? (context.paperEntryPrice ? positionStopPrice(context.paperEntryPrice, indicators.atr) : null);
   const peakPrice = context.paperPeakPrice ?? null;
   const hardStopHit = Boolean(context.inPaperPosition && mark && stopPrice && compareDecimal(mark, stopPrice) <= 0);
   const trailPrice = context.paperPeakPrice ? multiplyDecimal(context.paperPeakPrice, "0.95", 8) : null;
@@ -386,7 +389,8 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
     trailPrice &&
     compareDecimal(mark, trailPrice) <= 0
   );
-  const exitNow = context.inPaperPosition && (signalSupportsExit || spreadWidened || !sniperReady || hardStopHit || trailHit);
+  const brakeExit = context.inPaperPosition && drawdownBrake(context.paperDrawdown ?? "0") === "0";
+  const exitNow = context.inPaperPosition && (signalSupportsExit || spreadWidened || !sniperReady || hardStopHit || trailHit || brakeExit);
   opinions.push(opinion(
     "EXIT",
     "valid",
@@ -460,8 +464,9 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
     accountUsd: context.paperAccountUsd ?? "500.00",
     drawdown: context.paperDrawdown ?? "0",
     entryPrice: quote?.ask ?? lastTrade?.price ?? null,
-    stopPrice: null,
+    stopPrice: context.paperStopPrice ?? null,
     atr: indicators.atr,
+    costRate: costs.totalRate,
     costsComplete: costs.complete,
     memeSafetyReasons: memeSafety.reasons
   });
@@ -476,9 +481,18 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
     { veto: riskVeto ? "yes" : "no", paperSizeUsd: riskVeto ? "0" : paperSizeUsd }
   ));
 
+  const quoteFresh = Boolean(quote && quoteAge !== null && quoteAge <= context.maxQuoteAgeMs && quoteAge >= 0);
+  const sellLiquid = Boolean(sellFill?.complete);
+  let exitBlockedReason: string | null = null;
+  if (context.inPaperPosition && exitNow) {
+    if (!quote || !mark) exitBlockedReason = "USCITA_PREZZO_ASSENTE";
+    else if (!quoteFresh) exitBlockedReason = "USCITA_PREZZO_STANTIO";
+    else if (!sellLiquid) exitBlockedReason = "USCITA_LIQUIDITA_INSUFFICIENTE";
+  }
+
   let action: AssessmentAction = "NO_TRADE";
-  if (!riskVeto && context.inPaperPosition && exitNow) action = "PAPER_EXIT_CANDIDATE";
-  else if (!riskVeto && context.inPaperPosition) action = "HOLD";
+  if (context.inPaperPosition && exitNow && !exitBlockedReason) action = "PAPER_EXIT_CANDIDATE";
+  else if (context.inPaperPosition) action = "HOLD";
   else if (!riskVeto && chiefProposal !== "NO_TRADE" && signalSupportsLong && sniperReady) action = "PAPER_LONG_CANDIDATE";
   else if (!riskVeto) action = "HOLD";
 
@@ -493,6 +507,8 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
     `SKEPTIC ${skeptic.verdict} t ${skeptic.tStat ?? "n/d"} bar ${skeptic.luckBar}`,
     `COSTI ${costs.totalRate ?? "incompleti"}`,
     `FRENO ${risk.brakeMultiplier}`,
+    `STOP ${stopPrice ?? (quote?.ask ? positionStopPrice(quote.ask, indicators.atr) : "non disponibile")}`,
+    exitBlockedReason ? `USCITA_BLOCCATA ${exitBlockedReason}` : "USCITA libera o non richiesta",
     `action ${action}`,
     "execution none"
   ];
@@ -561,7 +577,9 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
     microprice,
     debate,
     lenses,
-    indicators
+    indicators,
+    positionStopPrice: stopPrice ?? (quote?.ask ? positionStopPrice(quote.ask, indicators.atr) : null),
+    exitBlockedReason
   };
   decision.paperDecision = buildPaperDecision(decision, tape);
   return decision;

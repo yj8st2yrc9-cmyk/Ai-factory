@@ -43,6 +43,7 @@ export interface AssessmentContext {
   paperDrawdown?: string;
   paperEntryPrice?: string | null;
   paperPeakPrice?: string | null;
+  paperStopPrice?: string | null;
 }
 
 export const DEFAULT_ASSESSMENT_CONTEXT: AssessmentContext = {
@@ -109,6 +110,7 @@ export interface MehyAssessment {
   risk: RiskReading;
   journalId: string;
   journal: MehyJournalRecord;
+  positionStopPrice: string | null;
 }
 
 function tradesInWindow(events: readonly TapeEvent[]): TapeTrade[] {
@@ -193,6 +195,7 @@ function assessmentFromBrain(
     signal: brain.signal,
     risk: { veto: brain.riskVeto, reasons: brain.riskReasons },
     journalId: brain.journalId,
-    journal: { ...brain.journalRecord, source: "assessment" }
+    journal: { ...brain.journalRecord, source: "assessment" },
+    positionStopPrice: brain.positionStopPrice
   };
 }

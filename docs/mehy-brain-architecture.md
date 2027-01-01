@@ -106,10 +106,12 @@ Un solo elenco di 13 moduli, condiviso da floor, assessment e brain:
 - SIGNAL e SNIPER leggono il microprice del book.
 - Nessun peeking: segnale e assessment usano solo eventi con timestamp strettamente precedente alla decisione. Il replay lo asserisce.
 - Memecoin: LP bloccata e mint revocata obbligatorie; sconosciuto = rifiuto. Top-10 holder < 25%. Volume ≥ 3× la media dei 30 minuti precedenti. Feed ignoto resta `non disponibile` e rifiuta.
-- Stop paper −15% e take-profit trailing al 5% dal massimo, solo sulla posizione paper.
+- Stop paper unico per tutta la vita della posizione: 2×ATR, mai sotto il −15% di perdita massima. Size, EXIT e JOURNAL usano quello stop. La size tiene la perdita allo stop, costi di andata e ritorno inclusi, dentro lo 0,5% del conto moltiplicato per il freno di drawdown.
+- Una posizione paper aperta può chiudersi quando EXIT lo chiede, anche se RISK vieta un nuovo ingresso. Servono un prezzo fresco e liquidità in vendita. Se l'uscita non può avvenire, il JOURNAL scrive il motivo. Prezzi inventati o stantii non chiudono nulla.
+- Lo sweep registra le nove combinazioni una sola volta. Ripetere la stessa valutazione non alza la luck bar. Una combinazione nuova conta come prova nuova.
 - Dibattito BULL vs BEAR prima di CHIEF, registrato nel JOURNAL e sul Radar.
-- Size RISK: se l'ATR c'è, lo stop di sizing è 2×ATR; altrimenti resta lo stop −15%.
-- Replay: tear sheet con Sharpe, Sortino, Calmar, drawdown, win rate, profit factor, esposizione. Uno sweep compatto di lookback e soglia momentum aggiunge prove al registro e alza la luck bar di SKEPTIC.
+- Size RISK: stop unico 2×ATR, con pavimento −15%. La perdita a quello stop, più i costi, resta nel budget di rischio.
+- Replay: tear sheet con Sharpe, Sortino, Calmar, drawdown, win rate, profit factor, esposizione. Uno sweep compatto di lookback e soglia momentum registra ogni combinazione una sola volta; ripetere la valutazione non alza di nuovo la luck bar.
 - CCXT: solo ticker, book e trade pubblici di Binance, Coinbase e Kraken, come controllo incrociato. Credenziali, `createOrder` e `cancelOrder` non sono disponibili.
 
 ## Cosa non è stato integrato

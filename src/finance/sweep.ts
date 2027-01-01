@@ -1,15 +1,22 @@
-import { recordTrial, trialCount } from "./skeptic.js";
+import { listTrials, recordTrial, trialCount } from "./skeptic.js";
 import type { MarketTape, TapeTrade } from "./market-tape.js";
 
 const LOOKBACKS = [6, 8, 10];
 const ENTRIES = ["0.006", "0.008", "0.010"];
-const swept = new Set<string>();
+const MAX_CACHE = 32;
 
 export interface SweepResult {
   trialsAdded: number;
   bestLookback: number;
   bestEntry: string;
   bestScore: string | null;
+}
+
+const registered = new Set<string>();
+const cache = new Map<string, SweepResult>();
+
+function comboId(lookback: number, entry: string): string {
+  return `lookback ${lookback} entry ${entry}`;
 }
 
 function momentumScore(trades: TapeTrade[], lookback: number, entry: string): number | null {
@@ -32,39 +39,60 @@ function momentumScore(trades: TapeTrade[], lookback: number, entry: string): nu
   return (mean / std) * Math.sqrt(returns.length);
 }
 
-/** Compact paper sweep. Every combination is a trial for the luck bar. It does not change the live champion by itself. */
+function remember(key: string, result: SweepResult): SweepResult {
+  cache.set(key, result);
+  if (cache.size > MAX_CACHE) {
+    const oldest = cache.keys().next().value;
+    if (oldest) cache.delete(oldest);
+  }
+  return result;
+}
+
+/**
+ * Compact paper sweep. The nine combinations are independent trials only once.
+ * Later refreshes recompute the score from data strictly before asOfUtc and
+ * return the same result for the same tape and decision timestamp.
+ */
 export function runParameterSweep(tape: MarketTape, asOfUtc: string): SweepResult {
-  const key = `${tape.instrumentId}.${tape.events.at(-1)?.timestampUtc ?? "none"}`;
   const trades = tape.events.filter((event): event is TapeTrade => event.kind === "trade" && event.timestampUtc < asOfUtc);
+  const key = `${tape.instrumentId}|${asOfUtc}|${trades.length}|${trades.at(-1)?.timestampUtc ?? "none"}`;
+  const cached = cache.get(key);
+  if (cached) return cached;
+
   let bestScore: number | null = null;
   let bestLookback = 8;
   let bestEntry = "0.008";
   let added = 0;
-  if (!swept.has(key)) {
-    for (const lookback of LOOKBACKS) {
-      for (const entry of ENTRIES) {
-        recordTrial("signal.momentum.sweep", `lookback ${lookback} entry ${entry}`, asOfUtc);
+  for (const lookback of LOOKBACKS) {
+    for (const entry of ENTRIES) {
+      const id = comboId(lookback, entry);
+      const already = registered.has(id) || listTrials().some(trial => trial.idea === "signal.momentum.sweep" && trial.change === id);
+      if (!already) {
+        recordTrial("signal.momentum.sweep", id, asOfUtc);
+        registered.add(id);
         added += 1;
-        const score = momentumScore(trades, lookback, entry);
-        if (score !== null && (bestScore === null || score > bestScore)) {
-          bestScore = score;
-          bestLookback = lookback;
-          bestEntry = entry;
-        }
+      } else {
+        registered.add(id);
+      }
+      const score = momentumScore(trades, lookback, entry);
+      if (score !== null && (bestScore === null || score > bestScore)) {
+        bestScore = score;
+        bestLookback = lookback;
+        bestEntry = entry;
       }
     }
-    swept.add(key);
   }
-  return {
+  return remember(key, {
     trialsAdded: added,
     bestLookback,
     bestEntry,
     bestScore: bestScore === null ? null : bestScore.toFixed(8)
-  };
+  });
 }
 
 export function clearSweepMemory(): void {
-  swept.clear();
+  registered.clear();
+  cache.clear();
 }
 
 export function sweepTrialCount(): number {

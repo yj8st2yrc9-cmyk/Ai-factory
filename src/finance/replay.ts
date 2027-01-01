@@ -14,7 +14,7 @@ import {
 import { createJournalRecord, type JournalLesson, type MehyJournalRecord } from "./journal.js";
 import { decisionAfter } from "./clock.js";
 import { applyMinimumSlippagePrice, floorSlippage } from "./costs.js";
-import { hardStopPrice } from "./risk.js";
+import { positionStopPrice } from "./risk.js";
 import { tapeWindowBefore } from "./market-tape.js";
 import { buildTearSheet, type TearSheet } from "./tearsheet.js";
 import { runParameterSweep, type SweepResult } from "./sweep.js";
@@ -168,6 +168,7 @@ export function replayTape(tape: MarketTape, config: ReplayConfig = DEFAULT_REPL
   let entryPrice: string | null = null;
   let peakPrice: string | null = null;
   let worstPrice: string | null = null;
+  let stopPrice: string | null = null;
 
   for (const quote of quotes) {
     const decisionUtc = decisionAfter(quote.timestampUtc);
@@ -179,7 +180,8 @@ export function replayTape(tape: MarketTape, config: ReplayConfig = DEFAULT_REPL
       paperAccountUsd: cash,
       paperDrawdown: maxDrawdown,
       paperEntryPrice: entryPrice,
-      paperPeakPrice: peakPrice
+      paperPeakPrice: peakPrice,
+      paperStopPrice: stopPrice
     }, feeds);
     assessments.push(assessment);
 
@@ -202,6 +204,7 @@ export function replayTape(tape: MarketTape, config: ReplayConfig = DEFAULT_REPL
           entryPrice = paperFill.vwap;
           peakPrice = paperFill.vwap;
           worstPrice = paperFill.vwap;
+          stopPrice = assessment.positionStopPrice ?? positionStopPrice(paperFill.vwap, null);
           paperEntries += 1;
           slippages.push(paperFill.slippage);
           note = `${tape.instrumentId} paper buy ${paperFill.filledSize} at VWAP ${paperFill.vwap}, slippage ${paperFill.slippage}, fee ${paperFill.feeUsd}. Size from depth ${paperNotional} USD. No live order.`;
@@ -264,8 +267,8 @@ export function replayTape(tape: MarketTape, config: ReplayConfig = DEFAULT_REPL
         actualFill: paperFill.vwap,
         expectedSlippage: "0.001",
         actualSlippage: paperFill.slippage,
-        worstPointR: worstPrice && entryPrice ? divideDecimal(subtractDecimal(entryPrice, worstPrice, 8), multiplyDecimal(entryPrice, "0.15", 8), 8) : null,
-        context: `${tape.instrumentId} ${assessment.action} stop ${hardStopPrice(entryPrice)}`,
+        worstPointR: worstPrice && entryPrice && stopPrice ? divideDecimal(subtractDecimal(entryPrice, worstPrice, 8), subtractDecimal(entryPrice, stopPrice, 8), 8) : null,
+        context: `${tape.instrumentId} ${assessment.action} stop ${stopPrice ?? "non disponibile"}`,
         ruleFollowed: true,
         lesson: paperFill.side === "buy"
           ? "Ingresso paper registrato con fill, slippage minimo e stop -15%."
@@ -276,6 +279,7 @@ export function replayTape(tape: MarketTape, config: ReplayConfig = DEFAULT_REPL
       entryPrice = null;
       peakPrice = null;
       worstPrice = null;
+      stopPrice = null;
     }
   }
 

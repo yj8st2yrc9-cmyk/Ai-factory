@@ -19,7 +19,8 @@ export interface MehyPaperDecision {
 
 export function buildPaperDecision(brain: MehyBrainDecision, tape: MarketTape | null): MehyPaperDecision {
   const decisionId = `paper.${brain.journalId}`;
-  if (!tape || brain.riskVeto || (brain.action !== "PAPER_LONG_CANDIDATE" && brain.action !== "PAPER_EXIT_CANDIDATE")) {
+  const exitAllowed = brain.action === "PAPER_EXIT_CANDIDATE" && !brain.exitBlockedReason;
+  if (!tape || (!exitAllowed && brain.riskVeto) || (brain.action !== "PAPER_LONG_CANDIDATE" && brain.action !== "PAPER_EXIT_CANDIDATE")) {
     return {
       contractVersion: PAPER_DECISION_CONTRACT,
       authority: "meta",
