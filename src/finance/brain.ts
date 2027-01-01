@@ -201,7 +201,7 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
     socialFeed?.campaignSuspected ? "oppose" : socialFeed ? "review" : "abstain",
     socialFeed
       ? `SHILL legge ${socialFeed.source} al ${socialFeed.observedAtUtc}: ${socialFeed.postCount ?? 0} articoli, tono ${socialFeed.tone ?? "n/d"}, campagna ${socialFeed.campaignSuspected === null ? "non misurata" : socialFeed.campaignSuspected ? "sospetta" : "non segnalata"}.`
-      : `SHILL si astiene: ${feeds.social.reason} I print non dimostrano una campagna.`,
+      : `SHILL si astiene: ${feeds.social.reason}. I print non dimostrano una campagna.`,
     {
       postCount: socialFeed?.postCount === null || socialFeed?.postCount === undefined ? null : String(socialFeed.postCount),
       observedAtUtc: socialFeed?.observedAtUtc ?? null,
