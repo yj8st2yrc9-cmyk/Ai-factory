@@ -64,6 +64,9 @@ function summaryOf(input: {
       ? `Lezioni attive: ${input.brain.activeLessons.map(item => `${item.domain} ×${item.count}`).join(", ")}.`
       : "Lezioni attive: non disponibile.",
     input.brain.dissent?.length ? `Dissenso: ${input.brain.dissent.length} pareri contrari.` : "Dissenso: nessuno.",
+    input.brain.institutional?.status === "ready"
+      ? `Istituzionali 13F: ${input.brain.institutional.moves.map(move => `${move.filer} ${move.change}`).join(", ") || "nessun movimento"}. ${input.brain.institutional.freshness}. ${input.brain.institutional.lagLabel}.`
+      : "Istituzionali 13F: non disponibile.",
     "Nessun ordine live."
   ].join(" ");
 }

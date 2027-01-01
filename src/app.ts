@@ -19,6 +19,7 @@ import { readRadarTab } from "./finance/radar-report.js";
 import { loadLiveMehyFeeds } from "./finance/live-feeds.js";
 import { loadLiveRadarTape, type LiveRadarTapeResult } from "./finance/live-radar-tape.js";
 import { loadLiveRiskContext } from "./finance/live-risk-feeds.js";
+import { loadInstitutional13F } from "./finance/sec-13f-live.js";
 import { mapRadarScreen, renderRadarHtml } from "./finance/radar-view.js";
 import type { MehyFeeds } from "./finance/feeds.js";
 
@@ -80,7 +81,7 @@ export function createApp(dependencies: AppDependencies = {}) {
           cachedLiveFeeds = feeds;
           return feeds;
         });
-    const [feeds, liveTape, riskContext] = await Promise.all([
+    const [feeds, liveTape, riskContext, institutional] = await Promise.all([
       feedsPromise,
       (dependencies.loadLiveTape ?? loadLiveRadarTape)(resolvedInstrument),
       dependencies.loadRiskContext
@@ -103,7 +104,8 @@ export function createApp(dependencies: AppDependencies = {}) {
               correlation: null,
               rug: null
             })
-          : loadLiveRiskContext(resolvedInstrument, new Date().toISOString())
+          : loadLiveRiskContext(resolvedInstrument, new Date().toISOString()),
+      dependencies.loadLiveTape ? Promise.resolve(null) : loadInstitutional13F(resolvedInstrument, new Date().toISOString())
     ]);
     cachedLiveFeeds = feeds;
     const chainFeeds = riskContext.rug ? {
@@ -136,7 +138,8 @@ export function createApp(dependencies: AppDependencies = {}) {
       asOfUtc: liveTape.asOfUtc,
       market: liveTape.market,
       leverage: riskContext.leverage,
-      correlation: riskContext.correlation
+      correlation: riskContext.correlation,
+      institutional
     });
   }
 

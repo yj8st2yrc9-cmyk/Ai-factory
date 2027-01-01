@@ -57,6 +57,7 @@ export interface RadarScreenModel {
   lessonLine: string;
   leverageLine: string;
   portfolioLine: string;
+  institutionalLine: string;
   sparkline: string;
   bids: RadarBookLevelView[];
   asks: RadarBookLevelView[];
@@ -322,6 +323,9 @@ export function mapRadarScreen(report: RadarTabReport, nowUtc = new Date().toISO
     leverageLine: report.brain.leverage?.status === "ready"
       ? `${report.brain.leverage.reason} · percentile ${report.brain.leverage.percentile ?? "non disponibile"}`
       : "non disponibile",
+    institutionalLine: report.brain.institutional?.status === "ready"
+      ? `${report.brain.institutional.moves.map(move => `${move.filer} ${move.change}`).join(" · ") || "nessun movimento"} · ${report.brain.institutional.freshness} · ${report.brain.institutional.lagLabel}`
+      : "non disponibile",
     portfolioLine: report.brain.portfolioRisk
       ? `rischio ${report.brain.portfolioRisk.openRisk} · tetto ${report.brain.portfolioRisk.totalCap} · correlazione ${report.brain.portfolioRisk.correlation ?? "non disponibile"}`
       : "non disponibile",
@@ -435,7 +439,8 @@ export function renderRadarHtml(model: RadarScreenModel): string {
     ["Peer review", model.peerLine],
     ["Lezioni", model.lessonLine],
     ["Leva", model.leverageLine],
-    ["Rischio aperto", model.portfolioLine]
+    ["Rischio aperto", model.portfolioLine],
+    ["Istituzionali", model.institutionalLine]
   ].map(([label, value]) => `<div class="kpi"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`).join("");
   const bookRows = Math.max(model.bids.length, model.asks.length);
   const book = Array.from({ length: bookRows }, (_, index) => {

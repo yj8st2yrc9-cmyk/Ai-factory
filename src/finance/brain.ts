@@ -71,6 +71,7 @@ export interface MehyBrainInput {
   priorLessons?: ClosedLesson[];
   leverage?: LeverageReading | null;
   correlation?: number | null;
+  institutional?: import("./sec-13f.js").InstitutionalReading | null;
 }
 
 export interface MehyBrainDecision {
@@ -114,6 +115,7 @@ export interface MehyBrainDecision {
   activeLessons: ActiveLesson[];
   leverage: LeverageReading | null;
   portfolioRisk: ReturnType<typeof readPortfolioRisk> | null;
+  institutional: import("./sec-13f.js").InstitutionalReading | null;
 }
 
 function visibleEvents(tape: MarketTape | null, asOfUtc: string) {
@@ -235,9 +237,12 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
       filings: fundamentalFeed ? fundamentalFeed.source : null,
       revenueUsd: fundamentalFeed?.revenueUsd ?? null,
       earningsUsd: fundamentalFeed?.earningsUsd ?? null,
-      observedAtUtc: fundamentalFeed?.observedAtUtc ?? null
+      observedAtUtc: fundamentalFeed?.observedAtUtc ?? null,
+      institutional: input.institutional?.status === "ready" ? input.institutional.reason : "non disponibile",
+      institutionalLag: input.institutional?.lagLabel ?? "segnale lento: il 13F arriva fino a 45 giorni dopo la fine del trimestre"
     }
   ));
+  opinions[opinions.length - 1].statement = `${opinions[opinions.length - 1].statement} 13F: ${input.institutional?.status === "ready" ? `${input.institutional.reason} ${input.institutional.lagLabel}.` : "non disponibile."}`;
 
   const macroFeed = feeds.macro.read(asOfUtc);
   opinions.push(opinion(
@@ -651,7 +656,8 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
     dissent,
     activeLessons: lessons,
     leverage: input.leverage ?? null,
-    portfolioRisk: portfolio
+    portfolioRisk: portfolio,
+    institutional: input.institutional ?? null
   };
   decision.paperDecision = buildPaperDecision(decision, tape);
   return decision;
