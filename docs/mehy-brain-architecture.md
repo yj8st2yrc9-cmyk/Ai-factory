@@ -11,11 +11,13 @@ Mehy è il piano di ricerca Wall Street dentro Effectory. Legge dati di mercato,
 ```
 input di mercato
   -> specialisti di contesto (SCOUT, FUNDAMENTAL, MACRO, SHILL, WHALE, RUG)
+  -> pareri indipendenti sigillati
+  -> peer review (nessuno rivede se stesso; i rilievi sono segnali, non un voto)
+  -> una revisione limitata per specialista
   -> CHIEF (proposta di decisione)
-  -> SIGNAL / SNIPER / EXIT (direzione, timing paper, uscita paper)
-  -> RISK (veto, size, freno di drawdown, costi)
+  -> RISK (veto assoluto, size, freno di drawdown, costi)
   -> SKEPTIC (t-stat, luck bar, promozione)
-  -> JOURNAL
+  -> JOURNAL (dissenso e lezioni)
   -> Radar
 ```
 
@@ -29,6 +31,8 @@ Regole fisse:
 - SNIPER non crea un ordine. Dice se il book paper è pronto.
 - EXIT non chiude una posizione reale. Propone un'uscita paper.
 - JOURNAL conserva proposta, dissenso, veto e motivo in `mehy.journal.v1`.
+- La peer review non è una maggioranza. Una revisione può solo restringere un parere favorevole. RISK resta l'unico veto.
+- Una lezione del JOURNAL diventa attiva solo dopo almeno 3 ricorrenze sullo stesso strumento, e solo se il trade si è chiuso prima della decisione. La lezione può abbassare la confidenza. Non aggira RISK, stop, dati stantii o il divieto di peeking.
 - Radar legge il payload. Non esegue.
 - Il ledger paper può registrare solo `mehy.paper.decision.v1`. Il percorso live resta impossibile.
 

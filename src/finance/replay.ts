@@ -12,6 +12,7 @@ import {
   type MehyAssessment
 } from "./assessment.js";
 import { createJournalRecord, type JournalLesson, type MehyJournalRecord } from "./journal.js";
+import type { ClosedLesson } from "./lessons.js";
 import { decisionAfter } from "./clock.js";
 import { applyMinimumSlippagePrice, floorSlippage } from "./costs.js";
 import { positionStopPrice } from "./risk.js";
@@ -89,6 +90,7 @@ export interface ReplayConfig {
   startingCashUsd: string;
   feeBps: string;
   context: AssessmentContext;
+  collaboration?: boolean;
 }
 
 export const DEFAULT_REPLAY_CONFIG: ReplayConfig = {
@@ -169,6 +171,8 @@ export function replayTape(tape: MarketTape, config: ReplayConfig = DEFAULT_REPL
   let peakPrice: string | null = null;
   let worstPrice: string | null = null;
   let stopPrice: string | null = null;
+  const closedLessons: ClosedLesson[] = [];
+  const collaboration = config.collaboration !== false;
 
   for (const quote of quotes) {
     const decisionUtc = decisionAfter(quote.timestampUtc);
@@ -182,7 +186,7 @@ export function replayTape(tape: MarketTape, config: ReplayConfig = DEFAULT_REPL
       paperEntryPrice: entryPrice,
       paperPeakPrice: peakPrice,
       paperStopPrice: stopPrice
-    }, feeds);
+    }, feeds, { collaboration, priorLessons: closedLessons });
     assessments.push(assessment);
 
     let paperFill: PaperSimFill | null = null;
@@ -275,6 +279,14 @@ export function replayTape(tape: MarketTape, config: ReplayConfig = DEFAULT_REPL
           : "Uscita paper registrata: confrontare fill atteso e fill osservato."
       } : null
     });
+    const closed = journal.at(-1)?.lesson;
+    if (paperFill?.side === "sell" && closed) {
+      closedLessons.push({
+        instrumentId: tape.instrumentId,
+        closedAtUtc: decisionAfter(quote.timestampUtc),
+        lesson: closed
+      });
+    }
     if (paperFill?.side === "sell") {
       entryPrice = null;
       peakPrice = null;

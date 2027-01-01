@@ -19,6 +19,14 @@ import { readIndicators, type IndicatorReading } from "./indicators.js";
 import { runDebate, type DebateResult } from "./debate.js";
 import { readInvestorLenses, type InvestorLens } from "./lenses.js";
 import { runParameterSweep } from "./sweep.js";
+import { activeLessons, type ActiveLesson, type ClosedLesson } from "./lessons.js";
+import {
+  reviewSealedAssessments,
+  reviseAfterReview,
+  visibleDissent,
+  type FinancePeerReview,
+  type SpecialistRevision
+} from "./peer-review.js";
 import {
   addDecimal,
   compareDecimal,
@@ -56,6 +64,8 @@ export interface MehyBrainInput {
   context?: Partial<AssessmentContext>;
   feeds?: MehyFeeds;
   requestedLiveExecution?: boolean;
+  collaboration?: boolean;
+  priorLessons?: ClosedLesson[];
 }
 
 export interface MehyBrainDecision {
@@ -93,6 +103,10 @@ export interface MehyBrainDecision {
   indicators: IndicatorReading;
   positionStopPrice: string | null;
   exitBlockedReason: string | null;
+  peerReviews: FinancePeerReview[];
+  revisions: SpecialistRevision[];
+  dissent: string[];
+  activeLessons: ActiveLesson[];
 }
 
 function visibleEvents(tape: MarketTape | null, asOfUtc: string) {
@@ -431,6 +445,32 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
     }
   ));
 
+  const collaboration = input.collaboration !== false;
+  const sealed = opinions.map(item => ({ ...item, facts: { ...item.facts } }));
+  const peerReviews = collaboration ? reviewSealedAssessments(sealed) : [];
+  const lessons = collaboration
+    ? activeLessons(input.priorLessons ?? [], tape?.instrumentId ?? "none", asOfUtc)
+    : [];
+  const revised = collaboration ? reviseAfterReview(sealed, peerReviews, lessons) : { opinions: sealed, revisions: [] };
+  opinions.length = 0;
+  opinions.push(...revised.opinions);
+  const revisedSignal = opinions.find(item => item.specialist === "SIGNAL");
+  const revisedSniper = opinions.find(item => item.specialist === "SNIPER");
+  const signalAllowsLong = signalSupportsLong && revisedSignal?.stance === "support";
+  const sniperAllowsLong = sniperReady && revisedSniper?.stance === "support";
+  if (collaboration) {
+    const revisedScout = opinions.find(item => item.specialist === "SCOUT");
+    const revisedRug = opinions.find(item => item.specialist === "RUG");
+    const chief = opinions.find(item => item.specialist === "CHIEF");
+    chiefProposal = revisedScout?.stance === "support" && revisedRug?.stance !== "oppose" && liquidityOk && debate.winner !== "BEAR"
+      ? "HOLD"
+      : "NO_TRADE";
+    if (chief) {
+      chief.statement = `${chief.statement} Dopo la peer review CHIEF propone ${chiefProposal}.`;
+      chief.facts = { ...chief.facts, proposal: chiefProposal };
+    }
+  }
+
   const risk = evaluateRisk({
     tapePresent: Boolean(tape),
     windowEmpty: Boolean(tape && visible.length === 0),
@@ -452,7 +492,7 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
     universe: context.universe,
     momentumComplete: signal.momentum !== null,
     sniperReady: scoutOk ? sniperReady : null,
-    rugOppose: opinions.find(item => item.specialist === "RUG")?.stance === "oppose",
+    rugOppose: opinions.find(item => item.specialist === "RUG")?.stance === "oppose" || sealed.find(item => item.specialist === "RUG")?.stance === "oppose",
     shillCampaign: Boolean(socialFeed?.campaignSuspected),
     currencyUsd: tape?.currency === "USD" || !tape,
     qualityComplete: tape ? tape.quality === "complete" : false,
@@ -493,7 +533,7 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
   let action: AssessmentAction = "NO_TRADE";
   if (context.inPaperPosition && exitNow && !exitBlockedReason) action = "PAPER_EXIT_CANDIDATE";
   else if (context.inPaperPosition) action = "HOLD";
-  else if (!riskVeto && chiefProposal !== "NO_TRADE" && signalSupportsLong && sniperReady) action = "PAPER_LONG_CANDIDATE";
+  else if (!riskVeto && chiefProposal !== "NO_TRADE" && signalAllowsLong && sniperAllowsLong) action = "PAPER_LONG_CANDIDATE";
   else if (!riskVeto) action = "HOLD";
 
   const journal = [
@@ -510,8 +550,14 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
     `STOP ${stopPrice ?? (quote?.ask ? positionStopPrice(quote.ask, indicators.atr) : "non disponibile")}`,
     exitBlockedReason ? `USCITA_BLOCCATA ${exitBlockedReason}` : "USCITA libera o non richiesta",
     `action ${action}`,
+    collaboration
+      ? `PEER ${peerReviews.length} review, revisioni ${revised.revisions.map(item => item.specialist).join(",") || "nessuna"}`
+      : "PEER non disponibile",
+    lessons.length ? `LEZIONI ${lessons.map(item => `${item.domain} x${item.count}`).join(", ")}` : "LEZIONI nessuna attiva",
     "execution none"
   ];
+  const dissent = visibleDissent(opinions, action);
+  if (dissent.length) journal.push(`DISSENSO ${dissent.join(" | ")}`);
   const journalId = `journal.${tape?.instrumentId ?? "none"}.${asOfUtc}.${action}`;
   const journalRecord = createJournalRecord({
     id: journalId,
@@ -579,7 +625,11 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
     lenses,
     indicators,
     positionStopPrice: stopPrice ?? (quote?.ask ? positionStopPrice(quote.ask, indicators.atr) : null),
-    exitBlockedReason
+    exitBlockedReason,
+    peerReviews,
+    revisions: revised.revisions,
+    dissent,
+    activeLessons: lessons
   };
   decision.paperDecision = buildPaperDecision(decision, tape);
   return decision;

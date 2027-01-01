@@ -5,6 +5,7 @@ import {
 import { runMehyBrain } from "./brain.js";
 import type { MehyFeeds } from "./feeds.js";
 import type { MehyJournalRecord } from "./journal.js";
+import type { ClosedLesson } from "./lessons.js";
 import {
   snapshotTape,
   tapeWindowBefore,
@@ -149,18 +150,20 @@ export function assessTape(
   tape: MarketTape | null,
   asOfUtc: string,
   context: AssessmentContext = DEFAULT_ASSESSMENT_CONTEXT,
-  feeds?: MehyFeeds
+  feeds?: MehyFeeds,
+  extras?: { collaboration?: boolean; priorLessons?: ClosedLesson[] }
 ): MehyAssessment {
-  return assessmentFromBrain(tape, asOfUtc, context, feeds);
+  return assessmentFromBrain(tape, asOfUtc, context, feeds, extras);
 }
 
 function assessmentFromBrain(
   tape: MarketTape | null,
   asOfUtc: string,
   context: AssessmentContext,
-  feeds?: MehyFeeds
+  feeds?: MehyFeeds,
+  extras?: { collaboration?: boolean; priorLessons?: ClosedLesson[] }
 ): MehyAssessment {
-  const brain = runMehyBrain({ tape, asOfUtc, context, feeds });
+  const brain = runMehyBrain({ tape, asOfUtc, context, feeds, collaboration: extras?.collaboration, priorLessons: extras?.priorLessons });
   const visible = tape ? tapeWindowBefore(tape, asOfUtc).events : [];
   const snapshot = tape && visible.length ? snapshotTape({ ...tape, events: visible }, asOfUtc) : null;
   const specialists: SpecialistAssessment[] = ASSESSMENT_SPECIALISTS.map(specialist => {
