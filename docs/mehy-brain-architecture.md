@@ -10,6 +10,10 @@ Mehy è il piano di ricerca Wall Street dentro Effectory. Legge dati di mercato,
 
 `npm run finance:realtime -- --strumenti=BTC-USD,ETH-USD --intervallo-ms=5000` rivaluta gli strumenti quando arriva un nastro nuovo. Salta dati mancanti o stantii, non ripete lo stesso evento e registra timestamp, snapshot e versione `mehy.brain.v1`. Il percorso predefinito è il filler paper.
 
+Ogni decisione paper, anche un HOLD o un NO_TRADE, viene appesa al log durevole `data/mehy/shadow-decisions.jsonl`. Il file sta nel working tree, non in `dist/` né in una cartella di cache. Si può cambiare con `--log=` o `MEHY_SHADOW_LOG`. Ogni riga JSONL porta timestamp, strumento, prezzo dello snapshot, decisione, motivi, RISK e versione del modello. Un fill paper registra lato, size, VWAP e fee. Il log si rilegge all'avvio: lo stesso evento non viene rivalutato e le posizioni paper restano quelle già osservate.
+
+`npm run finance:scorecard -- --da=2026-12-01 --a=2026-12-31` legge quel log e produce, per strumento e in totale, PnL e rendimento paper contro stare fermi e contro hold BTC a pari esposizione, più Sharpe, Sortino, Calmar, drawdown, win rate, profit factor ed esposizione. L'output è un riassunto italiano e un JSON. Se i trade chiusi sono meno di 5, i rapporti restano `non disponibile` e il testo dice che il campione è insufficiente. Prezzo BTC mancante: hold BTC `non disponibile`. Lo scorecard osserva soltanto: non cambia RISK, stop, tetti, freschezza o no-peeking.
+
 L'adapter live è spento. Serve `MEHY_LIVE_EXECUTION=true` e le credenziali `MEHY_BROKER_API_KEY` e `MEHY_BROKER_API_SECRET`, che non stanno nel repository. Anche con flag e credenziali l'adapter rifiuta: l'invio di ordini reali non è implementato. Passare al live sarebbe una scelta deliberata del proprietario, con conto broker, chiavi e flag, e comporta rischio reale di perdita. Questo repository non lo abilita.
 
 ## Flusso
