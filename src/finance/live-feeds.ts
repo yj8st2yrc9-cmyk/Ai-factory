@@ -53,8 +53,12 @@ export function parseSecCompanyFacts(payload: unknown, instrumentId: string, sou
     ?? latestFact(facts.Revenues?.units)
     ?? latestFact(facts.SalesRevenueNet?.units);
   const earnings = latestFact(facts.NetIncomeLoss?.units);
+  const assets = latestFact(facts.Assets?.units);
+  const liabilities = latestFact(facts.Liabilities?.units);
+  const cash = latestFact(facts.CashAndCashEquivalentsAtCarryingValue?.units)
+    ?? latestFact(facts.Cash?.units);
   if (!revenue && !earnings) return null;
-  const observedAtUtc = [revenue?.observedAtUtc, earnings?.observedAtUtc].filter(Boolean).sort().at(-1) as string;
+  const observedAtUtc = [revenue?.observedAtUtc, earnings?.observedAtUtc, assets?.observedAtUtc, liabilities?.observedAtUtc, cash?.observedAtUtc].filter(Boolean).sort().at(-1) as string;
   return {
     instrumentId,
     asOfUtc: observedAtUtc,
@@ -64,7 +68,10 @@ export function parseSecCompanyFacts(payload: unknown, instrumentId: string, sou
     retrievedAtUtc,
     revenueUsd: revenue?.value ?? null,
     earningsUsd: earnings?.value ?? null,
-    latestForm: revenue?.form ?? earnings?.form ?? null
+    latestForm: revenue?.form ?? earnings?.form ?? null,
+    assetsUsd: assets?.value ?? null,
+    liabilitiesUsd: liabilities?.value ?? null,
+    cashUsd: cash?.value ?? null
   };
 }
 

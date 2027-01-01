@@ -15,6 +15,10 @@ import { quoteMicroprice } from "./microprice.js";
 import { evaluateMemecoinSafety } from "./memecoin-safety.js";
 import { evaluateSkeptic, recordTrial, trialCount, type SkepticReading } from "./skeptic.js";
 import { HELIUS_CHAIN_ADAPTER, readHeliusIntegrity } from "./helius-stub.js";
+import { readIndicators, type IndicatorReading } from "./indicators.js";
+import { runDebate, type DebateResult } from "./debate.js";
+import { readInvestorLenses, type InvestorLens } from "./lenses.js";
+import { runParameterSweep } from "./sweep.js";
 import {
   addDecimal,
   compareDecimal,
@@ -84,6 +88,9 @@ export interface MehyBrainDecision {
   skeptic: SkepticReading;
   riskBrake: string;
   microprice: string | null;
+  debate: DebateResult;
+  lenses: InvestorLens[];
+  indicators: IndicatorReading;
 }
 
 function visibleEvents(tape: MarketTape | null, asOfUtc: string) {
@@ -293,14 +300,31 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
     }
   ));
 
+  const indicators = readIndicators(trades, quotes);
+  const lenses = readInvestorLenses({
+    fundamental: fundamentalFeed,
+    indicators,
+    socialPosts: socialFeed?.postCount ?? null
+  });
+  const debate = runDebate({
+    scoutOk,
+    liquidityOk,
+    momentum: signal.momentum,
+    rsi: indicators.rsi,
+    rugOppose: memeBlocked || thinBook,
+    memeBlocked,
+    macdHistogram: indicators.macdHistogram
+  });
+  if (tape) runParameterSweep(tape, asOfUtc);
+
   let chiefProposal: AssessmentAction = "NO_TRADE";
-  if (scoutOk && !memeBlocked && liquidityOk) chiefProposal = "HOLD";
+  if (scoutOk && !memeBlocked && liquidityOk && debate.winner !== "BEAR") chiefProposal = "HOLD";
   opinions.push(opinion(
     "CHIEF",
     "valid",
     chiefProposal === "NO_TRADE" ? "oppose" : "review",
-    `CHIEF propone ${chiefProposal} dopo SCOUT, FUNDAMENTAL, MACRO, SHILL, WHALE e RUG. Non può scavalcare RISK.`,
-    { proposal: chiefProposal }
+    `CHIEF pesa il dibattito ${debate.summary} BULL: ${debate.bull.argument}. BEAR: ${debate.bear.argument}. Propone ${chiefProposal}. Non può scavalcare RISK.`,
+    { proposal: chiefProposal, debate: debate.winner, bull: String(debate.bull.score), bear: String(debate.bear.score) }
   ));
 
   const flow = imbalance(trades);
@@ -312,8 +336,8 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
     signal.momentum === null ? "review" : signalSupportsLong ? "support" : "review",
     signal.momentum === null
       ? `SIGNAL ${"signal.momentum.v4"} richiede ${context.momentumLookbackTrades} trade con timestamp.`
-      : `SIGNAL momentum ${signal.momentum}, microprice ${microprice ?? "n/d"}, squilibrio buy/sell ${flow ?? "n/d"}, da ${signal.firstTradeUtc} a ${signal.lastTradeUtc}.`,
-    { momentum: signal.momentum, imbalance: flow, microprice }
+      : `SIGNAL momentum ${signal.momentum}, RSI ${indicators.rsi ?? "n/d"}, MACD ${indicators.macdHistogram ?? "n/d"}, SMA ${indicators.sma ?? "n/d"}, VWAP ${indicators.vwap ?? "n/d"}, microprice ${microprice ?? "n/d"}.`,
+    { momentum: signal.momentum, imbalance: flow, microprice, rsi: indicators.rsi, macd: indicators.macdHistogram, atr: indicators.atr, vwap: indicators.vwap }
   ));
 
   let paperSizeUsd = "0";
@@ -436,7 +460,8 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
     accountUsd: context.paperAccountUsd ?? "500.00",
     drawdown: context.paperDrawdown ?? "0",
     entryPrice: quote?.ask ?? lastTrade?.price ?? null,
-    stopPrice: quote?.ask ? hardStopPrice(quote.ask) : lastTrade?.price ? hardStopPrice(lastTrade.price) : null,
+    stopPrice: null,
+    atr: indicators.atr,
     costsComplete: costs.complete,
     memeSafetyReasons: memeSafety.reasons
   });
@@ -459,6 +484,7 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
 
   const journal = [
     `asOf ${asOfUtc}`,
+    `DIBATTITO ${debate.summary}`,
     `CHIEF ${chiefProposal}`,
     `SIGNAL ${signal.momentum ?? "unavailable"}`,
     `SNIPER ${sniperReady ? "ready" : "not_ready"}`,
@@ -532,7 +558,10 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
     costs,
     skeptic,
     riskBrake: risk.brakeMultiplier,
-    microprice
+    microprice,
+    debate,
+    lenses,
+    indicators
   };
   decision.paperDecision = buildPaperDecision(decision, tape);
   return decision;

@@ -13,6 +13,9 @@ export interface FundamentalSnapshot extends FeedProvenance {
   revenueUsd: string | null;
   earningsUsd: string | null;
   latestForm: string | null;
+  assetsUsd?: string | null;
+  liabilitiesUsd?: string | null;
+  cashUsd?: string | null;
 }
 
 export interface MacroSnapshot extends FeedProvenance {

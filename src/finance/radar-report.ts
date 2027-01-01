@@ -44,6 +44,8 @@ export interface RadarTabReport {
       action: string;
       note: string;
     }>;
+    tearSheet: ReplayResult["tearSheet"] | null;
+    sweepTrials: number;
   };
   instruments: string[];
   recentPrices: string[];
@@ -101,7 +103,9 @@ function emptyReplay(): RadarTabReport["replay"] {
     },
     journalCount: 0,
     lastJournal: null,
-    journal: []
+    journal: [],
+    tearSheet: null,
+    sweepTrials: 0
   };
 }
 
@@ -231,7 +235,9 @@ export function readRadarTab(
             asOfUtc: entry.asOfUtc,
             action: entry.action,
             note: entry.lesson ? `${entry.note} Lezione: ${entry.lesson.lesson}` : entry.note
-          }))
+          })),
+          tearSheet: replay.tearSheet,
+          sweepTrials: replay.sweep.trialsAdded
         }
       : emptyReplay(),
     instruments: [...RADAR_SCREEN_INSTRUMENTS],

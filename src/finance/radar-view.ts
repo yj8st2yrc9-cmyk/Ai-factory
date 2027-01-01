@@ -49,6 +49,10 @@ export interface RadarScreenModel {
   skepticLine: string;
   brakeLine: string;
   costLine: string;
+  debateLine: string;
+  indicatorLine: string;
+  tearSheetLine: string;
+  lensLine: string;
   sparkline: string;
   bids: RadarBookLevelView[];
   asks: RadarBookLevelView[];
@@ -294,6 +298,12 @@ export function mapRadarScreen(report: RadarTabReport, nowUtc = new Date().toISO
       : "non disponibile",
     brakeLine: report.brain.riskBrake ? `x${report.brain.riskBrake.replace(".", ",")}` : "non disponibile",
     costLine: report.brain.costs?.totalRate ? formatPercent(report.brain.costs.totalRate, 3) : "non disponibile",
+    debateLine: report.brain.debate?.summary ?? "non disponibile",
+    indicatorLine: report.brain.indicators?.rsi ? `RSI ${formatDecimal(report.brain.indicators.rsi, 1)} · ATR ${report.brain.indicators.atr ? formatDecimal(report.brain.indicators.atr, 2) : "non disponibile"}` : "non disponibile",
+    tearSheetLine: report.replay.tearSheet
+      ? `Sharpe ${report.replay.tearSheet.sharpe ? formatDecimal(report.replay.tearSheet.sharpe, 2) : "non disponibile"} · DD ${formatPercent(report.replay.tearSheet.maxDrawdown, 2)}`
+      : "non disponibile",
+    lensLine: report.brain.lenses?.map(lens => `${lens.name}: ${lens.stance}`).join(" · ") || "non disponibile",
     sparkline: marketReady ? sparkline(report.recentPrices) : "",
     bids: bookLevels(quote?.bids ?? [], maxSize),
     asks: bookLevels(quote?.asks ?? [], maxSize),
@@ -393,7 +403,11 @@ export function renderRadarHtml(model: RadarScreenModel): string {
     ["Slippage", model.slippage],
     ["SKEPTIC", model.skepticLine],
     ["Freno RISK", model.brakeLine],
-    ["Costi", model.costLine]
+    ["Costi", model.costLine],
+    ["Dibattito", model.debateLine],
+    ["Indicatori", model.indicatorLine],
+    ["Tear sheet", model.tearSheetLine],
+    ["Lenti", model.lensLine]
   ].map(([label, value]) => `<div class="kpi"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`).join("");
   const bookRows = Math.max(model.bids.length, model.asks.length);
   const book = Array.from({ length: bookRows }, (_, index) => {
