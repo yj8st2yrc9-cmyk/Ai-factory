@@ -58,7 +58,7 @@ Un solo elenco di 13 moduli, condiviso da floor, assessment e brain:
 8. SIGNAL — `signal.momentum.v4`, microprice e indicatori nativi RSI, MACD, Bollinger, ATR, EMA/SMA, VWAP.
 9. SNIPER — timing paper. Nessun ordine.
 10. EXIT — uscita paper se la tesi si rompe.
-11. RISK — unica autorità di veto e size, contratto `mehy.risk.v1`. Size paper = (conto × 0,5%) / (ingresso − stop). Stop fisso −15%. Freno: size ×1, ×1/2, ×1/4, ×0 quando il drawdown supera 5%, 10%, 15%.
+11. RISK — unica autorità di veto e size, contratto `mehy.risk.v1`. Size paper = (conto × 0,5% × freno) / (ingresso − stop + costi di andata e ritorno). Lo stop è 2×ATR, mai sotto il −15% di perdita massima, e resta quello per tutta la vita della posizione. Freno: size ×1, ×1/2, ×1/4, ×0 quando il drawdown supera 5%, 10%, 15%.
 12. SKEPTIC — tredicesimo specialista, sola lettura. Calcola t-stat = media / deviazione × √barre e la confronta con la luck bar, cioè il t massimo atteso di N idee senza edge. Promuove solo se t > luck bar, miglioramento sul champion con t > 2 e drawdown ≤ 1,2× il champion. Ogni idea o modifica entra nel registro prove.
 13. JOURNAL — registro unico `mehy.journal.v1`. Ogni trade paper annota fill atteso e osservato, slippage, punto peggiore in R, contesto, rispetto della regola e una lezione.
 
@@ -84,12 +84,12 @@ Un solo elenco di 13 moduli, condiviso da floor, assessment e brain:
 - Belt non ripete una seconda autorità: `judgeLead()` chiama `evaluateRisk()`.
 - `leadFactsFromTape()` lascia LP, developer, cluster e social a `null` se i feed mancano.
 - I feed si iniettano in `runMehyBrain({ feeds })`. Senza iniezione restano gli stub `unavailable`.
-- L'orchestratore Effectory, per una richiesta finanziaria, chiama `runMehyFinanceRequest()` sul nastro sintetico.
+- L'orchestratore Effectory, per una richiesta finanziaria, chiama `runMehyFinanceRequest()`. La richiesta nomina lo strumento (BTC, ETH, SOL, DOGE, PEPE, BONK, WIF, nomi italiani e inglesi, ticker). Con feed live spenti resta il nastro sintetico, dichiarato tale. Con feed live accesi usa lo stesso nastro Kraken pubblico e gli stessi feed del Radar. Dato mancante, stantio o strumento non supportato blocca la decisione. Il riassunto italiano dice strumento, fonte, timestamp, decisione, motivi e RISK.
 - Il cervello produce una decisione paper Meta. `recordPaperDecision()` la scrive solo sul ledger paper.
 
 ## Radar live
 
-`GET /radar`, `GET /radar/data` e `GET /api/finance/radar` passano dallo stesso `readRadarTab()` e quindi da `runMehyBrain()`. In modalità live il nastro arriva da `recordKrakenPublicTape()` sugli endpoint pubblici Depth e Trades. Il ticker resta un'osservazione parziale e non alimenta le decisioni del Radar.
+`GET /radar`, `GET /radar/data`, `GET /api/finance/radar` e la richiesta finanziaria dell'orchestratore passano dallo stesso nastro live e da `runMehyBrain()`. La CLI `finance:radar --live` usa lo stesso caricamento e non sostituisce un nastro sintetico. In modalità live il nastro arriva da `recordKrakenPublicTape()` sugli endpoint pubblici Depth e Trades. Il ticker resta un'osservazione parziale e non alimenta le decisioni del Radar.
 
 ## Fonti pubbliche collegate
 
