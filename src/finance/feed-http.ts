@@ -9,7 +9,8 @@ const ALLOWED_HOSTS = new Set([
   "api.gdeltproject.org",
   "api.llama.fi",
   "coins.llama.fi",
-  "yields.llama.fi"
+  "yields.llama.fi",
+  "api.jup.ag"
 ]);
 
 export interface FeedHttpOptions {

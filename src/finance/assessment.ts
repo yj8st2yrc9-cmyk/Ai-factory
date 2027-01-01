@@ -7,6 +7,7 @@ import type { MehyFeeds } from "./feeds.js";
 import type { MehyJournalRecord } from "./journal.js";
 import {
   snapshotTape,
+  tapeWindowBefore,
   type MarketTape,
   type TapeEvent,
   type TapeTrade
@@ -38,6 +39,10 @@ export interface AssessmentContext {
   inPaperPosition: boolean;
   maxDepthShare: string;
   minPaperNotionalUsd: string;
+  paperAccountUsd?: string;
+  paperDrawdown?: string;
+  paperEntryPrice?: string | null;
+  paperPeakPrice?: string | null;
 }
 
 export const DEFAULT_ASSESSMENT_CONTEXT: AssessmentContext = {
@@ -51,7 +56,11 @@ export const DEFAULT_ASSESSMENT_CONTEXT: AssessmentContext = {
   maxQuoteAgeMs: 60_000,
   inPaperPosition: false,
   maxDepthShare: "0.05",
-  minPaperNotionalUsd: "5.00"
+  minPaperNotionalUsd: "5.00",
+  paperAccountUsd: "500.00",
+  paperDrawdown: "0",
+  paperEntryPrice: null,
+  paperPeakPrice: null
 };
 
 export interface SpecialistAssessment {
@@ -150,7 +159,8 @@ function assessmentFromBrain(
   feeds?: MehyFeeds
 ): MehyAssessment {
   const brain = runMehyBrain({ tape, asOfUtc, context, feeds });
-  const snapshot = tape ? snapshotTape(tape, asOfUtc) : null;
+  const visible = tape ? tapeWindowBefore(tape, asOfUtc).events : [];
+  const snapshot = tape && visible.length ? snapshotTape({ ...tape, events: visible }, asOfUtc) : null;
   const specialists: SpecialistAssessment[] = ASSESSMENT_SPECIALISTS.map(specialist => {
     const item = brain.opinions.find(opinion => opinion.specialist === specialist);
     return {

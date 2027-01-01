@@ -1,6 +1,8 @@
-import { compareDecimal, multiplyDecimal } from "./decimal.js";
+import { compareDecimal, divideDecimal, multiplyDecimal, subtractDecimal } from "./decimal.js";
 
 export const RISK_CONTRACT = "mehy.risk.v1" as const;
+export const PAPER_RISK_FRACTION = "0.005";
+export const HARD_STOP_FRACTION = "0.15";
 
 export interface RiskInput {
   tapePresent: boolean;
@@ -32,6 +34,12 @@ export interface RiskInput {
   topHolderCluster: string | null;
   socialPosts: number | null;
   requestedLiveExecution: boolean;
+  accountUsd?: string;
+  drawdown?: string;
+  entryPrice?: string | null;
+  stopPrice?: string | null;
+  costsComplete?: boolean;
+  memeSafetyReasons?: string[];
 }
 
 export interface RiskVerdict {
@@ -39,24 +47,64 @@ export interface RiskVerdict {
   veto: boolean;
   reasons: string[];
   paperSizeUsd: string;
+  brakeMultiplier: string;
   liveOrder: null;
 }
 
-function sizeFromDepth(input: RiskInput): { paperSizeUsd: string; reduced: boolean; belowMin: boolean } {
-  if (!input.executableDepthUsd) return { paperSizeUsd: "0", reduced: false, belowMin: false };
-  const depthCap = multiplyDecimal(input.executableDepthUsd, input.maxDepthShare, 8);
-  const paperSizeUsd = compareDecimal(input.paperNotionalUsd, depthCap) <= 0 ? input.paperNotionalUsd : depthCap;
+export function drawdownBrake(drawdown: string | undefined): string {
+  const value = drawdown ?? "0";
+  if (compareDecimal(value, "0.15") >= 0) return "0";
+  if (compareDecimal(value, "0.10") >= 0) return "0.25";
+  if (compareDecimal(value, "0.05") >= 0) return "0.5";
+  return "1";
+}
+
+export function hardStopPrice(entryPrice: string): string {
+  return multiplyDecimal(entryPrice, subtractDecimal("1", HARD_STOP_FRACTION, 8), 8);
+}
+
+/** size = (account × 0.5% × brake) / (entry − stop), returned as USD notional. */
+export function riskSizedNotionalUsd(input: {
+  accountUsd: string;
+  entryPrice: string;
+  stopPrice: string;
+  brakeMultiplier: string;
+}): string | null {
+  const stopDistance = subtractDecimal(input.entryPrice, input.stopPrice, 8);
+  if (compareDecimal(stopDistance, "0") <= 0) return null;
+  const riskUsd = multiplyDecimal(multiplyDecimal(input.accountUsd, PAPER_RISK_FRACTION, 8), input.brakeMultiplier, 8);
+  const units = divideDecimal(riskUsd, stopDistance, 8);
+  if (units === null) return null;
+  return multiplyDecimal(units, input.entryPrice, 8);
+}
+
+function sizeFromDepth(paperNotionalUsd: string, executableDepthUsd: string | null, maxDepthShare: string, minPaperNotionalUsd: string): { paperSizeUsd: string; reduced: boolean; belowMin: boolean } {
+  if (!executableDepthUsd) return { paperSizeUsd: "0", reduced: false, belowMin: false };
+  const depthCap = multiplyDecimal(executableDepthUsd, maxDepthShare, 8);
+  const paperSizeUsd = compareDecimal(paperNotionalUsd, depthCap) <= 0 ? paperNotionalUsd : depthCap;
   return {
     paperSizeUsd,
-    reduced: compareDecimal(input.paperNotionalUsd, depthCap) > 0,
-    belowMin: compareDecimal(paperSizeUsd, input.minPaperNotionalUsd) < 0
+    reduced: compareDecimal(paperNotionalUsd, depthCap) > 0,
+    belowMin: compareDecimal(paperSizeUsd, minPaperNotionalUsd) < 0
   };
 }
 
 /** Single RISK authority for brain, belt and floor. Live orders stay impossible. */
 export function evaluateRisk(input: RiskInput): RiskVerdict {
   const reasons: string[] = [];
-  const size = sizeFromDepth(input);
+  const brakeMultiplier = drawdownBrake(input.drawdown);
+  const entry = input.entryPrice ?? null;
+  const stop = input.stopPrice ?? (entry ? hardStopPrice(entry) : null);
+  const formulaSize = entry && stop
+    ? riskSizedNotionalUsd({
+        accountUsd: input.accountUsd ?? "500.00",
+        entryPrice: entry,
+        stopPrice: stop,
+        brakeMultiplier
+      })
+    : null;
+  const requested = formulaSize ?? input.paperNotionalUsd;
+  const size = sizeFromDepth(requested, input.executableDepthUsd, input.maxDepthShare, input.minPaperNotionalUsd);
 
   if (!input.tapePresent) reasons.push("TAPE_ABSENT");
   if (input.windowEmpty) reasons.push("FINESTRA_VUOTA");
@@ -80,6 +128,10 @@ export function evaluateRisk(input: RiskInput): RiskVerdict {
   if (input.sniperReady === false) reasons.push("SNIPER_BOOK_NON_PRONTO");
   if (input.rugOppose && input.universe !== "meme_high_risk") reasons.push("RUG_BOOK_DEBOLE");
   if (input.shillCampaign) reasons.push("SHILL_CAMPAGNA");
+  if (brakeMultiplier === "0") reasons.push("FRENO_DRAWDOWN");
+  else if (brakeMultiplier !== "1") reasons.push("FRENO_DRAWDOWN_RIDOTTO");
+  if (input.costsComplete === false) reasons.push("COSTI_INCOMPLETI");
+  for (const reason of input.memeSafetyReasons ?? []) reasons.push(reason);
 
   const integrityRequired = input.universe !== "liquid_spot";
   if (integrityRequired) {
@@ -93,7 +145,9 @@ export function evaluateRisk(input: RiskInput): RiskVerdict {
   reasons.push("NO_LIVE_ORDERS");
 
   const blocking = reasons.filter(reason =>
-    reason !== "NO_LIVE_ORDERS" && reason !== "SIZE_RIDOTTA_DA_PROFONDITA"
+    reason !== "NO_LIVE_ORDERS" &&
+    reason !== "SIZE_RIDOTTA_DA_PROFONDITA" &&
+    reason !== "FRENO_DRAWDOWN_RIDOTTO"
   );
 
   return {
@@ -101,6 +155,7 @@ export function evaluateRisk(input: RiskInput): RiskVerdict {
     veto: blocking.length > 0,
     reasons,
     paperSizeUsd: blocking.length > 0 ? "0" : size.paperSizeUsd,
+    brakeMultiplier,
     liveOrder: null
   };
 }

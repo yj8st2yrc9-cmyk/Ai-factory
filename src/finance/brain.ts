@@ -8,8 +8,13 @@ import {
 } from "./assessment.js";
 import { createJournalRecord, type MehyJournalRecord } from "./journal.js";
 import { buildPaperDecision, type MehyPaperDecision } from "./paper-decision.js";
-import { evaluateRisk } from "./risk.js";
+import { evaluateRisk, hardStopPrice } from "./risk.js";
 import { MEHY_SPECIALISTS } from "./specialists.js";
+import { buildCostBreakdown, type CostBreakdown } from "./costs.js";
+import { quoteMicroprice } from "./microprice.js";
+import { evaluateMemecoinSafety } from "./memecoin-safety.js";
+import { evaluateSkeptic, recordTrial, trialCount, type SkepticReading } from "./skeptic.js";
+import { HELIUS_CHAIN_ADAPTER, readHeliusIntegrity } from "./helius-stub.js";
 import {
   addDecimal,
   compareDecimal,
@@ -22,7 +27,7 @@ import {
   lastQuote,
   quoteSpread,
   snapshotTape,
-  tapeWindow,
+  tapeWindowBefore,
   walkBook,
   type MarketTape,
   type TapeQuote,
@@ -75,16 +80,41 @@ export interface MehyBrainDecision {
     social: string;
     chain: string;
   };
+  costs: CostBreakdown;
+  skeptic: SkepticReading;
+  riskBrake: string;
+  microprice: string | null;
+}
+
+function visibleEvents(tape: MarketTape | null, asOfUtc: string) {
+  if (!tape) return [];
+  return tapeWindowBefore(tape, asOfUtc).events;
 }
 
 function tradesOf(tape: MarketTape | null, asOfUtc: string): TapeTrade[] {
-  if (!tape) return [];
-  return tapeWindow(tape, asOfUtc).events.filter((event): event is TapeTrade => event.kind === "trade");
+  return visibleEvents(tape, asOfUtc).filter((event): event is TapeTrade => event.kind === "trade");
 }
 
 function quotesOf(tape: MarketTape | null, asOfUtc: string): TapeQuote[] {
-  if (!tape) return [];
-  return tapeWindow(tape, asOfUtc).events.filter((event): event is TapeQuote => event.kind === "quote");
+  return visibleEvents(tape, asOfUtc).filter((event): event is TapeQuote => event.kind === "quote");
+}
+
+function tradeReturns(trades: TapeTrade[]): number[] {
+  const returns: number[] = [];
+  for (let index = 1; index < trades.length; index += 1) {
+    const previous = Number(trades[index - 1].price);
+    const current = Number(trades[index].price);
+    if (previous > 0 && Number.isFinite(current)) returns.push(current / previous - 1);
+  }
+  return returns;
+}
+
+function realizedVolatility(returns: number[]): string | null {
+  if (returns.length < 2) return null;
+  const mean = returns.reduce((sum, value) => sum + value, 0) / returns.length;
+  const variance = returns.reduce((sum, value) => sum + (value - mean) ** 2, 0) / (returns.length - 1);
+  const std = Math.sqrt(variance);
+  return Number.isFinite(std) ? std.toFixed(8) : null;
 }
 
 function medianSize(trades: TapeTrade[]): string | null {
@@ -134,11 +164,14 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
   const feeds = input.feeds ?? DEFAULT_MEHY_FEEDS;
   const tape = input.tape;
   const asOfUtc = input.asOfUtc;
-  const snapshot = tape ? snapshotTape(tape, asOfUtc) : null;
-  const quote = tape ? lastQuote(tapeWindow(tape, asOfUtc).events) : null;
+  const visible = visibleEvents(tape, asOfUtc);
+  const snapshot = tape && visible.length ? snapshotTape({ ...tape, events: visible }, asOfUtc) : null;
+  const quote = lastQuote(visible);
   const quotes = quotesOf(tape, asOfUtc);
   const trades = tradesOf(tape, asOfUtc);
-  const signal = readMomentum(tape ? tapeWindow(tape, asOfUtc).events : [], context.momentumLookbackTrades);
+  const signal = readMomentum(visible, context.momentumLookbackTrades);
+  const microprice = quote ? quoteMicroprice(quote) : null;
+  const returns = tradeReturns(trades);
   const opinions: SpecialistOpinion[] = [];
 
   const scoutOk = Boolean(snapshot?.hasTimestamps && snapshot.hasDepth && quote);
@@ -225,9 +258,18 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
   ));
 
   const chain = feeds.chain.read(tape?.instrumentId ?? "none", asOfUtc);
+  const helius = readHeliusIntegrity(tape?.instrumentId ?? "none");
   const imbalanceBook = quote ? bookImbalance(quote) : null;
   const thinBook = Boolean(imbalanceBook && compareDecimal(imbalanceBook, "0.15") < 0);
-  const memeBlocked = context.universe === "meme_high_risk" && !chain;
+  const memeSafety = evaluateMemecoinSafety({
+    universe: context.universe,
+    lpLocked: chain?.lpLocked ?? helius.lpLocked,
+    mintAuthorityRevoked: chain?.mintAuthorityRevoked ?? helius.mintAuthorityRevoked,
+    top10HolderShare: chain?.top10HolderShare ?? helius.top10HolderShare,
+    trades,
+    asOfUtc
+  });
+  const memeBlocked = context.universe === "meme_high_risk" && (!chain || memeSafety.reject);
   opinions.push(opinion(
     "RUG",
     memeBlocked || thinBook ? "review_required" : quote ? "valid" : "unavailable",
@@ -237,11 +279,14 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
       : thinBook
         ? `RUG vede un book sbilanciato: rapporto lato corto/lungo ${imbalanceBook}.`
         : quote
-          ? `RUG misura il book: rapporto ${imbalanceBook ?? "n/d"}, spread ${quoteSpread(quote)}. ${chain ? `Chain ${chain.source} al ${chain.observedAtUtc}, TVL ${chain.tvlUsd ?? "n/d"}. LP lock, quota developer e cluster restano ${chain.lpLocked === null ? "sconosciuti" : "letti"}.` : feeds.chain.reason}`
+          ? `RUG misura il book: rapporto ${imbalanceBook ?? "n/d"}, spread ${quoteSpread(quote)}. ${chain ? `Chain ${chain.source} al ${chain.observedAtUtc}, TVL ${chain.tvlUsd ?? "n/d"}. LP lock, mint, holder e volume restano ${chain.lpLocked === null || chain.mintAuthorityRevoked === null || chain.top10HolderShare === null ? "sconosciuti" : "letti"}.` : feeds.chain.reason} ${HELIUS_CHAIN_ADAPTER.reason}`
           : "RUG non ha un book da misurare.",
     {
       bookImbalance: imbalanceBook,
       lpLocked: chain?.lpLocked === null || chain?.lpLocked === undefined ? null : String(chain.lpLocked),
+      mintAuthorityRevoked: (chain?.mintAuthorityRevoked ?? helius.mintAuthorityRevoked) === null ? null : String(chain?.mintAuthorityRevoked ?? helius.mintAuthorityRevoked),
+      top10HolderShare: chain?.top10HolderShare ?? helius.top10HolderShare,
+      volumeRatio: memeSafety.volumeRatio,
       tvlUsd: chain?.tvlUsd ?? null,
       observedAtUtc: chain?.observedAtUtc ?? null,
       memeBlocked: memeBlocked ? "yes" : "no"
@@ -267,8 +312,8 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
     signal.momentum === null ? "review" : signalSupportsLong ? "support" : "review",
     signal.momentum === null
       ? `SIGNAL ${"signal.momentum.v4"} richiede ${context.momentumLookbackTrades} trade con timestamp.`
-      : `SIGNAL momentum ${signal.momentum}, squilibrio buy/sell ${flow ?? "n/d"}, da ${signal.firstTradeUtc} a ${signal.lastTradeUtc}.`,
-    { momentum: signal.momentum, imbalance: flow }
+      : `SIGNAL momentum ${signal.momentum}, microprice ${microprice ?? "n/d"}, squilibrio buy/sell ${flow ?? "n/d"}, da ${signal.firstTradeUtc} a ${signal.lastTradeUtc}.`,
+    { momentum: signal.momentum, imbalance: flow, microprice }
   ));
 
   let paperSizeUsd = "0";
@@ -293,16 +338,31 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
     sniperReady ? "valid" : "review_required",
     sniperReady ? "support" : "oppose",
     sniperReady
-      ? `SNIPER: book paper pronto per ${sized} USD. Nessun ordine.`
+      ? `SNIPER: book paper pronto per ${sized} USD, microprice ${microprice ?? "n/d"}. Nessun ordine.`
       : "SNIPER: book paper non pronto. Nessun ordine.",
-    { ready: sniperReady ? "yes" : "no", paperSizeUsd: sized }
+    { ready: sniperReady ? "yes" : "no", paperSizeUsd: sized, microprice }
   ));
 
   const previousQuote = quotes.length >= 2 ? quotes[quotes.length - 2] : null;
   const spreadWidened = Boolean(
     quote && previousQuote && compareDecimal(quoteSpread(quote), multiplyDecimal(quoteSpread(previousQuote), "2", 8)) > 0
   );
-  const exitNow = context.inPaperPosition && (signalSupportsExit || spreadWidened || !sniperReady);
+  const mark = quote?.bid ?? lastTrade?.price ?? null;
+  const stopPrice = context.paperEntryPrice ? hardStopPrice(context.paperEntryPrice) : null;
+  const peakPrice = context.paperPeakPrice ?? null;
+  const hardStopHit = Boolean(context.inPaperPosition && mark && stopPrice && compareDecimal(mark, stopPrice) <= 0);
+  const trailPrice = context.paperPeakPrice ? multiplyDecimal(context.paperPeakPrice, "0.95", 8) : null;
+  const trailHit = Boolean(
+    context.inPaperPosition &&
+    mark &&
+    context.paperEntryPrice &&
+    peakPrice &&
+    context.paperEntryPrice &&
+    compareDecimal(peakPrice, context.paperEntryPrice) > 0 &&
+    trailPrice &&
+    compareDecimal(mark, trailPrice) <= 0
+  );
+  const exitNow = context.inPaperPosition && (signalSupportsExit || spreadWidened || !sniperReady || hardStopHit || trailHit);
   opinions.push(opinion(
     "EXIT",
     "valid",
@@ -312,12 +372,40 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
       : context.inPaperPosition
         ? "EXIT tiene la posizione paper. Realizzato e non realizzato restano separati."
         : "EXIT: nessuna posizione paper.",
-    { exitNow: exitNow ? "yes" : "no", spreadWidened: spreadWidened ? "yes" : "no" }
+    { exitNow: exitNow ? "yes" : "no", spreadWidened: spreadWidened ? "yes" : "no", hardStopHit: hardStopHit ? "yes" : "no", trailHit: trailHit ? "yes" : "no" }
+  ));
+
+  const observedVolume = tradeNotional(trades);
+  const costs = buildCostBreakdown({
+    spreadRate: quote ? quoteSpread(quote) : null,
+    observedSlippage: buyFill?.slippage ?? null,
+    dailyVolatility: realizedVolatility(returns),
+    sizeUsd: sized,
+    dailyVolumeUsd: compareDecimal(observedVolume, "0") > 0 ? observedVolume : null
+  });
+  if (trialCount() === 0) recordTrial("signal.momentum.v4", "pipeline mehy.brain.v1", asOfUtc);
+  const skeptic = evaluateSkeptic({
+    returns,
+    maxDrawdown: context.paperDrawdown ?? "0",
+    asOfUtc,
+    idea: "signal.momentum.v4"
+  });
+  opinions.push(opinion(
+    "SKEPTIC",
+    skeptic.verdict === "non disponibile" ? "unavailable" : "valid",
+    skeptic.promote ? "review" : "oppose",
+    skeptic.reason,
+    {
+      tStat: skeptic.tStat,
+      luckBar: skeptic.luckBar,
+      trials: String(skeptic.trials),
+      verdict: skeptic.verdict
+    }
   ));
 
   const risk = evaluateRisk({
     tapePresent: Boolean(tape),
-    windowEmpty: Boolean(tape && tapeWindow(tape, asOfUtc).events.length === 0),
+    windowEmpty: Boolean(tape && visible.length === 0),
     hasTimestamps: snapshot?.hasTimestamps ?? false,
     hasDepth: snapshot?.hasDepth ?? false,
     quotePresent: Boolean(quote),
@@ -344,7 +432,13 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
     devSupplyShare: chain?.devSupplyShare ?? null,
     topHolderCluster: chain?.topHolderCluster ?? null,
     socialPosts: socialFeed?.postCount ?? null,
-    requestedLiveExecution: Boolean(input.requestedLiveExecution)
+    requestedLiveExecution: Boolean(input.requestedLiveExecution),
+    accountUsd: context.paperAccountUsd ?? "500.00",
+    drawdown: context.paperDrawdown ?? "0",
+    entryPrice: quote?.ask ?? lastTrade?.price ?? null,
+    stopPrice: quote?.ask ? hardStopPrice(quote.ask) : lastTrade?.price ? hardStopPrice(lastTrade.price) : null,
+    costsComplete: costs.complete,
+    memeSafetyReasons: memeSafety.reasons
   });
   const riskReasons = risk.reasons;
   const riskVeto = risk.veto;
@@ -370,6 +464,9 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
     `SNIPER ${sniperReady ? "ready" : "not_ready"}`,
     `EXIT ${exitNow ? "paper_exit" : "hold_or_flat"}`,
     `RISK ${riskVeto ? "veto" : "clear"} ${riskReasons.join(",")}`,
+    `SKEPTIC ${skeptic.verdict} t ${skeptic.tStat ?? "n/d"} bar ${skeptic.luckBar}`,
+    `COSTI ${costs.totalRate ?? "incompleti"}`,
+    `FRENO ${risk.brakeMultiplier}`,
     `action ${action}`,
     "execution none"
   ];
@@ -431,7 +528,11 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
       macro: feeds.macro.status,
       social: feeds.social.status,
       chain: feeds.chain.status
-    }
+    },
+    costs,
+    skeptic,
+    riskBrake: risk.brakeMultiplier,
+    microprice
   };
   decision.paperDecision = buildPaperDecision(decision, tape);
   return decision;

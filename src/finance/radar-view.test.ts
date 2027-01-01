@@ -16,7 +16,10 @@ test("maps the Radar payload into an Italian read-only screen model", () => {
   assert.equal(model.sourceLabel, "nastro sintetico paper");
   assert.notEqual(model.dataTimestamp, "non disponibile");
   assert.equal(model.instrumentId, "SYN-BTC");
-  assert.equal(model.specialists.length, 12);
+  assert.equal(model.specialists.length, 13);
+  assert.match(model.skepticLine, /boccia|promuovi|non disponibile/);
+  assert.match(model.brakeLine, /^x/);
+  assert.notEqual(model.costLine, "");
   assert.equal(model.freshness, "fresco");
   assert.equal(model.feeds[0]?.value, "non disponibile");
   assert.equal(model.feeds[1]?.freshness, "non disponibile");

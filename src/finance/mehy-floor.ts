@@ -2,6 +2,7 @@ import { assessTape, type MehyAssessment } from "./assessment.js";
 import { runMehyBrain, type MehyBrainDecision } from "./brain.js";
 import type { MehyFeeds } from "./feeds.js";
 import type { MarketTape } from "./market-tape.js";
+import { decisionAfter } from "./clock.js";
 import { MEHY_SPECIALISTS, type MehySpecialist } from "./specialists.js";
 import type { MetaPaperOrder } from "./types.js";
 
@@ -43,6 +44,7 @@ export const TOOL_CANDIDATES: readonly ToolCandidate[] = [
   { specialist: "SNIPER", prefix: "github.com/iiiichigo0/awe", repository: "iiiichigo0/awesome-grok-trading", admission: "blocked_execution", reason: "Autonomous trading bots. Not installed. SNIPER abstains.", grants: [] },
   { specialist: "EXIT", prefix: "github.com/m4ll0k/hypergr", repository: null, admission: "unresolved", reason: "Unresolved prefix. Exit accounting stays inside the paper ledger.", grants: [] },
   { specialist: "RISK", prefix: "github.com/xai-org/xai-co", repository: null, admission: "unresolved", reason: "The prefix does not identify one repository. The veto stays in this module.", grants: [] },
+  { specialist: "SKEPTIC", prefix: "github.com/maxdeg0/opus-5.6", repository: "maxdeg0/opus-5.6", admission: "reference_only", reason: "Luck-bar review. Read-only. Does not promote a live strategy.", grants: [] },
   { specialist: "JOURNAL", prefix: "github.com/51bodila/aweso", repository: "51bodila/awesome-grokbot-trading", admission: "reference_only", reason: "Paper-trading course. Not installed and not scheduled.", grants: [] }
 ];
 
@@ -82,7 +84,8 @@ export function runMehyFloor(input: FloorInput = {
   requestedExecution: false
 }): MehyFloorResult {
   const tape = input.tape ?? null;
-  const asOfUtc = input.asOfUtc ?? tape?.events.at(-1)?.timestampUtc ?? "2026-12-31T00:00:00.000Z";
+  const lastEventUtc = tape?.events.at(-1)?.timestampUtc;
+  const asOfUtc = input.asOfUtc ?? (lastEventUtc ? decisionAfter(lastEventUtc) : "2026-12-31T00:00:00.000Z");
   const brain = runMehyBrain({
     tape,
     asOfUtc,

@@ -22,9 +22,9 @@ test("replay assessments do not see future tape events", () => {
   for (const assessment of result.assessments) {
     assert.equal(assessment.asOfUtc <= tape.events[tape.events.length - 1].timestampUtc, true);
     if (assessment.signal.lastTradeUtc) {
-      assert.equal(assessment.signal.lastTradeUtc <= assessment.asOfUtc, true);
+      assert.equal(assessment.signal.lastTradeUtc < assessment.asOfUtc, true);
     }
-    assert.equal(assessment.tape.eventCount <= tape.events.filter(event => event.timestampUtc <= assessment.asOfUtc).length, true);
+    assert.equal(assessment.tape.eventCount <= tape.events.filter(event => event.timestampUtc < assessment.asOfUtc).length, true);
   }
 });
 

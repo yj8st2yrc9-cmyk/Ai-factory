@@ -46,6 +46,9 @@ export interface RadarScreenModel {
   hitRate: string;
   drawdown: string;
   slippage: string;
+  skepticLine: string;
+  brakeLine: string;
+  costLine: string;
   sparkline: string;
   bids: RadarBookLevelView[];
   asks: RadarBookLevelView[];
@@ -66,6 +69,16 @@ const RISK_IT: Record<string, string> = {
   SPREAD_ASSENTE: "Lo spread non è disponibile",
   SPREAD_OLTRE_SOGLIA: "Lo spread supera la soglia",
   QUOTE_STALE: "La quota è troppo vecchia",
+  FRENO_DRAWDOWN: "Il freno di drawdown azzera la size paper",
+  FRENO_DRAWDOWN_RIDOTTO: "Il freno di drawdown riduce la size paper",
+  COSTI_INCOMPLETI: "I costi paper non sono completi",
+  LP_NON_BLOCCATA: "La liquidità non è bloccata",
+  MINT_SCONOSCIUTO: "La mint authority non è nota",
+  MINT_NON_REVOCATA: "La mint authority non è revocata",
+  HOLDER_SCONOSCIUTO: "La quota dei primi 10 holder non è nota",
+  HOLDER_SOPRA_SOGLIA: "I primi 10 holder superano il 25%",
+  VOLUME_SCONOSCIUTO: "Il volume a 30 minuti non è confrontabile",
+  VOLUME_SOTTO_SOGLIA: "Il volume non arriva a 3 volte la media precedente",
   SIZE_RIDOTTA_DA_PROFONDITA: "La size paper è ridotta dalla profondità disponibile",
   SIZE_SOTTO_MINIMO: "La size paper è sotto il minimo",
   PROFONDITA_INSUFFICIENTE: "La profondità non copre la size paper",
@@ -276,6 +289,11 @@ export function mapRadarScreen(report: RadarTabReport, nowUtc = new Date().toISO
     hitRate: marketReady ? formatPercent(report.replay.metrics.hitRate, 1) : "non disponibile",
     drawdown: marketReady ? formatPercent(report.replay.metrics.maxDrawdown, 2) : "non disponibile",
     slippage: marketReady ? formatPercent(report.replay.metrics.averageSlippage, 3) : "non disponibile",
+    skepticLine: report.brain.skeptic
+      ? `${report.brain.skeptic.verdict} · t ${report.brain.skeptic.tStat ?? "non disponibile"} · luck bar ${report.brain.skeptic.luckBar}`
+      : "non disponibile",
+    brakeLine: report.brain.riskBrake ? `x${report.brain.riskBrake.replace(".", ",")}` : "non disponibile",
+    costLine: report.brain.costs?.totalRate ? formatPercent(report.brain.costs.totalRate, 3) : "non disponibile",
     sparkline: marketReady ? sparkline(report.recentPrices) : "",
     bids: bookLevels(quote?.bids ?? [], maxSize),
     asks: bookLevels(quote?.asks ?? [], maxSize),
@@ -372,7 +390,10 @@ export function renderRadarHtml(model: RadarScreenModel): string {
     ["Momentum", model.momentum],
     ["Hit rate", model.hitRate],
     ["Drawdown", model.drawdown],
-    ["Slippage", model.slippage]
+    ["Slippage", model.slippage],
+    ["SKEPTIC", model.skepticLine],
+    ["Freno RISK", model.brakeLine],
+    ["Costi", model.costLine]
   ].map(([label, value]) => `<div class="kpi"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`).join("");
   const bookRows = Math.max(model.bids.length, model.asks.length);
   const book = Array.from({ length: bookRows }, (_, index) => {
