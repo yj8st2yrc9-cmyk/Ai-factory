@@ -10,7 +10,10 @@ const ALLOWED_HOSTS = new Set([
   "api.llama.fi",
   "coins.llama.fi",
   "yields.llama.fi",
-  "api.jup.ag"
+  "api.jup.ag",
+  "futures.kraken.com",
+  "api.gopluslabs.io",
+  "api.rugcheck.xyz"
 ]);
 
 export interface FeedHttpOptions {

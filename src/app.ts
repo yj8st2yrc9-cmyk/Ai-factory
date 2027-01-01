@@ -18,6 +18,7 @@ import { InMemoryMotionJobStore, type MotionArtifact, type MotionEngine, type Mo
 import { readRadarTab } from "./finance/radar-report.js";
 import { loadLiveMehyFeeds } from "./finance/live-feeds.js";
 import { loadLiveRadarTape, type LiveRadarTapeResult } from "./finance/live-radar-tape.js";
+import { loadLiveRiskContext } from "./finance/live-risk-feeds.js";
 import { mapRadarScreen, renderRadarHtml } from "./finance/radar-view.js";
 import type { MehyFeeds } from "./finance/feeds.js";
 
@@ -34,6 +35,7 @@ export interface AppDependencies {
   liveFeeds?: boolean;
   loadFeeds?: () => Promise<MehyFeeds>;
   loadLiveTape?: (instrumentId: string) => Promise<LiveRadarTapeResult>;
+  loadRiskContext?: (instrumentId: string) => Promise<import("./finance/live-risk-feeds.js").LiveRiskContext>;
 }
 
 /** Build an injectable Fastify app without binding a network port. */
@@ -78,14 +80,63 @@ export function createApp(dependencies: AppDependencies = {}) {
           cachedLiveFeeds = feeds;
           return feeds;
         });
-    const [feeds, liveTape] = await Promise.all([
+    const [feeds, liveTape, riskContext] = await Promise.all([
       feedsPromise,
-      (dependencies.loadLiveTape ?? loadLiveRadarTape)(resolvedInstrument)
+      (dependencies.loadLiveTape ?? loadLiveRadarTape)(resolvedInstrument),
+      dependencies.loadRiskContext
+        ? dependencies.loadRiskContext(resolvedInstrument)
+        : dependencies.loadLiveTape
+          ? Promise.resolve({
+              leverage: {
+                instrumentId: resolvedInstrument,
+                status: "non disponibile" as const,
+                relativeFundingRate: null,
+                percentile: null,
+                zScore: null,
+                openInterest: null,
+                openInterestChange: null,
+                crowdedLongs: false,
+                crowdedShorts: false,
+                observedAtUtc: null,
+                reason: "Funding o storico non disponibile o stantio"
+              },
+              correlation: null,
+              rug: null
+            })
+          : loadLiveRiskContext(resolvedInstrument, new Date().toISOString())
     ]);
     cachedLiveFeeds = feeds;
-    return readRadarTab(liveTape.tape, feeds, "live", resolvedInstrument, {
+    const chainFeeds = riskContext.rug ? {
+      ...feeds,
+      chain: {
+        ...feeds.chain,
+        read(id: string, asOfUtc: string) {
+          const base = feeds.chain.read(id, asOfUtc);
+          if (id !== resolvedInstrument || !riskContext.rug) return base;
+          return {
+            instrumentId: id,
+            asOfUtc,
+            source: riskContext.rug.source,
+            sourceUrl: "https://api.rugcheck.xyz/",
+            observedAtUtc: riskContext.rug.observedAtUtc ?? asOfUtc,
+            retrievedAtUtc: asOfUtc,
+            lpLocked: riskContext.rug.lpLocked,
+            devSupplyShare: base?.devSupplyShare ?? null,
+            topHolderCluster: riskContext.rug.top10ExcludingVenues,
+            mintAuthorityRevoked: riskContext.rug.mintAuthorityRevoked,
+            freezeAuthorityRevoked: riskContext.rug.freezeAuthorityRevoked,
+            top10HolderShare: riskContext.rug.top10HolderShare,
+            tvlUsd: base?.tvlUsd ?? null,
+            poolCount: base?.poolCount ?? null
+          };
+        }
+      }
+    } : feeds;
+    return readRadarTab(liveTape.tape, chainFeeds, "live", resolvedInstrument, {
       asOfUtc: liveTape.asOfUtc,
-      market: liveTape.market
+      market: liveTape.market,
+      leverage: riskContext.leverage,
+      correlation: riskContext.correlation
     });
   }
 

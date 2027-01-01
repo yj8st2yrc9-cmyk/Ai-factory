@@ -103,6 +103,9 @@ Un solo elenco di 13 moduli, condiviso da floor, assessment e brain:
 - GDELT DOC 2.0: adapter pronto, ma da questo ambiente la connessione fallisce. SHILL resta in astensione live finché la fonte non risponde.
 - Jupiter Quote API `GET https://api.jup.ag/swap/v2/order` senza `taker`: quote e route in sola lettura, cache e timeout. Nessuno swap.
 - Helius: solo stub. Serve una chiave; holder, LP e mint restano non collegati e quindi sconosciuti.
+- Kraken Futures pubblico: `relativeFundingRate`, storico funding e open interest. L'open interest si registra nel tempo perché lo storico OI non è un feed pubblico completo. Funding estremo: percentile ≥ 95% o z ≥ 2 sulla propria storia, minimo 20 osservazioni, età massima 2 ore. Long affollati bloccano un nuovo ingresso. Short affollati si annotano e non allentano i limiti. Dato mancante: `non disponibile`, nessun allentamento. Riferimento: BIS working paper 1087.
+- Tetto di rischio aperto: 1,5% del conto sul totale e 0,75% sul gruppo meme DOGE, PEPE, BONK, WIF. Se la correlazione media a 24 ore da OHLC Kraken supera 0,70 i tetti si stringono, fino a metà a 0,90. Correlazione mancante non allarga i tetti.
+- GoPlus Solana e RugCheck pubblici, senza chiave, per BONK e WIF: mint, freeze, holder e quota LP bloccata. Le due fonti devono concordare. Holder di exchange o pool si distinguono, ma la soglia 25% non si allenta se l'etichetta manca. Dato mancante o più vecchio di 15 minuti resta rifiuto.
 
 ## Regole aggiunte al cervello
 

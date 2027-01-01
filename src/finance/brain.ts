@@ -19,6 +19,9 @@ import { readIndicators, type IndicatorReading } from "./indicators.js";
 import { runDebate, type DebateResult } from "./debate.js";
 import { readInvestorLenses, type InvestorLens } from "./lenses.js";
 import { runParameterSweep } from "./sweep.js";
+import type { LeverageReading } from "./leverage.js";
+import { readPortfolioRisk } from "./portfolio-risk.js";
+import { holderShareChange } from "./solana-rug.js";
 import { activeLessons, type ActiveLesson, type ClosedLesson } from "./lessons.js";
 import {
   reviewSealedAssessments,
@@ -66,6 +69,8 @@ export interface MehyBrainInput {
   requestedLiveExecution?: boolean;
   collaboration?: boolean;
   priorLessons?: ClosedLesson[];
+  leverage?: LeverageReading | null;
+  correlation?: number | null;
 }
 
 export interface MehyBrainDecision {
@@ -107,6 +112,8 @@ export interface MehyBrainDecision {
   revisions: SpecialistRevision[];
   dissent: string[];
   activeLessons: ActiveLesson[];
+  leverage: LeverageReading | null;
+  portfolioRisk: ReturnType<typeof readPortfolioRisk> | null;
 }
 
 function visibleEvents(tape: MarketTape | null, asOfUtc: string) {
@@ -277,7 +284,7 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
       : trades.length
         ? `WHALE misura ${trades.length} print, mediana ${median}. Nessuna identità di wallet è inferita.`
         : "WHALE non ha print. Nessuna posizione non osservata è inferita.",
-    { medianSize: median, lastSize: lastTrade?.size ?? null, largePrint: largePrint ? "yes" : "no" }
+    { medianSize: median, lastSize: lastTrade?.size ?? null, largePrint: largePrint ? "yes" : "no", holderShareChange: holderShareChange(tape?.instrumentId ?? "none", asOfUtc) }
   ));
 
   const chain = feeds.chain.read(tape?.instrumentId ?? "none", asOfUtc);
@@ -288,6 +295,7 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
     universe: context.universe,
     lpLocked: chain?.lpLocked ?? helius.lpLocked,
     mintAuthorityRevoked: chain?.mintAuthorityRevoked ?? helius.mintAuthorityRevoked,
+    freezeAuthorityRevoked: chain?.freezeAuthorityRevoked ?? null,
     top10HolderShare: chain?.top10HolderShare ?? helius.top10HolderShare,
     trades,
     asOfUtc
@@ -471,6 +479,12 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
     }
   }
 
+  const portfolio = readPortfolioRisk({
+    instrumentId: tape?.instrumentId ?? "none",
+    proposedRiskFraction: 0.005 * Number(drawdownBrake(context.paperDrawdown ?? "0")),
+    correlation: input.correlation ?? null
+  });
+
   const risk = evaluateRisk({
     tapePresent: Boolean(tape),
     windowEmpty: Boolean(tape && visible.length === 0),
@@ -508,7 +522,11 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
     atr: indicators.atr,
     costRate: costs.totalRate,
     costsComplete: costs.complete,
-    memeSafetyReasons: memeSafety.reasons
+    memeSafetyReasons: memeSafety.reasons,
+    fundingAvailable: input.leverage ? input.leverage.status === "ready" : undefined,
+    fundingCrowdedLongs: Boolean(input.leverage?.crowdedLongs) && !context.inPaperPosition,
+    fundingCrowdedShorts: Boolean(input.leverage?.crowdedShorts),
+    portfolioBlocked: portfolio.blocked && !context.inPaperPosition
   });
   const riskReasons = risk.reasons;
   const riskVeto = risk.veto;
@@ -547,6 +565,8 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
     `SKEPTIC ${skeptic.verdict} t ${skeptic.tStat ?? "n/d"} bar ${skeptic.luckBar}`,
     `COSTI ${costs.totalRate ?? "incompleti"}`,
     `FRENO ${risk.brakeMultiplier}`,
+    `FUNDING ${input.leverage?.status === "ready" ? input.leverage.reason : "non disponibile"}`,
+    `PORTAFOGLIO rischio ${portfolio.openRisk} tetto ${portfolio.totalCap} correlazione ${portfolio.correlation ?? "non disponibile"}`,
     `STOP ${stopPrice ?? (quote?.ask ? positionStopPrice(quote.ask, indicators.atr) : "non disponibile")}`,
     exitBlockedReason ? `USCITA_BLOCCATA ${exitBlockedReason}` : "USCITA libera o non richiesta",
     `action ${action}`,
@@ -629,7 +649,9 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
     peerReviews,
     revisions: revised.revisions,
     dissent,
-    activeLessons: lessons
+    activeLessons: lessons,
+    leverage: input.leverage ?? null,
+    portfolioRisk: portfolio
   };
   decision.paperDecision = buildPaperDecision(decision, tape);
   return decision;

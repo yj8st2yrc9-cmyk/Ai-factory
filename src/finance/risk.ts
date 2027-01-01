@@ -42,6 +42,10 @@ export interface RiskInput {
   memeSafetyReasons?: string[];
   atr?: string | null;
   costRate?: string | null;
+  fundingCrowdedLongs?: boolean;
+  fundingCrowdedShorts?: boolean;
+  fundingAvailable?: boolean;
+  portfolioBlocked?: boolean;
 }
 
 export interface RiskVerdict {
@@ -151,6 +155,10 @@ export function evaluateRisk(input: RiskInput): RiskVerdict {
   if (brakeMultiplier === "0") reasons.push("FRENO_DRAWDOWN");
   else if (brakeMultiplier !== "1") reasons.push("FRENO_DRAWDOWN_RIDOTTO");
   if (input.costsComplete === false) reasons.push("COSTI_INCOMPLETI");
+  if (input.fundingAvailable === false) reasons.push("FUNDING_NON_DISPONIBILE");
+  if (input.fundingCrowdedLongs) reasons.push("FUNDING_LONG_AFFOLLATO");
+  if (input.fundingCrowdedShorts) reasons.push("FUNDING_SHORT_AFFOLLATO");
+  if (input.portfolioBlocked) reasons.push("PORTAFOGLIO_OLTRE_TETTO");
   for (const reason of input.memeSafetyReasons ?? []) reasons.push(reason);
 
   const integrityRequired = input.universe !== "liquid_spot";
@@ -167,7 +175,9 @@ export function evaluateRisk(input: RiskInput): RiskVerdict {
   const blocking = reasons.filter(reason =>
     reason !== "NO_LIVE_ORDERS" &&
     reason !== "SIZE_RIDOTTA_DA_PROFONDITA" &&
-    reason !== "FRENO_DRAWDOWN_RIDOTTO"
+    reason !== "FRENO_DRAWDOWN_RIDOTTO" &&
+    reason !== "FUNDING_NON_DISPONIBILE" &&
+    reason !== "FUNDING_SHORT_AFFOLLATO"
   );
 
   return {

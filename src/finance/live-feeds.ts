@@ -298,6 +298,7 @@ async function loadChainSnapshots(instrumentIds: string[], http: FeedHttpOptions
       devSupplyShare: null,
       topHolderCluster: null,
       mintAuthorityRevoked: null,
+      freezeAuthorityRevoked: null,
       top10HolderShare: null,
       tvlUsd: null,
       poolCount: null
