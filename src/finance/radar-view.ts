@@ -30,7 +30,9 @@ export interface RadarScreenModel {
   instruments: string[];
   venue: string;
   asOfUtc: string;
-  freshness: "fresco" | "stantio" | "sconosciuto";
+  sourceLabel: string;
+  dataTimestamp: string;
+  freshness: "fresco" | "stantio" | "sconosciuto" | "non disponibile";
   decision: string;
   decisionTone: "hold" | "buy" | "sell" | "flat";
   chiefLine: string;
@@ -122,6 +124,11 @@ function badgeFreshness(asOfUtc: string, nowUtc: string): RadarScreenModel["fres
   return age <= 15 * 60_000 ? "fresco" : "stantio";
 }
 
+function displayDataTimestamp(value: string | null | undefined): string {
+  if (!value) return "non disponibile";
+  return displayUtc(value);
+}
+
 function feedFreshness(observedAtUtc: string | undefined, asOfUtc: string, maxAgeMs: number): RadarFeedCard["freshness"] {
   if (!observedAtUtc) return "non disponibile";
   return isFeedStale(observedAtUtc, asOfUtc, maxAgeMs) ? "stantio" : "fresco";
@@ -192,7 +199,10 @@ function italianStatement(statement: string): string {
     .replaceAll("No filing or statement feed is attached.", "Nessun feed di filing o bilancio è collegato.")
     .replaceAll("No macro calendar or rates feed is attached.", "Nessun feed di calendario macro o tassi è collegato.")
     .replaceAll("No social or news corpus is attached.", "Nessun corpus social o di notizie è collegato.")
-    .replaceAll("No chain integrity feed is attached.", "Nessun feed di integrità chain è collegato.");
+    .replaceAll("No chain integrity feed is attached.", "Nessun feed di integrità chain è collegato.")
+    .replaceAll("The operation was aborted due to timeout", "fonte in timeout")
+    .replaceAll("This operation was aborted", "fonte interrotta")
+    .replaceAll("GDELT unavailable", "GDELT non raggiungibile");
   for (const [code, label] of Object.entries(RISK_IT)) text = text.replaceAll(code, label);
   return text;
 }
@@ -227,13 +237,19 @@ function bookLevels(levels: Array<{ price: string; size: string }>, maxSize: num
 }
 
 export function mapRadarScreen(report: RadarTabReport, nowUtc = new Date().toISOString()): RadarScreenModel {
-  const asOf = report.tape.asOfUtc;
+  const asOf = report.market.observedAtUtc ?? report.tape.asOfUtc;
+  const marketReady = report.market.status === "ready";
   const decision = decisionOf(report.brain.action);
-  const quote = report.tape.lastQuote;
+  const quote = marketReady ? report.tape.lastQuote : null;
   const sizes = [...(quote?.bids ?? []), ...(quote?.asks ?? [])].map(level => Number(level.size));
   const maxSize = sizes.length ? Math.max(...sizes) : 0;
   const supportCount = report.brain.opinions.filter(opinion => opinion.stance === "support").length;
-  const lastPrice = report.tape.lastTrade?.price ?? report.tape.mid;
+  const lastPrice = marketReady ? (report.tape.lastTrade?.price ?? report.tape.mid) : null;
+  const freshness = report.market.status === "unavailable"
+    ? "non disponibile"
+    : report.market.status === "stale"
+      ? "stantio"
+      : badgeFreshness(asOf, nowUtc);
 
   return {
     banner: "Solo simulazione - nessun ordine reale",
@@ -241,8 +257,10 @@ export function mapRadarScreen(report: RadarTabReport, nowUtc = new Date().toISO
     instrumentId: report.tape.instrumentId,
     instruments: report.instruments.length ? report.instruments : [report.tape.instrumentId],
     venue: report.tape.venue,
-    asOfUtc: displayUtc(asOf),
-    freshness: badgeFreshness(asOf, nowUtc),
+    asOfUtc: displayUtc(report.tape.asOfUtc),
+    sourceLabel: marketReady || report.market.status === "stale" ? report.market.source : "non disponibile",
+    dataTimestamp: displayDataTimestamp(report.market.observedAtUtc),
+    freshness,
     decision: decision.label,
     decisionTone: decision.tone,
     chiefLine: chiefLine(report.brain.chiefProposal),
@@ -252,13 +270,13 @@ export function mapRadarScreen(report: RadarTabReport, nowUtc = new Date().toISO
     sizeLine: `Size paper ${formatDecimal(report.brain.paperSizeUsd, 2)} USD`,
     agreementLine: `Accordo specialisti: ${supportCount} su ${report.brain.opinions.length} favorevoli`,
     price: lastPrice ? formatDecimal(lastPrice, priceDecimals(lastPrice)) : "non disponibile",
-    spread: formatPercent(report.tape.spread, 3),
-    depth: report.tape.executableDepthUsd ? `${formatDecimal(report.tape.executableDepthUsd, 2)} USD` : "non disponibile",
-    momentum: formatPercent(report.brain.signal.momentum, 2),
-    hitRate: formatPercent(report.replay.metrics.hitRate, 1),
-    drawdown: formatPercent(report.replay.metrics.maxDrawdown, 2),
-    slippage: formatPercent(report.replay.metrics.averageSlippage, 3),
-    sparkline: sparkline(report.recentPrices),
+    spread: marketReady ? formatPercent(report.tape.spread, 4) : "non disponibile",
+    depth: marketReady && report.tape.executableDepthUsd ? `${formatDecimal(report.tape.executableDepthUsd, 2)} USD` : "non disponibile",
+    momentum: marketReady ? formatPercent(report.brain.signal.momentum, 2) : "non disponibile",
+    hitRate: marketReady ? formatPercent(report.replay.metrics.hitRate, 1) : "non disponibile",
+    drawdown: marketReady ? formatPercent(report.replay.metrics.maxDrawdown, 2) : "non disponibile",
+    slippage: marketReady ? formatPercent(report.replay.metrics.averageSlippage, 3) : "non disponibile",
+    sparkline: marketReady ? sparkline(report.recentPrices) : "",
     bids: bookLevels(quote?.bids ?? [], maxSize),
     asks: bookLevels(quote?.asks ?? [], maxSize),
     specialists: report.brain.opinions.map(opinion => {
@@ -442,11 +460,12 @@ export function renderRadarHtml(model: RadarScreenModel): string {
       <div>
         <h1>Radar Mehy</h1>
         <p class="muted">${escapeHtml(model.instrumentId)} · ${escapeHtml(model.venue)}</p>
+        <p class="muted">Fonte: ${escapeHtml(model.sourceLabel)} · Dato: ${escapeHtml(model.dataTimestamp)}</p>
       </div>
       <div class="meta">
         <span class="chip">${escapeHtml(model.feedLabel)}</span>
         <span class="chip">${escapeHtml(model.freshness)}</span>
-        <span class="chip">Aggiornato ${escapeHtml(model.asOfUtc)}</span>
+        <span class="chip">Dato ${escapeHtml(model.dataTimestamp)}</span>
       </div>
     </header>
     <nav class="tabs" aria-label="Strumenti">${tabs}</nav>

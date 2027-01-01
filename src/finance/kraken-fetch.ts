@@ -4,6 +4,7 @@ export interface KrakenFetchOptions {
   retries?: number;
   minGapMs?: number;
   nowMs?: () => number;
+  timeoutMs?: number;
 }
 
 export interface KrakenFetchState {
@@ -48,6 +49,7 @@ export async function fetchKrakenPublicJson<T extends { error?: string[] }>(
   const retries = options.retries ?? DEFAULT_RETRIES;
   const minGapMs = options.minGapMs ?? DEFAULT_GAP_MS;
   const nowMs = options.nowMs ?? (() => Date.now());
+  const timeoutMs = options.timeoutMs ?? 8_000;
 
   let lastError: Error | null = null;
   for (let attempt = 0; attempt <= retries; attempt += 1) {
@@ -55,7 +57,7 @@ export async function fetchKrakenPublicJson<T extends { error?: string[] }>(
     if (wait > 0) await sleep(wait);
     state.lastRequestAtMs = nowMs();
     try {
-      const response = await fetchImpl(url);
+      const response = await fetchImpl(url, { signal: AbortSignal.timeout(timeoutMs) });
       const payload = await response.json() as T;
       const errors = Array.isArray(payload.error) ? payload.error : [];
       if (isRateLimit(response.status, errors) || isRetryableStatus(response.status)) {

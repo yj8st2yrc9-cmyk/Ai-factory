@@ -31,7 +31,7 @@ npm run dev
 The server exposes:
 - `GET /health`
 - `GET /radar` is the read-only Italian Radar screen. `GET /radar/data` returns the same paper payload. `GET /api/finance/radar` requires `Authorization: Bearer <EFFECTORY_API_TOKEN>`.
-- Start live public feeds with `MEHY_LIVE_FEEDS=true npm run dev`. Without that flag the screen uses synthetic feeds.
+- Start live public feeds with `MEHY_LIVE_FEEDS=true npm run dev`. In quella modalità il Radar legge trade e book pubblici Kraken; fonte e timestamp del dato sono mostrati in italiano. Se il dato manca o è stantio compare `non disponibile`, senza nastro sintetico di riserva. Senza il flag lo schermo usa feed e prezzi sintetici.
 - `GET /api/agents`
 - `GET /api/brains`
 - `GET /api/registry`
