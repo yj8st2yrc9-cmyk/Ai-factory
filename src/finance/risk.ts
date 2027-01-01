@@ -1,4 +1,4 @@
-import { compareDecimal, divideDecimal, multiplyDecimal, subtractDecimal } from "./decimal.js";
+import { addDecimal, compareDecimal, divideDecimal, multiplyDecimal, subtractDecimal } from "./decimal.js";
 
 export const RISK_CONTRACT = "mehy.risk.v1" as const;
 export const PAPER_RISK_FRACTION = "0.005";
@@ -41,6 +41,7 @@ export interface RiskInput {
   costsComplete?: boolean;
   memeSafetyReasons?: string[];
   atr?: string | null;
+  costRate?: string | null;
 }
 
 export interface RiskVerdict {
@@ -64,17 +65,32 @@ export function hardStopPrice(entryPrice: string): string {
   return multiplyDecimal(entryPrice, subtractDecimal("1", HARD_STOP_FRACTION, 8), 8);
 }
 
-/** size = (account × 0.5% × brake) / (entry − stop), returned as USD notional. */
+/** One stop for the life of a paper position: 2×ATR, never below the −15% hard maximum loss. */
+export function positionStopPrice(entryPrice: string, atr?: string | null): string {
+  const hard = hardStopPrice(entryPrice);
+  if (!atr || compareDecimal(atr, "0") <= 0) return hard;
+  const atrStop = subtractDecimal(entryPrice, multiplyDecimal(atr, "2", 8), 8);
+  if (compareDecimal(atrStop, hard) < 0) return hard;
+  if (compareDecimal(atrStop, entryPrice) >= 0) return hard;
+  return atrStop;
+}
+
+/** size = (account × 0.5% × brake) / (entry − stop + round-trip costs), returned as USD notional. */
 export function riskSizedNotionalUsd(input: {
   accountUsd: string;
   entryPrice: string;
   stopPrice: string;
   brakeMultiplier: string;
+  costRate?: string | null;
 }): string | null {
   const stopDistance = subtractDecimal(input.entryPrice, input.stopPrice, 8);
   if (compareDecimal(stopDistance, "0") <= 0) return null;
+  const costDistance = input.costRate && compareDecimal(input.costRate, "0") > 0
+    ? multiplyDecimal(multiplyDecimal(input.entryPrice, input.costRate, 8), "2", 8)
+    : "0";
+  const lossPerUnit = addDecimal(stopDistance, costDistance, 8);
   const riskUsd = multiplyDecimal(multiplyDecimal(input.accountUsd, PAPER_RISK_FRACTION, 8), input.brakeMultiplier, 8);
-  const units = divideDecimal(riskUsd, stopDistance, 8);
+  const units = divideDecimal(riskUsd, lossPerUnit, 8);
   if (units === null) return null;
   return multiplyDecimal(units, input.entryPrice, 8);
 }
@@ -95,16 +111,14 @@ export function evaluateRisk(input: RiskInput): RiskVerdict {
   const reasons: string[] = [];
   const brakeMultiplier = drawdownBrake(input.drawdown);
   const entry = input.entryPrice ?? null;
-  const atrStop = entry && input.atr && compareDecimal(input.atr, "0") > 0
-    ? subtractDecimal(entry, multiplyDecimal(input.atr, "2", 8), 8)
-    : null;
-  const stop = input.stopPrice ?? atrStop ?? (entry ? hardStopPrice(entry) : null);
+  const stop = input.stopPrice ?? (entry ? positionStopPrice(entry, input.atr) : null);
   const formulaSize = entry && stop
     ? riskSizedNotionalUsd({
         accountUsd: input.accountUsd ?? "500.00",
         entryPrice: entry,
         stopPrice: stop,
-        brakeMultiplier
+        brakeMultiplier,
+        costRate: input.costRate
       })
     : null;
   const accountUsd = input.accountUsd ?? "500.00";
