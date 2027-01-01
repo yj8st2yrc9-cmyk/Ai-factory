@@ -6,6 +6,12 @@ Questo documento descrive come il cervello finanziario Mehy funziona in questo r
 
 Mehy è il piano di ricerca Wall Street dentro Effectory. Legge dati di mercato, fa parlare gli specialisti, fa decidere CHIEF, fa controllare RISK, scrive il JOURNAL e mostra il risultato sul Radar. L'unica modalità ammessa è paper/simulazione. Meta Brain di Effectory resta l'autorità di portafoglio; nessuno specialista invia ordini live.
 
+## Motore in tempo reale
+
+`npm run finance:realtime -- --strumenti=BTC-USD,ETH-USD --intervallo-ms=5000` rivaluta gli strumenti quando arriva un nastro nuovo. Salta dati mancanti o stantii, non ripete lo stesso evento e registra timestamp, snapshot e versione `mehy.brain.v1`. Il percorso predefinito è il filler paper.
+
+L'adapter live è spento. Serve `MEHY_LIVE_EXECUTION=true` e le credenziali `MEHY_BROKER_API_KEY` e `MEHY_BROKER_API_SECRET`, che non stanno nel repository. Anche con flag e credenziali l'adapter rifiuta: l'invio di ordini reali non è implementato. Passare al live sarebbe una scelta deliberata del proprietario, con conto broker, chiavi e flag, e comporta rischio reale di perdita. Questo repository non lo abilita.
+
 ## Flusso
 
 ```
