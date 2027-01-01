@@ -46,6 +46,7 @@ export interface RiskInput {
   fundingCrowdedShorts?: boolean;
   fundingAvailable?: boolean;
   portfolioBlocked?: boolean;
+  regimeBlocked?: boolean;
 }
 
 export interface RiskVerdict {
@@ -159,6 +160,7 @@ export function evaluateRisk(input: RiskInput): RiskVerdict {
   if (input.fundingCrowdedLongs) reasons.push("FUNDING_LONG_AFFOLLATO");
   if (input.fundingCrowdedShorts) reasons.push("FUNDING_SHORT_AFFOLLATO");
   if (input.portfolioBlocked) reasons.push("PORTAFOGLIO_OLTRE_TETTO");
+  if (input.regimeBlocked) reasons.push("REGIME_SFAVOREVOLE");
   for (const reason of input.memeSafetyReasons ?? []) reasons.push(reason);
 
   const integrityRequired = input.universe !== "liquid_spot";

@@ -14,6 +14,8 @@ import {
 import { createJournalRecord, type JournalLesson, type MehyJournalRecord } from "./journal.js";
 import type { ClosedLesson } from "./lessons.js";
 import { setOpenRisk } from "./portfolio-risk.js";
+import { runWalkForward, type WalkForwardResult } from "./walkforward.js";
+import type { TapeTrade } from "./market-tape.js";
 import { decisionAfter } from "./clock.js";
 import { applyMinimumSlippagePrice, floorSlippage } from "./costs.js";
 import { positionStopPrice } from "./risk.js";
@@ -84,6 +86,7 @@ export interface ReplayResult {
   metrics: ReplayMetrics;
   tearSheet: TearSheet;
   sweep: SweepResult;
+  walkForward: WalkForwardResult;
   orders: [];
 }
 
@@ -92,6 +95,8 @@ export interface ReplayConfig {
   feeBps: string;
   context: AssessmentContext;
   collaboration?: boolean;
+  latencyMs?: number;
+  allowPartialFills?: boolean;
 }
 
 export const DEFAULT_REPLAY_CONFIG: ReplayConfig = {
@@ -117,12 +122,14 @@ function simulateFill(
   asOfUtc: string,
   side: "buy" | "sell",
   notionalUsd: string,
-  feeBps: string
+  feeBps: string,
+  allowPartial = false
 ): PaperSimFill | null {
   const quote = lastQuote(tapeWindow(tape, asOfUtc).events);
   if (!quote) return null;
   const fill = walkBook(quote, side, notionalUsd);
-  if (!fill.complete || !fill.vwap || !fill.mid || fill.slippage === null) return null;
+  if ((!fill.complete && !allowPartial) || !fill.vwap || !fill.mid || fill.slippage === null) return null;
+  if (compareDecimal(fill.filledNotionalUsd, "0") <= 0) return null;
   return {
     side,
     timestampUtc: quote.timestampUtc,
@@ -199,7 +206,8 @@ export function replayTape(tape: MarketTape, config: ReplayConfig = DEFAULT_REPL
       : config.context.paperNotionalUsd;
 
     if (!inPaperPosition && assessment.action === "PAPER_LONG_CANDIDATE") {
-      paperFill = simulateFill(tape, quote.timestampUtc, "buy", paperNotional, config.feeBps);
+      const fillUtc = config.latencyMs ? new Date(Date.parse(quote.timestampUtc) + config.latencyMs).toISOString() : quote.timestampUtc;
+      paperFill = simulateFill(tape, fillUtc, "buy", paperNotional, config.feeBps, config.allowPartialFills === true);
       if (paperFill) {
         paperFill = { ...paperFill, vwap: applyMinimumSlippagePrice(paperFill.mid, "buy", paperFill.vwap), slippage: floorSlippage(paperFill.slippage) };
         const totalCost = addDecimal(paperFill.filledNotionalUsd, paperFill.feeUsd, 8);
@@ -223,14 +231,19 @@ export function replayTape(tape: MarketTape, config: ReplayConfig = DEFAULT_REPL
     } else if (inPaperPosition && assessment.action === "PAPER_EXIT_CANDIDATE") {
       const mid = quoteMid(quote);
       const exitNotional = multiplyDecimal(positionSize, mid, 8);
-      paperFill = simulateFill(tape, quote.timestampUtc, "sell", exitNotional, config.feeBps);
+      const fillUtc = config.latencyMs ? new Date(Date.parse(quote.timestampUtc) + config.latencyMs).toISOString() : quote.timestampUtc;
+      paperFill = simulateFill(tape, fillUtc, "sell", exitNotional, config.feeBps, config.allowPartialFills === true);
       if (paperFill) {
         paperFill = { ...paperFill, vwap: applyMinimumSlippagePrice(paperFill.mid, "sell", paperFill.vwap), slippage: floorSlippage(paperFill.slippage) };
         const proceeds = subtractDecimal(paperFill.filledNotionalUsd, paperFill.feeUsd, 8);
         cash = addDecimal(cash, proceeds, 8);
-        closedPnls.push(subtractDecimal(proceeds, entryCost, 8));
-        positionSize = "0";
-        entryCost = "0";
+        if (paperFill.complete) {
+          closedPnls.push(subtractDecimal(proceeds, entryCost, 8));
+          positionSize = "0";
+          entryCost = "0";
+        } else {
+          positionSize = subtractDecimal(positionSize, paperFill.filledSize, 8);
+        }
         paperExits += 1;
         slippages.push(paperFill.slippage);
         note = `${tape.instrumentId} paper sell ${paperFill.filledSize} at VWAP ${paperFill.vwap}, slippage ${paperFill.slippage}, fee ${paperFill.feeUsd}. Cash ${cash}. No live order.`;
@@ -382,6 +395,7 @@ export function replayTape(tape: MarketTape, config: ReplayConfig = DEFAULT_REPL
       maxDrawdown
     }),
     sweep: runParameterSweep(tape, decisionAfter(tape.events[tape.events.length - 1].timestampUtc)),
+    walkForward: runWalkForward(tape.events.filter((event): event is TapeTrade => event.kind === "trade")),
     orders: []
   };
 }

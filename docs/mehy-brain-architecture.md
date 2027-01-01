@@ -122,6 +122,9 @@ Un solo elenco di 13 moduli, condiviso da floor, assessment e brain:
 - Memecoin: LP bloccata e mint revocata obbligatorie; sconosciuto = rifiuto. Top-10 holder < 25%. Volume ≥ 3× la media dei 30 minuti precedenti. Feed ignoto resta `non disponibile` e rifiuta.
 - Stop paper unico per tutta la vita della posizione: 2×ATR, mai sotto il −15% di perdita massima. Size, EXIT e JOURNAL usano quello stop. La size tiene la perdita allo stop, costi di andata e ritorno inclusi, dentro lo 0,5% del conto moltiplicato per il freno di drawdown.
 - Una posizione paper aperta può chiudersi quando EXIT lo chiede, anche se RISK vieta un nuovo ingresso. Servono un prezzo fresco e liquidità in vendita. Se l'uscita non può avvenire, il JOURNAL scrive il motivo. Prezzi inventati o stantii non chiudono nulla.
+- Walk-forward: i parametri si scelgono sulla finestra in-sample e si misurano sulla finestra out-of-sample successiva. I trade che attraversano il confine non entrano nel punteggio. Il punteggio è lo Sharpe deflazionato, corretto per numero di prove, skew e curtosi. In-sample e out-of-sample restano separati, così l'overfitting si vede.
+- Regime BTC giornaliero: bull, range, bear-or-turbulent, da trend e volatilità. Servono due barre concordi per cambiare regime. In bear-or-turbulent RISK blocca un nuovo ingresso. Sui meme DOGE, PEPE, BONK e WIF blocca anche il range. Dato insufficiente: neutrale, nessun effetto.
+- Fill paper realistico, configurabile: latenza tra decisione e fill, e fill parziale se il book non copre la size. Il modello di costi resta quello esistente.
 - Lo sweep registra le nove combinazioni una sola volta. Ripetere la stessa valutazione non alza la luck bar. Una combinazione nuova conta come prova nuova.
 - Dibattito BULL vs BEAR prima di CHIEF, registrato nel JOURNAL e sul Radar.
 - Size RISK: stop unico 2×ATR, con pavimento −15%. La perdita a quello stop, più i costi, resta nel budget di rischio.

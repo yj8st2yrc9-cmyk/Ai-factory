@@ -67,6 +67,7 @@ function summaryOf(input: {
     input.brain.institutional?.status === "ready"
       ? `Istituzionali 13F: ${input.brain.institutional.moves.map(move => `${move.filer} ${move.change}`).join(", ") || "nessun movimento"}. ${input.brain.institutional.freshness}. ${input.brain.institutional.lagLabel}.`
       : "Istituzionali 13F: non disponibile.",
+    input.brain.regime && input.brain.regime !== "neutral" ? `Regime: ${input.brain.regime}.` : "Regime: non disponibile.",
     "Nessun ordine live."
   ].join(" ");
 }
