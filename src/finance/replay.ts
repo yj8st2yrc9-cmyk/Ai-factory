@@ -16,6 +16,8 @@ import { decisionAfter } from "./clock.js";
 import { applyMinimumSlippagePrice, floorSlippage } from "./costs.js";
 import { hardStopPrice } from "./risk.js";
 import { tapeWindowBefore } from "./market-tape.js";
+import { buildTearSheet, type TearSheet } from "./tearsheet.js";
+import { runParameterSweep, type SweepResult } from "./sweep.js";
 import type { MehyFeeds } from "./feeds.js";
 import {
   lastQuote,
@@ -78,6 +80,8 @@ export interface ReplayResult {
   assessments: MehyAssessment[];
   journal: JournalEntry[];
   metrics: ReplayMetrics;
+  tearSheet: TearSheet;
+  sweep: SweepResult;
   orders: [];
 }
 
@@ -159,6 +163,8 @@ export function replayTape(tape: MarketTape, config: ReplayConfig = DEFAULT_REPL
   let maxDrawdown = "0";
   let paperEntries = 0;
   let paperExits = 0;
+  const equityCurve: string[] = [config.startingCashUsd];
+  let barsInPosition = 0;
   let entryPrice: string | null = null;
   let peakPrice: string | null = null;
   let worstPrice: string | null = null;
@@ -227,6 +233,8 @@ export function replayTape(tape: MarketTape, config: ReplayConfig = DEFAULT_REPL
       if (!worstPrice || compareDecimal(mid, worstPrice) < 0) worstPrice = mid;
     }
     const equity = markEquity(cash, positionSize, mid);
+    equityCurve.push(equity);
+    if (compareDecimal(positionSize, "0") > 0) barsInPosition += 1;
     if (compareDecimal(equity, peak) > 0) peak = equity;
     const drawdown = peak === "0" ? "0" : (divideDecimal(subtractDecimal(peak, equity, 8), peak, 8) ?? "0");
     if (compareDecimal(drawdown, maxDrawdown) > 0) maxDrawdown = drawdown;
@@ -345,6 +353,14 @@ export function replayTape(tape: MarketTape, config: ReplayConfig = DEFAULT_REPL
       endingEquityUsd: cash,
       endingCashUsd: cash
     },
+    tearSheet: buildTearSheet({
+      equity: equityCurve,
+      closedPnls,
+      barsInPosition,
+      bars: quotes.length,
+      maxDrawdown
+    }),
+    sweep: runParameterSweep(tape, decisionAfter(tape.events[tape.events.length - 1].timestampUtc)),
     orders: []
   };
 }

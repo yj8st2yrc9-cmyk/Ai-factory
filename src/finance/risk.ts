@@ -40,6 +40,7 @@ export interface RiskInput {
   stopPrice?: string | null;
   costsComplete?: boolean;
   memeSafetyReasons?: string[];
+  atr?: string | null;
 }
 
 export interface RiskVerdict {
@@ -94,7 +95,10 @@ export function evaluateRisk(input: RiskInput): RiskVerdict {
   const reasons: string[] = [];
   const brakeMultiplier = drawdownBrake(input.drawdown);
   const entry = input.entryPrice ?? null;
-  const stop = input.stopPrice ?? (entry ? hardStopPrice(entry) : null);
+  const atrStop = entry && input.atr && compareDecimal(input.atr, "0") > 0
+    ? subtractDecimal(entry, multiplyDecimal(input.atr, "2", 8), 8)
+    : null;
+  const stop = input.stopPrice ?? atrStop ?? (entry ? hardStopPrice(entry) : null);
   const formulaSize = entry && stop
     ? riskSizedNotionalUsd({
         accountUsd: input.accountUsd ?? "500.00",

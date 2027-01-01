@@ -49,13 +49,13 @@ Regole fisse:
 Un solo elenco di 13 moduli, condiviso da floor, assessment e brain:
 
 1. SCOUT — timestamp, spread, profondità.
-2. FUNDAMENTAL — liquidità e volume del nastro; per un ticker USA legge SEC EDGAR companyfacts (ricavi, utili, form, data).
+2. FUNDAMENTAL — liquidità e volume del nastro; per un ticker USA legge SEC EDGAR companyfacts (ricavi, utili, attività, passività, cassa, form, data). Le lenti valore, crescita, tecnica e sentiment restano `non disponibile` se il dato manca.
 3. MACRO — Treasury T-bill, tasso BCE, cambio USD/EUR, CPI BLS. Se manca o è stantio, si astiene.
 4. SHILL — GDELT DOC 2.0 quando la fonte risponde; altrimenti si astiene. I print non dimostrano una campagna.
 5. WHALE — print grandi rispetto alla mediana. Nessuna identità di wallet.
 6. RUG — squilibrio del book; DefiLlama dà prezzo/provenance. LP lock, quota developer e cluster restano sconosciuti se nessuna fonte pubblica li dà.
-7. CHIEF — propone dopo i moduli di contesto. Non scavalca RISK.
-8. SIGNAL — `signal.momentum.v4` e squilibrio buy/sell.
+7. CHIEF — pesa il dibattito BULL vs BEAR e propone. Non scavalca RISK.
+8. SIGNAL — `signal.momentum.v4`, microprice e indicatori nativi RSI, MACD, Bollinger, ATR, EMA/SMA, VWAP.
 9. SNIPER — timing paper. Nessun ordine.
 10. EXIT — uscita paper se la tesi si rompe.
 11. RISK — unica autorità di veto e size, contratto `mehy.risk.v1`. Size paper = (conto × 0,5%) / (ingresso − stop). Stop fisso −15%. Freno: size ×1, ×1/2, ×1/4, ×0 quando il drawdown supera 5%, 10%, 15%.
@@ -107,11 +107,20 @@ Un solo elenco di 13 moduli, condiviso da floor, assessment e brain:
 - Nessun peeking: segnale e assessment usano solo eventi con timestamp strettamente precedente alla decisione. Il replay lo asserisce.
 - Memecoin: LP bloccata e mint revocata obbligatorie; sconosciuto = rifiuto. Top-10 holder < 25%. Volume ≥ 3× la media dei 30 minuti precedenti. Feed ignoto resta `non disponibile` e rifiuta.
 - Stop paper −15% e take-profit trailing al 5% dal massimo, solo sulla posizione paper.
+- Dibattito BULL vs BEAR prima di CHIEF, registrato nel JOURNAL e sul Radar.
+- Size RISK: se l'ATR c'è, lo stop di sizing è 2×ATR; altrimenti resta lo stop −15%.
+- Replay: tear sheet con Sharpe, Sortino, Calmar, drawdown, win rate, profit factor, esposizione. Uno sweep compatto di lookback e soglia momentum aggiunge prove al registro e alza la luck bar di SKEPTIC.
+- CCXT: solo ticker, book e trade pubblici di Binance, Coinbase e Kraken, come controllo incrociato. Credenziali, `createOrder` e `cancelOrder` non sono disponibili.
 
 ## Cosa non è stato integrato
 
 - `warp-id/solana-trading-bot`, Banana Gun e ogni codice di acquisto, vendita o wallet automatico: eseguono ordini. Mehy resta paper.
 - elizaOS: non serve. La pipeline `mehy.brain.v1` è già l'unico cervello; un secondo runtime di agenti duplicherebbe CHIEF, RISK e JOURNAL.
+- FinGPT, FinRobot, dexter, Vibe-Trading, OpenBB, timesfm e machine-learning-for-trading: stack Python/LLM pesanti. Restano idee di riferimento, non dipendenze.
+- yfinance: scraping non ufficiale di Yahoo, con rischio sui termini d'uso. Non è collegato.
+- freqtrade, nautilus_trader e hyperliquid-python-sdk: eseguono ordini. Contrari alla regola paper-only.
+- Banana Gun: bot del thread con referral ed esecuzione. Non entra in Mehy.
+- TradingAgents, ai-hedge-fund, ta-lib, backtesting.py, vectorbt, quantstats, qlib, ccxt ed edgartools: solo le idee utili, riscritte in TypeScript dentro `mehy.brain.v1`. I progetti Python non sono vendorizzati.
 
 Ogni valore porta fonte, URL, timestamp osservato e timestamp di lettura. Un valore stantio viene scartato.
 
