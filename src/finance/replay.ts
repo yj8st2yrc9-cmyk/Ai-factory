@@ -13,6 +13,7 @@ import {
 } from "./assessment.js";
 import { createJournalRecord, type JournalLesson, type MehyJournalRecord } from "./journal.js";
 import type { ClosedLesson } from "./lessons.js";
+import { setOpenRisk } from "./portfolio-risk.js";
 import { decisionAfter } from "./clock.js";
 import { applyMinimumSlippagePrice, floorSlippage } from "./costs.js";
 import { positionStopPrice } from "./risk.js";
@@ -173,6 +174,7 @@ export function replayTape(tape: MarketTape, config: ReplayConfig = DEFAULT_REPL
   let stopPrice: string | null = null;
   const closedLessons: ClosedLesson[] = [];
   const collaboration = config.collaboration !== false;
+  setOpenRisk(tape.instrumentId, 0);
 
   for (const quote of quotes) {
     const decisionUtc = decisionAfter(quote.timestampUtc);
@@ -210,6 +212,7 @@ export function replayTape(tape: MarketTape, config: ReplayConfig = DEFAULT_REPL
           worstPrice = paperFill.vwap;
           stopPrice = assessment.positionStopPrice ?? positionStopPrice(paperFill.vwap, null);
           paperEntries += 1;
+          setOpenRisk(tape.instrumentId, 0.005);
           slippages.push(paperFill.slippage);
           note = `${tape.instrumentId} paper buy ${paperFill.filledSize} at VWAP ${paperFill.vwap}, slippage ${paperFill.slippage}, fee ${paperFill.feeUsd}. Size from depth ${paperNotional} USD. No live order.`;
         } else {
@@ -292,6 +295,7 @@ export function replayTape(tape: MarketTape, config: ReplayConfig = DEFAULT_REPL
       peakPrice = null;
       worstPrice = null;
       stopPrice = null;
+      setOpenRisk(tape.instrumentId, 0);
     }
   }
 
@@ -305,6 +309,7 @@ export function replayTape(tape: MarketTape, config: ReplayConfig = DEFAULT_REPL
       cash = addDecimal(cash, proceeds, 8);
       closedPnls.push(subtractDecimal(proceeds, entryCost, 8));
       positionSize = "0";
+      setOpenRisk(tape.instrumentId, 0);
       paperExits += 1;
       slippages.push(paperFill.slippage);
       journal.push({

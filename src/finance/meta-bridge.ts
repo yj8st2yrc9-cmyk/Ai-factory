@@ -3,6 +3,7 @@ import { DEFAULT_MEHY_FEEDS, type MehyFeeds } from "./feeds.js";
 import { parseFinanceInstrument } from "./instrument-request.js";
 import { loadLiveMehyFeeds } from "./live-feeds.js";
 import { LIVE_RADAR_SOURCE_IT, loadLiveRadarTape, type LiveRadarTapeResult } from "./live-radar-tape.js";
+import { loadLiveRiskContext } from "./live-risk-feeds.js";
 import { readRadarTab } from "./radar-report.js";
 import { buildRadarSyntheticTape, buildSyntheticTape } from "./synthetic-tape.js";
 import type { MehyPaperDecision } from "./paper-decision.js";
@@ -144,9 +145,14 @@ export async function runMehyFinanceRequest(
     return blockedResult(instrumentId, liveTape.market.source || LIVE_RADAR_SOURCE_IT, reason, liveTape.asOfUtc);
   }
 
+  const riskContext = options.loadLiveTape
+    ? null
+    : await loadLiveRiskContext(instrumentId, liveTape.asOfUtc);
   const radar = readRadarTab(liveTape.tape, feeds, "live", instrumentId, {
     asOfUtc: liveTape.asOfUtc,
-    market: liveTape.market
+    market: liveTape.market,
+    leverage: riskContext?.leverage ?? null,
+    correlation: riskContext?.correlation ?? null
   });
   return {
     execution: "none",

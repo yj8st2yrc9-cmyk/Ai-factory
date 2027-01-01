@@ -5,6 +5,7 @@ export interface MemecoinSafetyInput {
   universe: "liquid_spot" | "meme_high_risk" | "verification";
   lpLocked: boolean | null;
   mintAuthorityRevoked: boolean | null;
+  freezeAuthorityRevoked?: boolean | null;
   top10HolderShare: string | null;
   trades: readonly TapeTrade[];
   asOfUtc: string;
@@ -48,6 +49,9 @@ export function evaluateMemecoinSafety(input: MemecoinSafetyInput): MemecoinSafe
   if (input.lpLocked !== true) reasons.push(input.lpLocked === null ? "LP_SCONOSCIUTO" : "LP_NON_BLOCCATA");
   if (input.mintAuthorityRevoked !== true) {
     reasons.push(input.mintAuthorityRevoked === null ? "MINT_SCONOSCIUTO" : "MINT_NON_REVOCATA");
+  }
+  if (input.freezeAuthorityRevoked !== true) {
+    reasons.push(input.freezeAuthorityRevoked == null ? "FREEZE_SCONOSCIUTO" : "FREEZE_NON_REVOCATA");
   }
   if (input.top10HolderShare === null) reasons.push("HOLDER_SCONOSCIUTO");
   else if (compareDecimal(input.top10HolderShare, "0.25") >= 0) reasons.push("HOLDER_SOPRA_SOGLIA");

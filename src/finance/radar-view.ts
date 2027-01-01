@@ -55,6 +55,8 @@ export interface RadarScreenModel {
   lensLine: string;
   peerLine: string;
   lessonLine: string;
+  leverageLine: string;
+  portfolioLine: string;
   sparkline: string;
   bids: RadarBookLevelView[];
   asks: RadarBookLevelView[];
@@ -83,6 +85,12 @@ const RISK_IT: Record<string, string> = {
   MINT_NON_REVOCATA: "La mint authority non è revocata",
   HOLDER_SCONOSCIUTO: "La quota dei primi 10 holder non è nota",
   HOLDER_SOPRA_SOGLIA: "I primi 10 holder superano il 25%",
+  FREEZE_SCONOSCIUTO: "La freeze authority non è nota",
+  FREEZE_NON_REVOCATA: "La freeze authority non è revocata",
+  FUNDING_NON_DISPONIBILE: "Il funding non è disponibile",
+  FUNDING_LONG_AFFOLLATO: "I long sono affollati: nuovo ingresso bloccato",
+  FUNDING_SHORT_AFFOLLATO: "Gli short sono affollati",
+  PORTAFOGLIO_OLTRE_TETTO: "Il rischio aperto supera il tetto di portafoglio",
   VOLUME_SCONOSCIUTO: "Il volume a 30 minuti non è confrontabile",
   VOLUME_SOTTO_SOGLIA: "Il volume non arriva a 3 volte la media precedente",
   SIZE_RIDOTTA_DA_PROFONDITA: "La size paper è ridotta dalla profondità disponibile",
@@ -311,6 +319,12 @@ export function mapRadarScreen(report: RadarTabReport, nowUtc = new Date().toISO
       : report.brain.peerReviews?.length
         ? `${report.brain.peerReviews.length} review, nessuna revisione`
         : "non disponibile",
+    leverageLine: report.brain.leverage?.status === "ready"
+      ? `${report.brain.leverage.reason} · percentile ${report.brain.leverage.percentile ?? "non disponibile"}`
+      : "non disponibile",
+    portfolioLine: report.brain.portfolioRisk
+      ? `rischio ${report.brain.portfolioRisk.openRisk} · tetto ${report.brain.portfolioRisk.totalCap} · correlazione ${report.brain.portfolioRisk.correlation ?? "non disponibile"}`
+      : "non disponibile",
     lessonLine: report.brain.activeLessons?.length
       ? report.brain.activeLessons.map(item => `${item.domain} ×${item.count}`).join(" · ")
       : "non disponibile",
@@ -419,7 +433,9 @@ export function renderRadarHtml(model: RadarScreenModel): string {
     ["Tear sheet", model.tearSheetLine],
     ["Lenti", model.lensLine],
     ["Peer review", model.peerLine],
-    ["Lezioni", model.lessonLine]
+    ["Lezioni", model.lessonLine],
+    ["Leva", model.leverageLine],
+    ["Rischio aperto", model.portfolioLine]
   ].map(([label, value]) => `<div class="kpi"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`).join("");
   const bookRows = Math.max(model.bids.length, model.asks.length);
   const book = Array.from({ length: bookRows }, (_, index) => {

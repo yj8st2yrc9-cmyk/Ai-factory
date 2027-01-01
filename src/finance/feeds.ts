@@ -43,6 +43,7 @@ export interface ChainIntegritySnapshot extends FeedProvenance {
   devSupplyShare: string | null;
   topHolderCluster: string | null;
   mintAuthorityRevoked: boolean | null;
+  freezeAuthorityRevoked: boolean | null;
   top10HolderShare: string | null;
   tvlUsd: string | null;
   poolCount: number | null;

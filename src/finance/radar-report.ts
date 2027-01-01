@@ -63,6 +63,8 @@ export interface RadarTabReport {
 export interface ReadRadarTabOptions {
   asOfUtc?: string;
   market?: LiveRadarMarketMeta;
+  leverage?: import("./leverage.js").LeverageReading | null;
+  correlation?: number | null;
 }
 
 function emptySnapshot(instrumentId: string, venue: string, asOfUtc: string): TapeSnapshot {
@@ -206,7 +208,7 @@ export function readRadarTab(
     ? decisionAfter(lastEventUtc)
     : requestedAsOf;
   const snapshot = resolvedTape ? snapshotTape(resolvedTape, asOfUtc) : emptySnapshot(resolvedInstrument, feedMode === "live" ? "kraken" : "none", asOfUtc);
-  const brain = runMehyBrain({ tape: resolvedTape, asOfUtc, feeds: resolvedFeeds, context });
+  const brain = runMehyBrain({ tape: resolvedTape, asOfUtc, feeds: resolvedFeeds, context, leverage: options.leverage, correlation: options.correlation });
   const latestAssessment = assessTape(resolvedTape, asOfUtc, context, resolvedFeeds);
   const replay = resolvedTape
     ? replayTape(resolvedTape, { ...DEFAULT_REPLAY_CONFIG, context }, resolvedFeeds)
