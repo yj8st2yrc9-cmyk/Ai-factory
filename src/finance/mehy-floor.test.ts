@@ -10,8 +10,8 @@ import {
 import { ASSESSMENT_SPECIALISTS } from "./assessment.js";
 import { buildSyntheticTape } from "./synthetic-tape.js";
 
-test("registers the twelve specialists and grants no tool an order", () => {
-  assert.equal(MEHY_SPECIALISTS.length, 12);
+test("registers the thirteen specialists and grants no tool an order", () => {
+  assert.equal(MEHY_SPECIALISTS.length, 13);
   assert.deepEqual([...MEHY_SPECIALISTS], [...ASSESSMENT_SPECIALISTS]);
   assert.equal(TOOL_CANDIDATES.length, MEHY_SPECIALISTS.length);
   assert.deepEqual(TOOL_CANDIDATES.map(tool => tool.specialist), [...MEHY_SPECIALISTS]);
@@ -43,7 +43,7 @@ test("keeps the frozen NVDA receipt and abstains instead of ordering", () => {
   assert.equal(floor.sniper, "abstain");
   assert.equal(asMetaPaperOrder(floor), null);
   assert.equal(floor.brain.contractVersion, "mehy.brain.v1");
-  assert.equal(floor.notes.length, 12);
+  assert.equal(floor.notes.length, 13);
   assert.equal(FROZEN_NVDA_RECEIPT.momentumUsd, "-1.12");
 });
 

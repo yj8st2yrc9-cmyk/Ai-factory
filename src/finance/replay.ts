@@ -11,7 +11,11 @@ import {
   type AssessmentContext,
   type MehyAssessment
 } from "./assessment.js";
-import { createJournalRecord, type MehyJournalRecord } from "./journal.js";
+import { createJournalRecord, type JournalLesson, type MehyJournalRecord } from "./journal.js";
+import { decisionAfter } from "./clock.js";
+import { applyMinimumSlippagePrice, floorSlippage } from "./costs.js";
+import { hardStopPrice } from "./risk.js";
+import { tapeWindowBefore } from "./market-tape.js";
 import type { MehyFeeds } from "./feeds.js";
 import {
   lastQuote,
@@ -47,6 +51,7 @@ export interface JournalEntry {
   positionSize: string;
   equityUsd: string;
   note: string;
+  lesson: JournalLesson | null;
 }
 
 export interface ReplayMetrics {
@@ -119,10 +124,21 @@ function simulateFill(
     filledSize: fill.filledSize,
     vwap: fill.vwap,
     mid: fill.mid,
-    slippage: fill.slippage,
+    slippage: floorSlippage(fill.slippage),
     feeUsd: feeOn(fill.filledNotionalUsd, feeBps),
     complete: fill.complete
   };
+}
+
+function assertNoPeeking(tape: MarketTape, decisionUtc: string): void {
+  const visible = tapeWindowBefore(tape, decisionUtc).events;
+  for (const event of visible) {
+    if (!(Date.parse(event.timestampUtc) < Date.parse(decisionUtc))) {
+      throw new Error(`No-peeking guard: event ${event.timestampUtc} is not strictly before ${decisionUtc}`);
+    }
+  }
+  const leaked = tape.events.find(event => Date.parse(event.timestampUtc) >= Date.parse(decisionUtc) && visible.includes(event));
+  if (leaked) throw new Error(`No-peeking guard: future event ${leaked.timestampUtc} entered the decision window`);
 }
 
 /**
@@ -143,12 +159,21 @@ export function replayTape(tape: MarketTape, config: ReplayConfig = DEFAULT_REPL
   let maxDrawdown = "0";
   let paperEntries = 0;
   let paperExits = 0;
+  let entryPrice: string | null = null;
+  let peakPrice: string | null = null;
+  let worstPrice: string | null = null;
 
   for (const quote of quotes) {
+    const decisionUtc = decisionAfter(quote.timestampUtc);
+    assertNoPeeking(tape, decisionUtc);
     const inPaperPosition = compareDecimal(positionSize, "0") > 0;
-    const assessment = assessTape(tape, quote.timestampUtc, {
+    const assessment = assessTape(tape, decisionUtc, {
       ...config.context,
-      inPaperPosition
+      inPaperPosition,
+      paperAccountUsd: cash,
+      paperDrawdown: maxDrawdown,
+      paperEntryPrice: entryPrice,
+      paperPeakPrice: peakPrice
     }, feeds);
     assessments.push(assessment);
 
@@ -162,11 +187,15 @@ export function replayTape(tape: MarketTape, config: ReplayConfig = DEFAULT_REPL
     if (!inPaperPosition && assessment.action === "PAPER_LONG_CANDIDATE") {
       paperFill = simulateFill(tape, quote.timestampUtc, "buy", paperNotional, config.feeBps);
       if (paperFill) {
+        paperFill = { ...paperFill, vwap: applyMinimumSlippagePrice(paperFill.mid, "buy", paperFill.vwap), slippage: floorSlippage(paperFill.slippage) };
         const totalCost = addDecimal(paperFill.filledNotionalUsd, paperFill.feeUsd, 8);
         if (compareDecimal(totalCost, cash) <= 0) {
           cash = subtractDecimal(cash, totalCost, 8);
           positionSize = paperFill.filledSize;
           entryCost = totalCost;
+          entryPrice = paperFill.vwap;
+          peakPrice = paperFill.vwap;
+          worstPrice = paperFill.vwap;
           paperEntries += 1;
           slippages.push(paperFill.slippage);
           note = `${tape.instrumentId} paper buy ${paperFill.filledSize} at VWAP ${paperFill.vwap}, slippage ${paperFill.slippage}, fee ${paperFill.feeUsd}. Size from depth ${paperNotional} USD. No live order.`;
@@ -180,6 +209,7 @@ export function replayTape(tape: MarketTape, config: ReplayConfig = DEFAULT_REPL
       const exitNotional = multiplyDecimal(positionSize, mid, 8);
       paperFill = simulateFill(tape, quote.timestampUtc, "sell", exitNotional, config.feeBps);
       if (paperFill) {
+        paperFill = { ...paperFill, vwap: applyMinimumSlippagePrice(paperFill.mid, "sell", paperFill.vwap), slippage: floorSlippage(paperFill.slippage) };
         const proceeds = subtractDecimal(paperFill.filledNotionalUsd, paperFill.feeUsd, 8);
         cash = addDecimal(cash, proceeds, 8);
         closedPnls.push(subtractDecimal(proceeds, entryCost, 8));
@@ -192,6 +222,10 @@ export function replayTape(tape: MarketTape, config: ReplayConfig = DEFAULT_REPL
     }
 
     const mid = quoteMid(quote);
+    if (compareDecimal(positionSize, "0") > 0) {
+      if (!peakPrice || compareDecimal(mid, peakPrice) > 0) peakPrice = mid;
+      if (!worstPrice || compareDecimal(mid, worstPrice) < 0) worstPrice = mid;
+    }
     const equity = markEquity(cash, positionSize, mid);
     if (compareDecimal(equity, peak) > 0) peak = equity;
     const drawdown = peak === "0" ? "0" : (divideDecimal(subtractDecimal(peak, equity, 8), peak, 8) ?? "0");
@@ -215,8 +249,26 @@ export function replayTape(tape: MarketTape, config: ReplayConfig = DEFAULT_REPL
       cashUsd: cash,
       positionSize,
       equityUsd: equity,
-      note
+      note,
+      lesson: paperFill && entryPrice ? {
+        trade: `${paperFill.side} ${paperFill.filledSize}`,
+        expectedFill: paperFill.mid,
+        actualFill: paperFill.vwap,
+        expectedSlippage: "0.001",
+        actualSlippage: paperFill.slippage,
+        worstPointR: worstPrice && entryPrice ? divideDecimal(subtractDecimal(entryPrice, worstPrice, 8), multiplyDecimal(entryPrice, "0.15", 8), 8) : null,
+        context: `${tape.instrumentId} ${assessment.action} stop ${hardStopPrice(entryPrice)}`,
+        ruleFollowed: true,
+        lesson: paperFill.side === "buy"
+          ? "Ingresso paper registrato con fill, slippage minimo e stop -15%."
+          : "Uscita paper registrata: confrontare fill atteso e fill osservato."
+      } : null
     });
+    if (paperFill?.side === "sell") {
+      entryPrice = null;
+      peakPrice = null;
+      worstPrice = null;
+    }
   }
 
   if (compareDecimal(positionSize, "0") > 0) {
@@ -249,7 +301,18 @@ export function replayTape(tape: MarketTape, config: ReplayConfig = DEFAULT_REPL
         cashUsd: cash,
         positionSize,
         equityUsd: cash,
-        note: "Replay marked the remaining paper position closed on the last quote. No live order."
+        note: "Replay marked the remaining paper position closed on the last quote. No live order.",
+        lesson: {
+          trade: `sell ${paperFill.filledSize}`,
+          expectedFill: paperFill.mid,
+          actualFill: paperFill.vwap,
+          expectedSlippage: "0.001",
+          actualSlippage: paperFill.slippage,
+          worstPointR: null,
+          context: `${tape.instrumentId} chiusura mark-to-market`,
+          ruleFollowed: true,
+          lesson: "La posizione paper residua è stata chiusa sull'ultima quota. Nessun ordine live."
+        }
       });
     }
   }

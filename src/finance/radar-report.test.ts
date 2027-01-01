@@ -13,7 +13,7 @@ test("Radar tab payload includes tape, assessment, journal metrics and no orders
   assert.equal(report.tape.hasDepth, true);
   assert.equal(report.latestAssessment.contractVersion, "mehy.assessment.v1");
   assert.equal(report.brain.contractVersion, "mehy.brain.v1");
-  assert.equal(report.brain.opinions.length, 12);
+  assert.equal(report.brain.opinions.length, 13);
   assert.equal(report.brain.order, null);
   assert.equal(report.latestAssessment.order, null);
   assert.equal(report.replay.contractVersion, "mehy.replay.v1");

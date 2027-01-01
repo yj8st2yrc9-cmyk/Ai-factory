@@ -13,7 +13,7 @@ test("brain pipeline collects every specialist and never emits an order", () => 
   assert.equal(decision.sizeUsd, "0");
   assert.deepEqual(decision.opinions.map(item => item.specialist), [
     "SCOUT", "FUNDAMENTAL", "MACRO", "SHILL", "WHALE", "RUG",
-    "CHIEF", "SIGNAL", "SNIPER", "EXIT", "RISK", "JOURNAL"
+    "CHIEF", "SIGNAL", "SNIPER", "EXIT", "RISK", "SKEPTIC", "JOURNAL"
   ]);
   assert.equal(decision.journalRecord.contractVersion, "mehy.journal.v1");
   assert.equal(decision.paperDecision.live, false);

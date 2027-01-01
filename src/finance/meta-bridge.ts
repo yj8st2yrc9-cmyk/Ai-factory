@@ -21,7 +21,7 @@ export interface MehyFinanceBridgeResult {
 /** Meta Brain entry for finance requests. Uses the synthetic tape. No live fetch, no live order. */
 export function runMehyFinanceRequest(_message: string): MehyFinanceBridgeResult {
   const tape = buildSyntheticTape();
-  const brain = runMehyBrain({ tape, asOfUtc: tape.events[tape.events.length - 1].timestampUtc });
+  const brain = runMehyBrain({ tape, asOfUtc: new Date(Date.parse(tape.events[tape.events.length - 1].timestampUtc) + 1).toISOString() });
   const radar = readRadarTab(tape);
   return {
     execution: "none",

@@ -11,6 +11,7 @@ export const MEHY_SPECIALISTS = [
   "SNIPER",
   "EXIT",
   "RISK",
+  "SKEPTIC",
   "JOURNAL"
 ] as const;
 

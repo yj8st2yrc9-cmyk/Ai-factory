@@ -11,6 +11,7 @@ import { DEFAULT_REPLAY_CONFIG, replayTape, type JournalEntry, type ReplayMetric
 import { buildRadarSyntheticTape, buildSyntheticTape, RADAR_SCREEN_INSTRUMENTS } from "./synthetic-tape.js";
 import { DEFAULT_MEHY_FEEDS, type ChainIntegritySnapshot, type FundamentalSnapshot, type MacroSnapshot, type MehyFeeds, type SocialSnapshot } from "./feeds.js";
 import { LIVE_RADAR_SOURCE_IT, type LiveRadarMarketMeta, type LiveRadarTapeStatus } from "./live-radar-tape.js";
+import { decisionAfter } from "./clock.js";
 
 export interface RadarMarketView {
   status: LiveRadarTapeStatus;
@@ -193,11 +194,12 @@ export function readRadarTab(
   const universe = RADAR_UNIVERSE.find(item => item.instrumentId === resolvedInstrument)?.universe
     ?? (resolvedInstrument === "SYN-BTC" ? "verification" : "liquid_spot");
   const context = { ...DEFAULT_ASSESSMENT_CONTEXT, universe: universe === "meme_high_risk" ? "meme_high_risk" as const : DEFAULT_ASSESSMENT_CONTEXT.universe };
-  const fallbackAsOf = resolvedTape?.events[resolvedTape.events.length - 1]?.timestampUtc ?? new Date().toISOString();
+  const lastTapeUtc = resolvedTape?.events[resolvedTape.events.length - 1]?.timestampUtc;
+  const fallbackAsOf = lastTapeUtc ? decisionAfter(lastTapeUtc) : new Date().toISOString();
   const requestedAsOf = options.asOfUtc ?? (feedMode === "live" ? new Date().toISOString() : fallbackAsOf);
   const lastEventUtc = resolvedTape?.events[resolvedTape.events.length - 1]?.timestampUtc;
   const asOfUtc = feedMode === "live" && lastEventUtc && Date.parse(lastEventUtc) > Date.parse(requestedAsOf)
-    ? lastEventUtc
+    ? decisionAfter(lastEventUtc)
     : requestedAsOf;
   const snapshot = resolvedTape ? snapshotTape(resolvedTape, asOfUtc) : emptySnapshot(resolvedInstrument, feedMode === "live" ? "kraken" : "none", asOfUtc);
   const brain = runMehyBrain({ tape: resolvedTape, asOfUtc, feeds: resolvedFeeds, context });
@@ -228,7 +230,7 @@ export function readRadarTab(
             id: entry.id,
             asOfUtc: entry.asOfUtc,
             action: entry.action,
-            note: entry.note
+            note: entry.lesson ? `${entry.note} Lezione: ${entry.lesson.lesson}` : entry.note
           }))
         }
       : emptyReplay(),

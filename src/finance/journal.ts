@@ -9,6 +9,19 @@ export interface MehyJournalRecord {
   action: string;
   lines: string[];
   paperFillNote: string | null;
+  lesson: JournalLesson | null;
+}
+
+export interface JournalLesson {
+  trade: string;
+  expectedFill: string | null;
+  actualFill: string | null;
+  expectedSlippage: string | null;
+  actualSlippage: string | null;
+  worstPointR: string | null;
+  context: string;
+  ruleFollowed: boolean;
+  lesson: string;
 }
 
 export function createJournalRecord(input: {
@@ -19,6 +32,7 @@ export function createJournalRecord(input: {
   action: string;
   lines: string[];
   paperFillNote?: string | null;
+  lesson?: JournalLesson | null;
 }): MehyJournalRecord {
   return {
     contractVersion: JOURNAL_CONTRACT,
@@ -28,6 +42,7 @@ export function createJournalRecord(input: {
     instrumentId: input.instrumentId,
     action: input.action,
     lines: [...input.lines],
-    paperFillNote: input.paperFillNote ?? null
+    paperFillNote: input.paperFillNote ?? null,
+    lesson: input.lesson ?? null
   };
 }

@@ -13,7 +13,8 @@ input di mercato
   -> specialisti di contesto (SCOUT, FUNDAMENTAL, MACRO, SHILL, WHALE, RUG)
   -> CHIEF (proposta di decisione)
   -> SIGNAL / SNIPER / EXIT (direzione, timing paper, uscita paper)
-  -> RISK (veto e size)
+  -> RISK (veto, size, freno di drawdown, costi)
+  -> SKEPTIC (t-stat, luck bar, promozione)
   -> JOURNAL
   -> Radar
 ```
@@ -45,7 +46,7 @@ Regole fisse:
 
 ## Specialisti
 
-Un solo elenco di 12 moduli, condiviso da floor, assessment e brain:
+Un solo elenco di 13 moduli, condiviso da floor, assessment e brain:
 
 1. SCOUT — timestamp, spread, profondità.
 2. FUNDAMENTAL — liquidità e volume del nastro; per un ticker USA legge SEC EDGAR companyfacts (ricavi, utili, form, data).
@@ -57,8 +58,9 @@ Un solo elenco di 12 moduli, condiviso da floor, assessment e brain:
 8. SIGNAL — `signal.momentum.v4` e squilibrio buy/sell.
 9. SNIPER — timing paper. Nessun ordine.
 10. EXIT — uscita paper se la tesi si rompe.
-11. RISK — unica autorità di veto e size, contratto `mehy.risk.v1`.
-12. JOURNAL — registro unico `mehy.journal.v1`.
+11. RISK — unica autorità di veto e size, contratto `mehy.risk.v1`. Size paper = (conto × 0,5%) / (ingresso − stop). Stop fisso −15%. Freno: size ×1, ×1/2, ×1/4, ×0 quando il drawdown supera 5%, 10%, 15%.
+12. SKEPTIC — tredicesimo specialista, sola lettura. Calcola t-stat = media / deviazione × √barre e la confronta con la luck bar, cioè il t massimo atteso di N idee senza edge. Promuove solo se t > luck bar, miglioramento sul champion con t > 2 e drawdown ≤ 1,2× il champion. Ogni idea o modifica entra nel registro prove.
+13. JOURNAL — registro unico `mehy.journal.v1`. Ogni trade paper annota fill atteso e osservato, slippage, punto peggiore in R, contesto, rispetto della regola e una lezione.
 
 ## Contratti
 
@@ -95,12 +97,27 @@ Un solo elenco di 12 moduli, condiviso da floor, assessment e brain:
 - US Treasury Fiscal Data, ECB Data Portal, BLS public API v1: funzionano senza chiave.
 - DefiLlama coins: funziona senza chiave. Non fornisce LP lock né holder cluster.
 - GDELT DOC 2.0: adapter pronto, ma da questo ambiente la connessione fallisce. SHILL resta in astensione live finché la fonte non risponde.
+- Jupiter Quote API `GET https://api.jup.ag/swap/v2/order` senza `taker`: quote e route in sola lettura, cache e timeout. Nessuno swap.
+- Helius: solo stub. Serve una chiave; holder, LP e mint restano non collegati e quindi sconosciuti.
+
+## Regole aggiunte al cervello
+
+- Costi paper: fee, spread, slippage minimo 0,1% per lato, impatto ≈ volatilità × √(size / volume osservato). Costo incompleto blocca.
+- SIGNAL e SNIPER leggono il microprice del book.
+- Nessun peeking: segnale e assessment usano solo eventi con timestamp strettamente precedente alla decisione. Il replay lo asserisce.
+- Memecoin: LP bloccata e mint revocata obbligatorie; sconosciuto = rifiuto. Top-10 holder < 25%. Volume ≥ 3× la media dei 30 minuti precedenti. Feed ignoto resta `non disponibile` e rifiuta.
+- Stop paper −15% e take-profit trailing al 5% dal massimo, solo sulla posizione paper.
+
+## Cosa non è stato integrato
+
+- `warp-id/solana-trading-bot`, Banana Gun e ogni codice di acquisto, vendita o wallet automatico: eseguono ordini. Mehy resta paper.
+- elizaOS: non serve. La pipeline `mehy.brain.v1` è già l'unico cervello; un secondo runtime di agenti duplicherebbe CHIEF, RISK e JOURNAL.
 
 Ogni valore porta fonte, URL, timestamp osservato e timestamp di lettura. Un valore stantio viene scartato.
 
 ## Buchi rimasti, solo esterni
 
-- LP lock, quota developer e concentrazione holder: nessuna fonte pubblica senza chiave è stata trovata. Restano `null`.
+- LP lock, mint authority, quota developer e concentrazione holder: DefiLlama non li dà e Helius non è collegato. Restano `null` e, sui meme, il rifiuto è obbligatorio.
 - GDELT non è raggiungibile da questo ambiente.
 - Trading 212 e Alpaca: servono chiavi; Trading 212 può inviare ordini. Restano spenti.
 - La UI Radar è `GET /radar` dopo `npm run dev`. Resta in sola lettura e in simulazione.

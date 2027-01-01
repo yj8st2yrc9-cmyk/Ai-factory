@@ -323,6 +323,17 @@ export function tapeWindow(tape: MarketTape, asOfUtc: string): TapeWindow {
   };
 }
 
+/** Decision window: only events strictly before the decision timestamp. */
+export function tapeWindowBefore(tape: MarketTape, decisionUtc: string): TapeWindow {
+  if (!isUtcTimestamp(decisionUtc)) throw new Error("decisionUtc must be a UTC timestamp");
+  const cutoff = Date.parse(decisionUtc);
+  return {
+    tape,
+    asOfUtc: decisionUtc,
+    events: tape.events.filter(event => Date.parse(event.timestampUtc) < cutoff)
+  };
+}
+
 export function lastQuote(events: readonly TapeEvent[]): TapeQuote | null {
   for (let index = events.length - 1; index >= 0; index -= 1) {
     const event = events[index];
