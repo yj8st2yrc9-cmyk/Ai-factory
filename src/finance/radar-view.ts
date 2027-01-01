@@ -199,7 +199,10 @@ function italianStatement(statement: string): string {
     .replaceAll("No filing or statement feed is attached.", "Nessun feed di filing o bilancio è collegato.")
     .replaceAll("No macro calendar or rates feed is attached.", "Nessun feed di calendario macro o tassi è collegato.")
     .replaceAll("No social or news corpus is attached.", "Nessun corpus social o di notizie è collegato.")
-    .replaceAll("No chain integrity feed is attached.", "Nessun feed di integrità chain è collegato.");
+    .replaceAll("No chain integrity feed is attached.", "Nessun feed di integrità chain è collegato.")
+    .replaceAll("The operation was aborted due to timeout", "fonte in timeout")
+    .replaceAll("This operation was aborted", "fonte interrotta")
+    .replaceAll("GDELT unavailable", "GDELT non raggiungibile");
   for (const [code, label] of Object.entries(RISK_IT)) text = text.replaceAll(code, label);
   return text;
 }
@@ -267,7 +270,7 @@ export function mapRadarScreen(report: RadarTabReport, nowUtc = new Date().toISO
     sizeLine: `Size paper ${formatDecimal(report.brain.paperSizeUsd, 2)} USD`,
     agreementLine: `Accordo specialisti: ${supportCount} su ${report.brain.opinions.length} favorevoli`,
     price: lastPrice ? formatDecimal(lastPrice, priceDecimals(lastPrice)) : "non disponibile",
-    spread: marketReady ? formatPercent(report.tape.spread, 3) : "non disponibile",
+    spread: marketReady ? formatPercent(report.tape.spread, 4) : "non disponibile",
     depth: marketReady && report.tape.executableDepthUsd ? `${formatDecimal(report.tape.executableDepthUsd, 2)} USD` : "non disponibile",
     momentum: marketReady ? formatPercent(report.brain.signal.momentum, 2) : "non disponibile",
     hitRate: marketReady ? formatPercent(report.replay.metrics.hitRate, 1) : "non disponibile",

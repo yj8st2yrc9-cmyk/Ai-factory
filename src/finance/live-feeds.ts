@@ -330,7 +330,7 @@ export async function loadLiveMehyFeeds(options: FeedHttpOptions & { equityTicke
   return {
     fundamental: memoryFundamental(fundamental, fundamentalReason),
     macro: memoryMacro(macro, macroReason),
-    social: memorySocial(social.snapshots, social.snapshots.size ? "GDELT DOC 2.0" : (social.error ?? "GDELT unavailable"), social.snapshots.size > 0),
+    social: memorySocial(social.snapshots, social.snapshots.size ? "GDELT DOC 2.0" : "GDELT non raggiungibile", social.snapshots.size > 0),
     chain: memoryChain(chainSnapshots, chainReason, chainSnapshots.size > 0)
   };
 }
