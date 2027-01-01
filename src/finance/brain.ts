@@ -22,6 +22,7 @@ import { runParameterSweep } from "./sweep.js";
 import type { LeverageReading } from "./leverage.js";
 import { readPortfolioRisk } from "./portfolio-risk.js";
 import { holderShareChange } from "./solana-rug.js";
+import { dailyClosesFromTrades, observeRegime, regimeBlocksEntry, type MarketRegime } from "./regime.js";
 import { activeLessons, type ActiveLesson, type ClosedLesson } from "./lessons.js";
 import {
   reviewSealedAssessments,
@@ -72,6 +73,7 @@ export interface MehyBrainInput {
   leverage?: LeverageReading | null;
   correlation?: number | null;
   institutional?: import("./sec-13f.js").InstitutionalReading | null;
+  regime?: import("./regime.js").MarketRegime | null;
 }
 
 export interface MehyBrainDecision {
@@ -116,6 +118,7 @@ export interface MehyBrainDecision {
   leverage: LeverageReading | null;
   portfolioRisk: ReturnType<typeof readPortfolioRisk> | null;
   institutional: import("./sec-13f.js").InstitutionalReading | null;
+  regime: import("./regime.js").MarketRegime;
 }
 
 function visibleEvents(tape: MarketTape | null, asOfUtc: string) {
@@ -484,6 +487,8 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
     }
   }
 
+  const regime: MarketRegime = input.regime ?? observeRegime(tape?.instrumentId ?? "none", dailyClosesFromTrades(trades, asOfUtc));
+
   const portfolio = readPortfolioRisk({
     instrumentId: tape?.instrumentId ?? "none",
     proposedRiskFraction: 0.005 * Number(drawdownBrake(context.paperDrawdown ?? "0")),
@@ -531,7 +536,8 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
     fundingAvailable: input.leverage ? input.leverage.status === "ready" : undefined,
     fundingCrowdedLongs: Boolean(input.leverage?.crowdedLongs) && !context.inPaperPosition,
     fundingCrowdedShorts: Boolean(input.leverage?.crowdedShorts),
-    portfolioBlocked: portfolio.blocked && !context.inPaperPosition
+    portfolioBlocked: portfolio.blocked && !context.inPaperPosition,
+    regimeBlocked: regimeBlocksEntry(regime, tape?.instrumentId ?? "none") && !context.inPaperPosition
   });
   const riskReasons = risk.reasons;
   const riskVeto = risk.veto;
@@ -657,7 +663,8 @@ export function runMehyBrain(input: MehyBrainInput): MehyBrainDecision {
     activeLessons: lessons,
     leverage: input.leverage ?? null,
     portfolioRisk: portfolio,
-    institutional: input.institutional ?? null
+    institutional: input.institutional ?? null,
+    regime
   };
   decision.paperDecision = buildPaperDecision(decision, tape);
   return decision;
