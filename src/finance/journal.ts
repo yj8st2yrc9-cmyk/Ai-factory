@@ -22,6 +22,9 @@ export interface JournalLesson {
   context: string;
   ruleFollowed: boolean;
   lesson: string;
+  excessVsFlat: string | null;
+  excessVsHold: string | null;
+  benchmark: "beat" | "market" | "non disponibile";
 }
 
 export function createJournalRecord(input: {

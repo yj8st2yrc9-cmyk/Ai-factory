@@ -38,7 +38,7 @@ Regole fisse:
 - EXIT non chiude una posizione reale. Propone un'uscita paper.
 - JOURNAL conserva proposta, dissenso, veto e motivo in `mehy.journal.v1`.
 - La peer review non è una maggioranza. Una revisione può solo restringere un parere favorevole. RISK resta l'unico veto.
-- Una lezione del JOURNAL diventa attiva solo dopo almeno 3 ricorrenze sullo stesso strumento, e solo se il trade si è chiuso prima della decisione. La lezione può abbassare la confidenza. Non aggira RISK, stop, dati stantii o il divieto di peeking.
+- Una lezione del JOURNAL diventa attiva solo dopo almeno 3 ricorrenze sullo stesso strumento, e solo se il trade si è chiuso prima della decisione. Ogni chiusura si confronta con stare fermi e con tenere lo strumento nello stesso intervallo, a parità di esposizione. La lezione è attiva solo se batte entrambi di almeno 0,1%. Se ha solo seguito il mercato, resta marcata così e non cambia la confidenza. Benchmark mancante: `non disponibile`, lezione inattiva. Non aggira RISK, stop, dati stantii o il divieto di peeking.
 - Radar legge il payload. Non esegue.
 - Il ledger paper può registrare solo `mehy.paper.decision.v1`. Il percorso live resta impossibile.
 

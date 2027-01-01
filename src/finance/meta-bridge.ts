@@ -61,7 +61,7 @@ function summaryOf(input: {
       ? `Revisioni: ${input.brain.revisions.map(item => item.specialist).join(", ")}.`
       : "Revisioni: nessuna.",
     input.brain.activeLessons?.length
-      ? `Lezioni attive: ${input.brain.activeLessons.map(item => `${item.domain} ×${item.count}`).join(", ")}.`
+      ? `Lezioni attive: ${input.brain.activeLessons.map(item => `${item.domain} ×${item.count}, ha battuto il mercato`).join(", ")}.`
       : "Lezioni attive: non disponibile.",
     input.brain.dissent?.length ? `Dissenso: ${input.brain.dissent.length} pareri contrari.` : "Dissenso: nessuno.",
     input.brain.institutional?.status === "ready"
