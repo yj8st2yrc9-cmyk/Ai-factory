@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0B1120" />
+    <title>MEHY — Wall Street Empire</title>
+    <meta name="description" content="Console finanziaria 3D MEHY. Dati in sola lettura dal contratto market-city.v1." />
+  </head>
+  <body>
+    <div id="app" class="app" data-scene-state="loading">
+      <!-- Barra superiore: modalità, sorgente/orario dati, stato mercato, equity/cash/esposizione/P&L -->
+      <header id="top-bar" class="top-bar" aria-label="Stato console"></header>
+
+      <div class="main-layout">
+        <!-- Menu laterale: Empire, Mercato, Bot, Portafoglio, Rischio, Journal, Impostazioni -->
+        <nav id="side-menu" class="side-menu" aria-label="Sezioni console"></nav>
+
+        <main class="scene-area">
+          <!-- La scena 3D viene montata qui da scene/city-scene.ts. -->
+          <div id="scene-mount" class="scene-mount" aria-hidden="true"></div>
+
+          <!-- Livello di accessibilità: valori numerici sempre leggibili, anche a scena 3D disattivata. -->
+          <section id="accessible-values" class="accessible-values" aria-label="Valori di portafoglio in forma testuale"></section>
+
+          <!-- Fallback 2D completo quando WebGL non è disponibile. -->
+          <section id="fallback-2d" class="fallback-2d" hidden aria-label="Vista alternativa senza 3D"></section>
+
+          <div id="panel-root" class="panel-root" aria-live="polite"></div>
+          <div id="legend" class="legend" aria-label="Legenda colori"></div>
+        </main>
+      </div>
+
+      <div id="toast-root" class="toast-root" role="status" aria-live="polite"></div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

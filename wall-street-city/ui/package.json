@@ -1,0 +1,22 @@
+{
+  "name": "wall-street-city-ui",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MEHY — Wall Street Empire: 3D financial console UI (reads market-city.v1 snapshots only).",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "tsx --test tests/contract.test.ts"
+  },
+  "dependencies": {
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.183.1",
+    "typescript": "5.7.3",
+    "vite": "6.1.0",
+    "tsx": "4.19.3"
+  }
+}
