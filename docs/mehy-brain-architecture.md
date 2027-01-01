@@ -38,6 +38,7 @@ Regole fisse:
 | Nastro trade + quote con profondità | `mehy.tape.v1` | Implementato. |
 | Finestra multi-strumento | `mehy.tape.window.v1` | Implementato. |
 | Ticker pubblico Kraken | osservazione parziale | Implementato. Senza timestamp evento e profondità eseguibile. |
+| Trade e book pubblici Kraken | `mehy.tape.v1` | Implementato. In modalità live il Radar e `runMehyBrain()` usano trade e profondità pubblici per BTC, ETH, SOL, DOGE, PEPE, BONK e WIF. |
 | Trading 212 | adapter | Non disponibile. Serve chiave e può inviare ordini. |
 | Azioni / Alpaca | adapter | Non disponibile. Manca un nastro azionario senza chiave. |
 | Bilanci, macro, social, chain | feed esterni | Adapter pubblici senza chiave. Default dei test: stub o fixture offline. `--live-feeds` carica le fonti vere. |
@@ -84,6 +85,10 @@ Un solo elenco di 12 moduli, condiviso da floor, assessment e brain:
 - L'orchestratore Effectory, per una richiesta finanziaria, chiama `runMehyFinanceRequest()` sul nastro sintetico.
 - Il cervello produce una decisione paper Meta. `recordPaperDecision()` la scrive solo sul ledger paper.
 
+## Radar live
+
+`GET /radar`, `GET /radar/data` e `GET /api/finance/radar` passano dallo stesso `readRadarTab()` e quindi da `runMehyBrain()`. In modalità live il nastro arriva da `recordKrakenPublicTape()` sugli endpoint pubblici Depth e Trades. Il ticker resta un'osservazione parziale e non alimenta le decisioni del Radar.
+
 ## Fonti pubbliche collegate
 
 - SEC EDGAR companyfacts e company tickers: funzionano con User-Agent descrittivo, senza chiave.
@@ -98,5 +103,9 @@ Ogni valore porta fonte, URL, timestamp osservato e timestamp di lettura. Un val
 - LP lock, quota developer e concentrazione holder: nessuna fonte pubblica senza chiave è stata trovata. Restano `null`.
 - GDELT non è raggiungibile da questo ambiente.
 - Trading 212 e Alpaca: servono chiavi; Trading 212 può inviare ordini. Restano spenti.
-- La UI Radar è `GET /radar` dopo `npm run dev`. Le schede strumento aprono BTC, ETH, SOL e gli altri del Radar su nastri sintetici paper. Resta in sola lettura. `MEHY_LIVE_FEEDS=true` accende l'indicatore dei feed live.
+- La UI Radar è `GET /radar` dopo `npm run dev`. Resta in sola lettura e in simulazione.
+- Senza `MEHY_LIVE_FEEDS` le schede strumento usano nastri sintetici paper.
+- Con `MEHY_LIVE_FEEDS=true` il Radar e `runMehyBrain()` leggono trade e book pubblici Kraken per ogni strumento supportato. La schermata mostra fonte e timestamp del dato in italiano.
+- Se il nastro live manca, è stantio o la fonte non risponde, prezzo, book e metriche di mercato restano `non disponibile`. Non si sostituisce un nastro sintetico.
+- Le chiamate pubbliche Kraken sono in cache breve e rispettano il distanziamento già usato dagli adapter. Nessuna chiave API.
 - Nessun ordine reale, nessuna chiave, nessun wallet.

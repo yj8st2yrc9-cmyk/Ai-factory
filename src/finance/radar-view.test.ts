@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readRadarTab } from "./radar-report.js";
 import { formatDecimal, formatPercent, mapRadarScreen, renderRadarHtml } from "./radar-view.js";
 import { createFixtureFeeds } from "./live-feeds.js";
+import { buildRadarSyntheticTape } from "./synthetic-tape.js";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,6 +13,8 @@ test("maps the Radar payload into an Italian read-only screen model", () => {
   const model = mapRadarScreen(report, report.tape.asOfUtc);
   assert.equal(model.banner, "Solo simulazione - nessun ordine reale");
   assert.equal(model.feedLabel, "Feed sintetici");
+  assert.equal(model.sourceLabel, "nastro sintetico paper");
+  assert.notEqual(model.dataTimestamp, "non disponibile");
   assert.equal(model.instrumentId, "SYN-BTC");
   assert.equal(model.specialists.length, 12);
   assert.equal(model.freshness, "fresco");
@@ -28,10 +31,12 @@ test("maps the Radar payload into an Italian read-only screen model", () => {
 
 test("renders the Radar page without trade controls or raw risk codes", () => {
   const fixture = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "fixtures/feed-snapshots.json"), "utf8"));
-  const report = readRadarTab(undefined, createFixtureFeeds(fixture), "live", "BTC-USD");
+  const report = readRadarTab(buildRadarSyntheticTape("BTC-USD"), createFixtureFeeds(fixture), "live", "BTC-USD");
   const html = renderRadarHtml(mapRadarScreen(report, report.tape.asOfUtc));
   assert.match(html, /Solo simulazione - nessun ordine reale/);
   assert.match(html, /Feed live/);
+  assert.match(html, /Fonte:/);
+  assert.match(html, /Dato:/);
   assert.match(html, /HOLD paper|BUY paper|SELL paper|NO TRADE paper/);
   assert.match(html, /BTC/);
   assert.match(html, /ETH/);

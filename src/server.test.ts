@@ -159,7 +159,7 @@ test("OSINT case API enforces draft, approval, scope preflight and revocation", 
     authorizationEvidenceRef: "internal://asset-register/example.org",
     allowedDomains: ["example.org"],
     allowedMethods: ["passive_public_web", "passive_dns"],
-    expiresAt: "2027-01-01T00:00:00.000Z"
+    expiresAt: "2028-01-01T00:00:00.000Z"
   };
   try {
     const created = await app.inject({ method: "POST", url: "/api/osint/cases", headers: auth, payload });

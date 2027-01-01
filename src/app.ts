@@ -17,6 +17,7 @@ import { OSINT_RESOURCE_CATALOG } from "./osint/catalog.js";
 import { InMemoryMotionJobStore, type MotionArtifact, type MotionEngine, type MotionJobRequest } from "./motion-jobs.js";
 import { readRadarTab } from "./finance/radar-report.js";
 import { loadLiveMehyFeeds } from "./finance/live-feeds.js";
+import { loadLiveRadarTape, type LiveRadarTapeResult } from "./finance/live-radar-tape.js";
 import { mapRadarScreen, renderRadarHtml } from "./finance/radar-view.js";
 import type { MehyFeeds } from "./finance/feeds.js";
 
@@ -32,6 +33,7 @@ export interface AppDependencies {
   agentGateway?: AgentGateway;
   liveFeeds?: boolean;
   loadFeeds?: () => Promise<MehyFeeds>;
+  loadLiveTape?: (instrumentId: string) => Promise<LiveRadarTapeResult>;
 }
 
 /** Build an injectable Fastify app without binding a network port. */
@@ -69,8 +71,13 @@ export function createApp(dependencies: AppDependencies = {}) {
 
   async function radarReport(instrumentId?: string) {
     if (!liveFeedsEnabled) return readRadarTab(undefined, undefined, "synthetic", instrumentId);
+    const resolvedInstrument = instrumentId ?? "BTC-USD";
     cachedLiveFeeds ??= await (dependencies.loadFeeds ?? loadLiveMehyFeeds)();
-    return readRadarTab(undefined, cachedLiveFeeds, "live", instrumentId);
+    const liveTape = await (dependencies.loadLiveTape ?? loadLiveRadarTape)(resolvedInstrument);
+    return readRadarTab(liveTape.tape, cachedLiveFeeds, "live", resolvedInstrument, {
+      asOfUtc: liveTape.asOfUtc,
+      market: liveTape.market
+    });
   }
 
   app.get("/api/finance/radar", { preHandler: requireApiToken }, async (request, reply) => {
