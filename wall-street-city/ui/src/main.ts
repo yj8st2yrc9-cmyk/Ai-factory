@@ -19,6 +19,8 @@ const toastRootEl = document.getElementById("toast-root")!;
 
 const uiStore = new UiStore();
 const adapter = new MarketCityAdapter({ mode: "demo", demoVariant: "positive" });
+// Set only when bootstrap3d() has actually created the 3D scene (never, in 2D-fallback mode).
+let cashflowRef: { reset: () => void } | null = null;
 
 let lastToastKey = "";
 function showToastForStatus(state: AdapterState): void {
@@ -65,7 +67,13 @@ function renderConsoleChrome(adapterState: AdapterState): void {
       onTogglePause: () => uiStore.toggleAnimationsPaused(),
       onToggleReduced: () => uiStore.toggleReducedMode(),
       onResetCamera: () => uiStore.resetCamera(),
-      onDemoVariantChange: (variant) => adapter.setDemoVariant(variant),
+      onDemoVariantChange: (variant) => {
+        // Reset cashflow's "already animated" memory first: flow ids are deterministic
+        // per (variant, tick), so without this a scenario switch could be mistaken for
+        // a replay of already-seen ids and silently animate nothing.
+        cashflowRef?.reset();
+        adapter.setDemoVariant(variant);
+      },
     });
   }
 }
@@ -101,6 +109,8 @@ async function bootstrap3d(): Promise<void> {
   cityScene.register(tradingFloor);
   cityScene.register(cashflow);
   cityScene.start();
+
+  cashflowRef = cashflow;
 
   // Tap-to-select: a single pointerdown raycast against buildings and trading-floor stations.
   sceneMountEl.addEventListener("pointerdown", (ev) => {

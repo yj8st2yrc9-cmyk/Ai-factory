@@ -38,7 +38,11 @@ export class CashflowSystem implements SceneUpdater {
     const material = new THREE.MeshStandardMaterial({ metalness: 0.2, roughness: 0.3, emissiveIntensity: 0.6 });
     this.mesh = new THREE.InstancedMesh(geometry, material, CAPACITY);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.mesh.count = 0;
+    // BUGFIX (found in manual review, never executed before this point): count must stay at
+    // CAPACITY — InstancedMesh only draws instances below `count`, so leaving it at 0 meant
+    // every particle was correctly positioned but never actually drawn. Unused slots are kept
+    // invisible by parking them at y=-999 (below), not by excluding them from the draw count.
+    this.mesh.count = CAPACITY;
     this.mesh.name = "cashflow-particles";
     scene.add(this.mesh);
     // Instances start off-screen so an unused slot never renders a stray dot.
@@ -55,6 +59,23 @@ export class CashflowSystem implements SceneUpdater {
       this.seenFlowIds.add(f.id);
       this.spawn(f);
     }
+  }
+
+  /**
+   * Clears the "already animated" memory and parks every particle off-screen again.
+   * Required when the data source itself is swapped (e.g. switching the demo scenario,
+   * or reconnecting to a different live snapshot) — otherwise flow ids that happen to
+   * repeat across sources would be silently treated as already-seen and never animate.
+   */
+  reset(): void {
+    this.seenFlowIds.clear();
+    const dummy = new THREE.Object3D();
+    dummy.position.set(0, -999, 0);
+    dummy.updateMatrix();
+    for (let i = 0; i < CAPACITY; i++) this.mesh.setMatrixAt(i, dummy.matrix);
+    this.mesh.instanceMatrix.needsUpdate = true;
+    this.active = [];
+    this.freeSlots = Array.from({ length: CAPACITY }, (_, i) => i);
   }
 
   private spawn(flow: Flow): void {
