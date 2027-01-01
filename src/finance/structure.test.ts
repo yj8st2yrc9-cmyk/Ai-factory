@@ -98,10 +98,10 @@ test("paper Meta decision can be recorded only on the paper ledger", () => {
   );
 });
 
-test("Meta finance bridge calls the brain and stays paper-only", () => {
+test("Meta finance bridge calls the brain and stays paper-only", async () => {
   assert.equal(isMehyFinanceRequest("Implement and verify a TypeScript feature"), false);
   assert.equal(isMehyFinanceRequest("Analizza il Radar Mehy in paper trading"), true);
-  const result = runMehyFinanceRequest("Radar Mehy");
+  const result = await runMehyFinanceRequest("Radar Mehy", { liveFeeds: false });
   assert.equal(result.live, false);
   assert.equal(result.paperOnly, true);
   assert.equal(result.brain.order, null);

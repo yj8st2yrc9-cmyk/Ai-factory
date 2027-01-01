@@ -455,7 +455,7 @@ export async function orchestrate(message: string, selected?: AgentId[], synthes
   });
 
 
-  const mehy = isMehyFinanceRequest(message) ? runMehyFinanceRequest(message) : null;
+  const mehy = isMehyFinanceRequest(message) ? await runMehyFinanceRequest(message) : null;
 
   return {
     taskId: canonicalBrief.taskId,
