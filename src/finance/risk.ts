@@ -107,7 +107,9 @@ export function evaluateRisk(input: RiskInput): RiskVerdict {
         brakeMultiplier
       })
     : null;
-  const requested = formulaSize ?? input.paperNotionalUsd;
+  const accountUsd = input.accountUsd ?? "500.00";
+  const uncapped = formulaSize ?? input.paperNotionalUsd;
+  const requested = compareDecimal(uncapped, accountUsd) <= 0 ? uncapped : accountUsd;
   const size = sizeFromDepth(requested, input.executableDepthUsd, input.maxDepthShare, input.minPaperNotionalUsd);
 
   if (!input.tapePresent) reasons.push("TAPE_ABSENT");
