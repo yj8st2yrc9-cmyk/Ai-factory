@@ -19,6 +19,7 @@ export interface FeedHttpOptions {
   cacheTtlMs?: number;
   retries?: number;
   minGapMs?: number;
+  timeoutMs?: number;
 }
 
 interface CacheEntry {
@@ -56,6 +57,7 @@ export async function fetchPublicFeedText(url: string, options: FeedHttpOptions 
   const retries = options.retries ?? 2;
   const minGapMs = options.minGapMs ?? 400;
   const cacheTtlMs = options.cacheTtlMs ?? 15 * 60_000;
+  const timeoutMs = options.timeoutMs ?? 8_000;
 
   let lastError: Error | null = null;
   for (let attempt = 0; attempt <= retries; attempt += 1) {
@@ -67,7 +69,8 @@ export async function fetchPublicFeedText(url: string, options: FeedHttpOptions 
         headers: {
           "user-agent": MEHY_FEED_USER_AGENT,
           accept: "application/json,text/csv,text/plain,*/*"
-        }
+        },
+        signal: AbortSignal.timeout(timeoutMs)
       });
       if (response.status === 429 || response.status >= 500) {
         throw new Error(`Feed retryable HTTP ${response.status}`);

@@ -72,9 +72,18 @@ export function createApp(dependencies: AppDependencies = {}) {
   async function radarReport(instrumentId?: string) {
     if (!liveFeedsEnabled) return readRadarTab(undefined, undefined, "synthetic", instrumentId);
     const resolvedInstrument = instrumentId ?? "BTC-USD";
-    cachedLiveFeeds ??= await (dependencies.loadFeeds ?? loadLiveMehyFeeds)();
-    const liveTape = await (dependencies.loadLiveTape ?? loadLiveRadarTape)(resolvedInstrument);
-    return readRadarTab(liveTape.tape, cachedLiveFeeds, "live", resolvedInstrument, {
+    const feedsPromise = cachedLiveFeeds
+      ? Promise.resolve(cachedLiveFeeds)
+      : (dependencies.loadFeeds ?? loadLiveMehyFeeds)().then(feeds => {
+          cachedLiveFeeds = feeds;
+          return feeds;
+        });
+    const [feeds, liveTape] = await Promise.all([
+      feedsPromise,
+      (dependencies.loadLiveTape ?? loadLiveRadarTape)(resolvedInstrument)
+    ]);
+    cachedLiveFeeds = feeds;
+    return readRadarTab(liveTape.tape, feeds, "live", resolvedInstrument, {
       asOfUtc: liveTape.asOfUtc,
       market: liveTape.market
     });

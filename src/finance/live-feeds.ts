@@ -265,6 +265,7 @@ async function loadSocialSnapshots(instrumentIds: string[], http: FeedHttpOption
       });
     } catch (caught) {
       error = caught instanceof Error ? caught.message : "gdelt failed";
+      break;
     }
   }
   return { snapshots, error };
